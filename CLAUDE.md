@@ -39,6 +39,9 @@ Pure hisob mantiqi `backend/src/lib/`ga chiqariladi va test yoziladi. Testlangan
 (haversine + jitter filtri + kunlik km — yagona kanonik GPS masofa yadrosi, wialonService import qiladi),
 `billingMath.ts` (yillik/oylik davr), `opsAlert.ts` (xato hisoblagichi),
 `weeklySummaryFormat.ts` (rahbar xulosasi trend foizi),
+`fleetKpi/` (AutoHisob KPI: mexanik — ta'mir kiritgan xodim, haydovchi — Telegram parvarish boti;
+1-bosqich faqat ball, bonus keyin; EkoHisob kpiMath'dan ATAYLAB alohida nusxa; servis
+`services/fleetKpiService.ts`, sahifa `/kpi`, haydovchi balli botda `/ball`),
 `insights/` (Tahlil — admin robot yordamchisi: 126 qoida `rules/*.ts`, pure; loader
 `services/insightsLoader.ts`, orkestratsiya `services/insightsService.ts`, sahifa `/insights` faqat admin.
 Topilmalar saqlanmaydi — jonli hisoblanadi, ma'lumot kiritilsa savol o'zi yo'qoladi; faqat

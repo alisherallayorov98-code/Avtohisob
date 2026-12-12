@@ -6,6 +6,8 @@ import { prisma } from '../lib/prisma'
 import { ensureSubmissionsForVehicle } from './careScheduler'
 import { compressVideo } from '../lib/videoCompress'
 import { formatUzDate } from '../lib/dateFormat'
+import { buildResults as buildKpiResults, orgIdsForDriverChat } from './fleetKpiService'
+import { currentMonth as currentKpiMonth } from '../lib/fleetKpi/period'
 
 const UZT_OFFSET_MS = 5 * 60 * 60 * 1000
 
@@ -134,7 +136,8 @@ function registerCareHandlers(b: TelegramBot) {
     const existing = await (prisma as any).vehicleCareDriver.findFirst({ where: { chatId } })
     if (existing) {
       await b.sendMessage(chatId,
-        '👋 Salom! Siz texnik parvarish botiga ulangansiz. Eslatmalar shu yerga keladi.',
+        "👋 Salom! Siz texnik parvarish botiga ulangansiz. Eslatmalar shu yerga keladi.\n\n" +
+        "📊 Oylik ballingizni ko'rish: /ball",
         )
     } else {
       await b.sendMessage(chatId,
@@ -143,6 +146,9 @@ function registerCareHandlers(b: TelegramBot) {
         { parse_mode: 'HTML' })
     }
   })
+
+  // /ball — haydovchining o'z KPI balli (faqat o'ziniki; boshqalar ko'rinmaydi)
+  b.onText(/^\/ball$/i, (msg) => { void sendDriverKpi(b, String(msg.chat.id)) })
 
   // // Ulanishni uzish — /stop yoki tugma. Haydovchining o'zi botdan chiqadi.
   // b.onText(/^\/stop$|^\/uzish$/i, (msg) => unlinkSelf(b, msg))
@@ -190,6 +196,48 @@ function registerCareHandlers(b: TelegramBot) {
       await finalizeProof(b, chatId, sub, up.type, up.fullPath, up.hash)
     }
   })
+}
+
+function fmtKpiValue(v: number | null, unit: string): string {
+  if (v === null) return "ma'lumot yo'q"
+  return unit === '%' ? `${v}%` : `${v} ${unit}`
+}
+
+// Haydovchining joriy oydagi KPI balli. Ochiq reyting yo'q — faqat o'zining natijasi.
+async function sendDriverKpi(b: TelegramBot, chatId: string): Promise<void> {
+  try {
+    const orgIds = await orgIdsForDriverChat(chatId)
+    if (orgIds.length === 0) {
+      await b.sendMessage(chatId, '🔗 Avval admin bergan havola orqali ulaning (/start HAVOLA_KODI).')
+      return
+    }
+    const month = currentKpiMonth()
+    const parts: string[] = []
+    for (const orgId of orgIds) {
+      const data = await buildKpiResults(orgId, month, { onlyChatId: chatId })
+      const row = data.rows.find(r => r.role === 'driver' && r.subjectId === chatId)
+      if (!row) continue
+      const lines = row.items
+        .filter(i => i.weight > 0)
+        .map(i => `• ${i.label}: <b>${fmtKpiValue(i.value, i.unit)}</b> (maqsad ${fmtKpiValue(i.target, i.unit)})`)
+      parts.push(
+        `🚗 ${row.vehicles.join(', ')}\n` +
+        `⭐ Ball: <b>${row.score === null ? 'hali baholanmadi' : `${row.score} / 100`}</b>\n` +
+        lines.join('\n'),
+      )
+    }
+    if (parts.length === 0) {
+      await b.sendMessage(chatId, "Bu oy uchun hali ma'lumot yo'q.")
+      return
+    }
+    await b.sendMessage(chatId,
+      `📊 <b>Sizning KPI ballingiz</b> (${month.slice(5, 7)}.${month.slice(0, 4)})\n\n` + parts.join('\n\n') +
+      `\n\nBall parvarish topshiriqlarini o'z vaqtida bajarish va yoqilg'i sarfidan hisoblanadi.`,
+      { parse_mode: 'HTML' })
+  } catch (err: any) {
+    console.error('CareBot /ball error:', err?.message ?? err)
+    await b.sendMessage(chatId, "❌ Xato yuz berdi. Keyinroq urinib ko'ring.").catch(() => {})
+  }
 }
 
 // Haydovchining o'zi botdan ulanishni uzadi (ketgan haydovchi uchun)

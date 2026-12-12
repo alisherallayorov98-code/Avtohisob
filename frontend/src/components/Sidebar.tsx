@@ -51,6 +51,7 @@ const navGroups: NavGroup[] = [
       { path: '/insights',  labelKey: 'nav.insights',      icon: Bot,             roles: ADM },
       // Filial mas'uli: faqat markaz yuborgan so'rovlar (javob kutayotganlar soni menyuda)
       { path: '/insight-requests', labelKey: 'nav.insights', icon: Bot,           roles: ['manager', 'branch_manager', 'operator'] },
+      { path: '/kpi',       labelKey: 'nav.kpi',           icon: Star,            roles: ALL },
       { path: '/analytics',    labelKey: 'nav.analytics',    icon: Activity,    roles: MGR },
       { path: '/fleet-status', labelKey: 'nav.fleetStatus', icon: ShieldAlert, roles: MGR },
       { path: '/reports',      labelKey: 'nav.reports',      icon: BarChart3,   roles: MGR },

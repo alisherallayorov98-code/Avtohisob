@@ -3873,3 +3873,47 @@ model InsightRequestMessage {
   @@index([requestId])
   @@map("insight_request_messages")
 }
+
+// ── AutoHisob KPI (mexanik + haydovchi) ─────────────────────────────────────
+// 1-bosqich: faqat ball (bonus yo'q). Hisob qoidalari — src/lib/fleetKpi (pure, testlangan).
+// Ballar saqlanmaydi — jonli hisoblanadi; oy yopilganda fleet_kpi_periods.snapshot ga qotadi.
+
+model FleetKpiIndicator {
+  id        String   @id @default(uuid())
+  orgId     String
+  role      String // mechanic | driver
+  metric    String // lib/fleetKpi/metrics.ts katalog kaliti
+  target    Float
+  weight    Int      @default(0)
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([orgId, role, metric])
+  @@map("fleet_kpi_indicators")
+}
+
+// Tashkilot sozlamasi: KPI'dan chiqarilgan xodimlar (masalan ta'mir kiritadigan buxgalter)
+model FleetKpiSetting {
+  id              String   @id @default(uuid())
+  orgId           String   @unique
+  excludedUserIds String[] @default([])
+  updatedAt       DateTime @updatedAt
+
+  @@map("fleet_kpi_settings")
+}
+
+model FleetKpiPeriod {
+  id            String    @id @default(uuid())
+  orgId         String
+  month         String // "YYYY-MM"
+  status        String    @default("open") // open | closed
+  snapshot      Json?
+  closedAt      DateTime?
+  closedBy      String?
+  reopenedCount Int       @default(0)
+
+  @@unique([orgId, month])
+  @@map("fleet_kpi_periods")
+}

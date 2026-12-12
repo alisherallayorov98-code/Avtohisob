@@ -73,6 +73,7 @@ import fuelMonitoringRoutes from './routes/fuelMonitoring'
 import fuelPriceRoutes from './routes/fuelPrices'
 import insightsRoutes from './routes/insights'
 import insightRequestsRoutes from './routes/insightRequests'
+import fleetKpiRoutes from './routes/fleetKpi'
 import swaggerUi from 'swagger-ui-express'
 import { swaggerSpec } from './lib/swagger'
 import { opsAlertStatus } from './lib/opsAlert'
@@ -220,6 +221,7 @@ app.use('/api/savdo', savdoRoutes)
 app.use('/api/archive', archiveRoutes)
 app.use('/api/insights', insightsRoutes)
 app.use('/api/insight-requests', insightRequestsRoutes)
+app.use('/api/fleet-kpi', fleetKpiRoutes)
 app.use('/api/org-settings', orgSettingsRoutes)
 // Landing'dan kelgan arizalar — public POST + admin CRUD
 app.use('/api/public/leads', publicLeadsRouter)
