@@ -27,7 +27,24 @@
     <meta name="twitter:description" content="Yoqilg'i o'g'irligi, metan gaz (m³), GPS, ta'mir nazorati — bitta ekranda." />
     <meta name="twitter:image" content="https://avtohisob.uz/landing/og-cover.png" />
 
-    <link rel="manifest" href="/manifest.json" />
+    <link rel="manifest" id="app-manifest" href="/manifest.json" />
+    <script>
+      // EkoHisob — alohida o'rnatiladigan ilova: /ekohisob ostida o'z manifesti va rangi.
+      // O'rnatish taklifi (beforeinstallprompt) sahifa yuklanishida erta keladi, EkoHisob
+      // kodi esa lazy yuklanadi — shuning uchun hodisa shu yerda ushlab qolinadi.
+      // AutoHisob sahifalariga ta'siri yo'q (faqat /ekohisob yo'lida ishlaydi).
+      (function () {
+        if (location.pathname.indexOf('/ekohisob') !== 0) return
+        document.getElementById('app-manifest').setAttribute('href', '/ekohisob-manifest.json')
+        var tc = document.querySelector('meta[name="theme-color"]')
+        if (tc) tc.setAttribute('content', '#15803d')
+        window.addEventListener('beforeinstallprompt', function (e) {
+          e.preventDefault()
+          window.__ekoInstallPrompt = e
+          window.dispatchEvent(new Event('eko-installable'))
+        })
+      })()
+    </script>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
   </head>
   <body>

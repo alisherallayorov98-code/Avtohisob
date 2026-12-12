@@ -4,8 +4,9 @@ import 'leaflet/dist/leaflet.css'
 import {
   LayoutDashboard, Building2, Map, AlertCircle, Users, MapPin, Trophy,
   LogOut, Menu, X, ChevronsLeft, BarChart3, Target, ShieldAlert, Eye,
-  Settings as SettingsIcon, Bot,
+  Settings as SettingsIcon, Bot, Download,
 } from 'lucide-react'
+import { useEkoInstall } from './lib/useEkoInstall'
 import { useEkoAuthStore } from './stores/ekoAuthStore'
 import ekoApi from './lib/ekoApi'
 import ForcePasswordChange from './components/ForcePasswordChange'
@@ -70,6 +71,8 @@ export default function EkoHisobApp() {
   const mobile = useIsMobile()
   const asideRef = useRef<HTMLElement>(null)
   const burgerRef = useRef<HTMLButtonElement>(null)
+  // Alohida ilova sifatida o'rnatish (kompyuter/telefon) — brauzer taklif qilsagina ko'rinadi
+  const { canInstall, install } = useEkoInstall()
 
   // Mobil drawer ochilganda: fokus ichkariga, Esc yopadi, yopilganda hamburgerga qaytadi.
   useEffect(() => {
@@ -241,6 +244,21 @@ export default function EkoHisobApp() {
 
         {/* Pastki qism: yig'ish + foydalanuvchi */}
         <div className="px-3 py-3 border-t border-eko-line shrink-0 space-y-1">
+          {canInstall && (
+            <Tooltip content={collapsed ? "Ilovani o'rnatish" : undefined} side="right" className="flex w-full">
+              <button
+                type="button"
+                onClick={() => { void install() }}
+                aria-label={collapsed ? "EkoHisob ilovasini o'rnatish" : undefined}
+                data-touch={mobile ? 'true' : undefined}
+                data-collapsed={collapsed ? 'true' : undefined}
+                className="eko-nav-item w-full"
+              >
+                <Download className="w-4 h-4 shrink-0" aria-hidden />
+                {!collapsed && <span className="truncate">Ilovani o'rnatish</span>}
+              </button>
+            </Tooltip>
+          )}
           <button
             type="button"
             onClick={() => setSidebarOpen(v => !v)}
