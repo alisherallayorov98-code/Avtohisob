@@ -3917,3 +3917,67 @@ model FleetKpiPeriod {
   @@unique([orgId, month])
   @@map("fleet_kpi_periods")
 }
+
+// ── Xodimlar faolligi (ishxona kompyuterlari) ───────────────────────────────
+// Ixtiyoriy va OSHKORA: xodim roziligi (consentAt) bilan, ekranda belgi ko'rinib turadi.
+// Yig'ilmaydi: klaviatura matni, parol, ekran rasmi, yozishmalar. Faqat: faol/bo'sh vaqt,
+// dastur nomi, sayt DOMENI (to'liq manzil emas), oyna sarlavhasi — faqat sozlamada yoqilsa.
+// Hisob qoidalari: src/lib/workmon (pure, testlangan).
+
+model WorkmonDevice {
+  id            String    @id @default(uuid())
+  orgId         String
+  employeeName  String
+  note          String?
+  // Ulanish kodi (bir martalik, 24 soat)
+  code          String?   @unique
+  codeExpiresAt DateTime?
+  // Agent tokeni — faqat sha256 xeshi saqlanadi
+  tokenHash     String?   @unique
+  hostname      String?
+  windowsUser   String?
+  agentVersion  String?
+  status        String    @default("pending") // pending | active | stopped (xodim o'chirgan) | revoked (admin)
+  consentAt     DateTime?
+  consentText   String?
+  stoppedAt     DateTime?
+  lastSeenAt    DateTime?
+  createdById   String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([orgId])
+  @@map("workmon_devices")
+}
+
+// Bir kompyuter × bir daqiqa (UTC daqiqa boshi). Kompyuter o'chiq bo'lsa — yozuv yo'q.
+model WorkmonMinute {
+  id        String   @id @default(uuid())
+  deviceId  String
+  orgId     String
+  minute    DateTime
+  activeSec Int // shu daqiqada sichqoncha/klaviatura faol bo'lgan soniyalar (0..60)
+  app       String // eng ko'p ishlatilgan dastur (jarayon nomi)
+  domain    String? // brauzer bo'lsa — sayt domeni
+  title     String? // oyna sarlavhasi (faqat trackTitles yoqilgan bo'lsa)
+
+  @@unique([deviceId, minute])
+  @@index([orgId, minute])
+  @@map("workmon_minutes")
+}
+
+model WorkmonSetting {
+  id            String   @id @default(uuid())
+  orgId         String   @unique
+  workStart     String   @default("08:00")
+  workEnd       String   @default("18:00")
+  lunchStart    String?  @default("13:00")
+  lunchEnd      String?  @default("14:00")
+  workDays      Int[]    @default([1, 2, 3, 4, 5, 6]) // 0=Yakshanba .. 6=Shanba
+  idleSec       Int      @default(300)
+  trackTitles   Boolean  @default(false)
+  retentionDays Int      @default(90)
+  updatedAt     DateTime @updatedAt
+
+  @@map("workmon_settings")
+}

@@ -10,7 +10,7 @@ import {
   Bot, CalendarClock, TrendingUp, CreditCard,
   CircleDot, ShieldCheck, MessageSquare, HelpCircle, Upload, ShieldAlert, Users,
   Activity, ChevronDown, ClipboardList, Warehouse, Wallet, ClipboardCheck, Satellite, Droplets, Send, Cpu,
-  Archive as ArchiveIcon, RotateCcw, Leaf, Recycle, HardHat, Star, FileText, ShoppingCart,
+  Archive as ArchiveIcon, RotateCcw, Leaf, Recycle, HardHat, Star, FileText, ShoppingCart, Monitor,
 } from 'lucide-react'
 import { useAuthStore } from '../stores/authStore'
 import { cn } from '../lib/utils'
@@ -55,6 +55,7 @@ const navGroups: NavGroup[] = [
       // Filial mas'uli: faqat markaz yuborgan so'rovlar (javob kutayotganlar soni menyuda)
       { path: '/insight-requests', labelKey: 'nav.insights', icon: Bot,           roles: ['manager', 'branch_manager', 'operator'] },
       { path: '/kpi',       labelKey: 'nav.kpi',           icon: Star,            roles: ALL },
+      { path: '/monitoring', labelKey: 'nav.monitoring',   icon: Monitor,         roles: ADM },
       { path: '/analytics',    labelKey: 'nav.analytics',    icon: Activity,    roles: MGR },
       { path: '/fleet-status', labelKey: 'nav.fleetStatus', icon: ShieldAlert, roles: MGR },
       { path: '/reports',      labelKey: 'nav.reports',      icon: BarChart3,   roles: MGR },

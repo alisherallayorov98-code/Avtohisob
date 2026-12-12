@@ -75,6 +75,7 @@ import insightsRoutes from './routes/insights'
 import insightRequestsRoutes from './routes/insightRequests'
 import fleetKpiRoutes from './routes/fleetKpi'
 import branchControlRoutes from './routes/branchControl'
+import { agentRouter as workmonAgentRoutes, adminRouter as workmonRoutes } from './routes/workmon'
 import swaggerUi from 'swagger-ui-express'
 import { swaggerSpec } from './lib/swagger'
 import { opsAlertStatus } from './lib/opsAlert'
@@ -137,6 +138,9 @@ app.use(cors({
   },
   credentials: true,
 }))
+
+// Ishxona kompyuterlari agenti — umumiy limiterdan OLDIN (o'z limiteri bor; bitta ofis IP'si)
+app.use('/api/workmon/agent', express.json({ limit: '1mb' }), workmonAgentRoutes)
 
 // General API: generous limit for normal SPA usage
 // (dashboard alone fires 8-10 parallel queries on load)
@@ -224,6 +228,7 @@ app.use('/api/insights', insightsRoutes)
 app.use('/api/insight-requests', insightRequestsRoutes)
 app.use('/api/fleet-kpi', fleetKpiRoutes)
 app.use('/api/branch-control', branchControlRoutes)
+app.use('/api/workmon', workmonRoutes)
 app.use('/api/org-settings', orgSettingsRoutes)
 // Landing'dan kelgan arizalar — public POST + admin CRUD
 app.use('/api/public/leads', publicLeadsRouter)

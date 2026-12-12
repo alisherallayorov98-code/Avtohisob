@@ -62,6 +62,7 @@ const InsightVehicle = lazy(() => import('./pages/InsightVehicle'))
 const InsightRequests = lazy(() => import('./pages/InsightRequests'))
 const FleetKpi = lazy(() => import('./pages/FleetKpi'))
 const BranchControl = lazy(() => import('./pages/BranchControl'))
+const Monitoring = lazy(() => import('./pages/Monitoring'))
 const GpsPage = lazy(() => import('./pages/Gps'))
 const OilChange = lazy(() => import('./pages/OilChange'))
 const Dalolatnoma = lazy(() => import('./pages/Dalolatnoma'))
@@ -156,6 +157,7 @@ export default function App() {
           <Route path="insights/vehicle/:id" element={<Guard roles={ADM}><InsightVehicle /></Guard>} />
           <Route path="insight-requests" element={<Guard roles={['manager', 'branch_manager', 'operator']}><InsightRequests /></Guard>} />
           <Route path="kpi" element={<FleetKpi />} />
+          <Route path="monitoring" element={<Guard roles={ADM}><Monitoring /></Guard>} />
           <Route path="analytics"    element={<Guard roles={MGR}><AnalyticsDashboard /></Guard>} />
           <Route path="reports"      element={<Guard roles={MGR}><Reports /></Guard>} />
           <Route path="fleet-status" element={<Guard roles={MGR}><FleetStatus /></Guard>} />

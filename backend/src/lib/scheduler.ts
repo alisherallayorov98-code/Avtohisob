@@ -40,6 +40,7 @@ import { enqueueEscalations, processPendingEscalations, clearEscalationLogs, Lev
 import { sendManagerMorningDigest, sendChurnWeekly } from '../modules/ekohisob/services/managerDigest'
 import { runAutoSmsReminders } from '../modules/ekohisob/services/autoSms'
 import { runAutoTriageAllOrgs } from '../modules/ekohisob/services/insightsService'
+import { cleanupWorkmon } from '../services/workmonService'
 
 // EkoHisob: tashkilotlarning qarz darajasini yangilash.
 // Ilgari faqat monthly_fixed hisobga olinardi — talon rejimidagi tashkilotlarning
@@ -225,6 +226,13 @@ export function startScheduler() {
   // Server qayta yongach yarim qolgan GPS backfill'larni darhol davom ettiramiz
   // (deploy/restart "70%da qotib qolish"ining oldini oladi).
   resumeRunningBackfills().catch(err => console.error('[Scheduler] backfill resume xato:', err?.message))
+
+  // Xodimlar faolligi: saqlash muddati o'tgan daqiqa yozuvlarini o'chirish — har kun 03:30 UZT (22:30 UTC)
+  cron.schedule('30 22 * * *', async () => {
+    await cleanupWorkmon()
+      .then(n => { if (n > 0) console.log(`[Scheduler] workmon: ${n} ta eski yozuv o'chirildi`) })
+      .catch(err => console.error('[Scheduler] workmon cleanup:', err?.message))
+  })
 
   // EkoHisob: har oyning 1-sanasida 00:05 da belgilangan-oylik (monthly_fixed)
   // tashkilotlarga oylik hisob (charge) yaratadi. Idempotent — takror yaratmaydi.

@@ -50,7 +50,14 @@ JONLI `effectiveServiceCurrentKm` bilan),
 `services/insightsLoader.ts`, orkestratsiya `services/insightsService.ts`, sahifa `/insights` faqat admin.
 Topilmalar saqlanmaydi — jonli hisoblanadi, ma'lumot kiritilsa savol o'zi yo'qoladi; faqat
 `insight_dismissals` ("normal holat") va `insight_snapshots` (kunlik trend, cron 06:00) saqlanadi.
-Yangi tekshiruv kerak bo'lsa — yangi qoida qo'shiladi, alohida tahlil sahifasi yozilmaydi).
+Yangi tekshiruv kerak bo'lsa — yangi qoida qo'shiladi, alohida tahlil sahifasi yozilmaydi),
+`workmon/` ("Xodimlar faolligi" — ishxona kompyuterlari, `/monitoring` hozircha FAQAT admin:
+`schedule.ts` ish vaqti/tushlik UZT, `classify.ts` dastur/sayt → ish/chalg'ituvchi, `ingest.ts` agent
+partiyasini tozalash, `day.ts` kunlik xulosa/jonli holat; servis `services/workmonService.ts`, router
+`routes/workmon.ts` — agent qismi umumiy /api limiteridan OLDIN ulanadi. Agent: `agent/windows/` C# 5,
+Windows'ning o'z csc.exe bilan `build.cmd` → `frontend/public/downloads/AutoHisobMonitor.exe`.
+OCHIQ: xodim kod + rozilik bilan o'zi ulaydi, tray belgisi doim ko'rinadi, o'zi to'xtata oladi.
+Yozilmaydi: klaviatura, parol, skrinshot, yozishma, to'liq URL (faqat domen); sarlavha — sozlamada, odatda o'chiq).
 EkoHisob yadrolari (`backend/src/modules/ekohisob/lib/`): `chargeMath.ts` (to'lov holati/qarz darajasi),
 `debtMath.ts` (uchala to'lov rejimi uchun YAGONA qarz manbai — oy yig'indisi, talon guruhlash,
 to'lov qaytarish), `entityImport.ts` (Excel import parse/validatsiya),
