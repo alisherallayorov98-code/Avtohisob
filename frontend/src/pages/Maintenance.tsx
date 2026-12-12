@@ -137,7 +137,11 @@ export default function Maintenance() {
   const { hasRole, user } = useAuthStore()
   const isAdmin = hasRole('admin', 'super_admin', 'manager')
   const isSuperAdmin = hasRole('admin', 'super_admin')
-  const [activeTab, setActiveTab] = useState<'list' | 'pending' | 'returns' | 'old-parts'>('list')
+  // ?tab=pending|old-parts -- "Filial nazorati" kabinetidan to'g'ridan-to'g'ri shu bo'limga o'tish
+  const [activeTab, setActiveTab] = useState<'list' | 'pending' | 'returns' | 'old-parts'>(() => {
+    const t = new URLSearchParams(window.location.search).get('tab')
+    return t === 'pending' || t === 'returns' || t === 'old-parts' ? t : 'list'
+  })
   const [statusFilter, setStatusFilter] = useState<'' | 'pending_approval' | 'approved' | 'rejected' | 'withdrawn'>('')
   const [evidenceMaintenanceId, setEvidenceMaintenanceId] = useState<string | null>(null)
   const [returnForRecord, setReturnForRecord] = useState<{ maintenanceId: string; vehicleLabel: string; warehouseId: string } | null>(null)

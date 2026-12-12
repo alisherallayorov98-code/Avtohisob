@@ -6,6 +6,7 @@ import { useIdleLogout } from './hooks/useIdleLogout'
 import ProtectedRoute from './components/ProtectedRoute'
 import AdminRoute from './components/AdminRoute'
 import RoleGuard from './components/RoleGuard'
+import { useAuthStore } from './stores/authStore'
 import ErrorBoundary from './components/ErrorBoundary'
 import Layout from './components/Layout'
 
@@ -60,6 +61,7 @@ const Insights = lazy(() => import('./pages/Insights'))
 const InsightVehicle = lazy(() => import('./pages/InsightVehicle'))
 const InsightRequests = lazy(() => import('./pages/InsightRequests'))
 const FleetKpi = lazy(() => import('./pages/FleetKpi'))
+const BranchControl = lazy(() => import('./pages/BranchControl'))
 const GpsPage = lazy(() => import('./pages/Gps'))
 const OilChange = lazy(() => import('./pages/OilChange'))
 const Dalolatnoma = lazy(() => import('./pages/Dalolatnoma'))
@@ -107,6 +109,13 @@ function Guard({ roles, children }: { roles: string[]; children: React.ReactNode
   return <RoleGuard roles={roles}>{children}</RoleGuard>
 }
 
+/** Bosh sahifa: filial rahbari va menejer — "Filial nazorati" kabineti, boshqalar — Dashboard. */
+function HomeRoute() {
+  const role = useAuthStore(s => s.user?.role)
+  if (role === 'manager' || role === 'branch_manager') return <Navigate to="/nazorat" replace />
+  return <Dashboard />
+}
+
 function PageLoader() {
   return (
     <div className="flex items-center justify-center min-h-[60vh]">
@@ -137,7 +146,10 @@ export default function App() {
         {/* Protected app routes */}
         <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
           {/* Dashboard — everyone */}
-          <Route index element={<Dashboard />} />
+          <Route index element={<HomeRoute />} />
+          {/* Filial rahbari uchun eski Dashboard shu yerda qoladi */}
+          <Route path="overview" element={<Dashboard />} />
+          <Route path="nazorat" element={<Guard roles={BRM}><BranchControl /></Guard>} />
 
           {/* Analytics & Reports — manager+ */}
           <Route path="insights"     element={<Guard roles={ADM}><Insights /></Guard>} />

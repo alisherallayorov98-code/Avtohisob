@@ -47,7 +47,10 @@ const navGroups: NavGroup[] = [
     id: 'main',
     labelKey: 'groups.main',
     items: [
-      { path: '/',          labelKey: 'nav.dashboard',     icon: LayoutDashboard, exact: true, roles: ALL },
+      // Filial rahbari/menejer: bosh sahifa — "Filial nazorati" (/ → /nazorat), umumiy statistika — /overview
+      { path: '/',          labelKey: 'nav.dashboard',     icon: LayoutDashboard, exact: true, roles: ['super_admin', 'admin', 'operator'] },
+      { path: '/nazorat',   labelKey: 'nav.control',       icon: ShieldCheck,     roles: BRM },
+      { path: '/overview',  labelKey: 'nav.dashboard',     icon: LayoutDashboard, roles: ['manager', 'branch_manager'] },
       { path: '/insights',  labelKey: 'nav.insights',      icon: Bot,             roles: ADM },
       // Filial mas'uli: faqat markaz yuborgan so'rovlar (javob kutayotganlar soni menyuda)
       { path: '/insight-requests', labelKey: 'nav.insights', icon: Bot,           roles: ['manager', 'branch_manager', 'operator'] },

@@ -42,6 +42,10 @@ Pure hisob mantiqi `backend/src/lib/`ga chiqariladi va test yoziladi. Testlangan
 `fleetKpi/` (AutoHisob KPI: mexanik — ta'mir kiritgan xodim, haydovchi — Telegram parvarish boti;
 1-bosqich faqat ball, bonus keyin; EkoHisob kpiMath'dan ATAYLAB alohida nusxa; servis
 `services/fleetKpiService.ts`, sahifa `/kpi`, haydovchi balli botda `/ball`),
+`branchControl.ts` ("Filial nazorati" — rahbar kabineti `/nazorat`: faqat harakat talab qiladigan
+masalalar + xarajat trendi + jamoa KPI + Excel hisobot; filial rahbari/menejer kirganda `/` shu yerga
+yo'naltiriladi, eski Dashboard `/overview`da; servis `services/branchControlService.ts`, moy muddati
+JONLI `effectiveServiceCurrentKm` bilan),
 `insights/` (Tahlil — admin robot yordamchisi: 126 qoida `rules/*.ts`, pure; loader
 `services/insightsLoader.ts`, orkestratsiya `services/insightsService.ts`, sahifa `/insights` faqat admin.
 Topilmalar saqlanmaydi — jonli hisoblanadi, ma'lumot kiritilsa savol o'zi yo'qoladi; faqat
