@@ -20,6 +20,8 @@ interface SmenaRow {
   discrepancy: number | null
   salesCount: number
   salesTotal: number
+  collectionsTotal?: number
+  expensesTotal?: number
   warehouse: { id: string; name: string } | null
 }
 
@@ -158,6 +160,12 @@ export default function SmenaHistoryPage() {
                   <td className="px-4 py-2.5 text-right savdo-num text-gray-800">
                     {num(s.salesTotal).toLocaleString()}
                     <span className="block text-xs text-gray-400">{s.salesCount} ta</span>
+                    {(num(s.collectionsTotal) > 0 || num(s.expensesTotal) > 0) && (
+                      <span className="block text-xs text-gray-400">
+                        {num(s.collectionsTotal) > 0 && `qarz +${num(s.collectionsTotal).toLocaleString()} `}
+                        {num(s.expensesTotal) > 0 && `xarajat −${num(s.expensesTotal).toLocaleString()}`}
+                      </span>
+                    )}
                   </td>
                   <td className="px-4 py-2.5 text-right savdo-num text-gray-500">{num(s.expectedBalance).toLocaleString()}</td>
                   <td className="px-4 py-2.5 text-right savdo-num text-gray-800">

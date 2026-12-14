@@ -16,10 +16,11 @@ export function requireReason(raw: unknown): string {
 
 export interface AuditEntry {
   orgId: string
-  entity: 'purchase_doc' | 'purchase' | 'sale'
+  entity: 'purchase_doc' | 'purchase' | 'sale' | 'payment' | 'transfer' | 'expense' | 'inventory'
   entityId: string
   entityLabel?: string | null
-  action: 'edit' | 'meta' | 'cancel'
+  // price — sotuvda narx ro'yxatdagidan past/tannarxdan past qo'yilgan; confirm — inventarizatsiya tasdiqlandi
+  action: 'edit' | 'meta' | 'cancel' | 'price' | 'confirm'
   reason: string
   before?: unknown
   after?: unknown

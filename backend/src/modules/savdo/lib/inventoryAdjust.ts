@@ -29,3 +29,13 @@ export function computeCountDiff(systemQty: number, countedQty: number, layers: 
   const diffValue = round2(diffQty * unitCost)
   return { diffQty, unitCost, diffValue }
 }
+
+/**
+ * Qoralama sanog'i tasdiqlanayotganda: sanash paytidan beri tizimdagi qoldiq o'zgargan bo'lsa (sotuv, kirim,
+ * ko'chirish), sanalgan miqdor shu farqqa suriladi — aks holda oradagi sotuvlar "kamomad" bo'lib chiqardi.
+ * Natija = sanalgan + (hozirgi tizim − sanash paytidagi tizim), manfiy bo'lmaydi.
+ */
+export function adjustCountForDrift(countedQty: number, systemAtCount: number, systemNow: number): number {
+  const v = countedQty + (systemNow - systemAtCount)
+  return Math.max(0, Math.round(v * 1000) / 1000)
+}

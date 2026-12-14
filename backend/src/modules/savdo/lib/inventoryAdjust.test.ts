@@ -42,3 +42,16 @@ describe('computeCountDiff', () => {
     expect(result.diffValue).toBe(0)
   })
 })
+
+describe('adjustCountForDrift', () => {
+  const { adjustCountForDrift } = require('./inventoryAdjust')
+  it('sanashdan keyin 3 ta sotilgan bo\'lsa — sanalgan 3 ga kamayadi (soxta kamomad yo\'q)', () => {
+    // sanash: tizim 10, sanaldi 9 (1 kamomad); keyin 3 sotildi — tizim 7
+    expect(adjustCountForDrift(9, 10, 7)).toBe(6) // 7 → 6: kamomad hali ham 1
+  })
+  it('kirim bo\'lsa oshadi, o\'zgarmasa o\'zi qoladi, manfiy bo\'lmaydi', () => {
+    expect(adjustCountForDrift(5, 5, 8)).toBe(8)
+    expect(adjustCountForDrift(4.5, 5, 5)).toBe(4.5)
+    expect(adjustCountForDrift(1, 5, 0)).toBe(0)
+  })
+})

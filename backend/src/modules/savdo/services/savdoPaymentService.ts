@@ -36,6 +36,28 @@ export interface RecordSavdoPaymentInput {
   note?: string | null
   receivedById: string
   force?: boolean
+  /** Naqd to'lov qaysi kassa smenasiga tushadi (tanlanmasa: shu xodim ochgan, yoki tashkilotdagi yagona ochiq smena) */
+  kassaSmenaId?: string | null
+}
+
+/**
+ * Naqd tushum uchun kassa smenasini aniqlaydi. Tanlangan smena — ochiq va shu tashkilotniki bo'lishi shart.
+ * Tanlanmasa: shu xodim ochgan ochiq smena, bo'lmasa tashkilotdagi YAGONA ochiq smena; aks holda null
+ * (kassa daftariga tushmaydi — frontend smena tanlashni so'raydi).
+ */
+export async function resolveCashSmena(orgId: string, actorId: string, requested?: string | null, warehouseId?: string | null): Promise<string | null> {
+  if (requested) {
+    const sm = await (prisma as any).savdoKassaSmena.findUnique({ where: { id: requested }, select: { orgId: true, status: true } })
+    if (!sm || sm.orgId !== orgId) throw new SavdoError('Kassa smenasi topilmadi', 404)
+    if (sm.status !== 'open') throw new SavdoError('Tanlangan kassa smenasi yopilgan')
+    return requested
+  }
+  const open = await (prisma as any).savdoKassaSmena.findMany({
+    where: { orgId, status: 'open', ...(warehouseId ? { warehouseId } : {}) }, select: { id: true, openedById: true },
+  })
+  const mine = open.find((x: any) => x.openedById === actorId)
+  if (mine) return mine.id
+  return open.length === 1 ? open[0].id : null
 }
 
 export async function recordSavdoPayment(input: RecordSavdoPaymentInput) {
@@ -110,6 +132,8 @@ export async function recordSavdoPayment(input: RecordSavdoPaymentInput) {
   const { allocations, advance } = allocatePaymentToSales(amount, openSales, input.selectedSaleId)
 
   const groupId = randomUUID()
+  const kassaSmenaId = (input.method || 'cash') === 'cash'
+    ? await resolveCashSmena(orgId, input.receivedById, input.kassaSmenaId) : null
 
   const created = await prisma.$transaction(async (tx: any) => {
     const rows: any[] = []
@@ -118,7 +142,7 @@ export async function recordSavdoPayment(input: RecordSavdoPaymentInput) {
         data: {
           orgId, customerId, saleId: alloc.saleId, amount: alloc.amount,
           method: input.method || 'cash', note: input.note || null,
-          receivedById: input.receivedById, groupId,
+          receivedById: input.receivedById, groupId, kassaSmenaId,
         },
       })
       rows.push(payment)
@@ -128,7 +152,7 @@ export async function recordSavdoPayment(input: RecordSavdoPaymentInput) {
         data: {
           orgId, customerId, saleId: null, amount: advance,
           method: input.method || 'cash', note: input.note || null,
-          receivedById: input.receivedById, groupId,
+          receivedById: input.receivedById, groupId, kassaSmenaId,
         },
       })
       rows.push(payment)
@@ -136,5 +160,5 @@ export async function recordSavdoPayment(input: RecordSavdoPaymentInput) {
     return rows
   })
 
-  return { payments: created, allocations, advance, groupId }
+  return { payments: created, allocations, advance, groupId, kassaSmenaId }
 }

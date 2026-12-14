@@ -8,6 +8,7 @@ import SearchSelect from '../ui/SearchSelect'
 import { useSavdoAdmin } from '../lib/useSavdoAdmin'
 import RowMenu from '../ui/RowMenu'
 import { formatDate } from '../../../lib/utils'
+import ReasonDialog from '../ui/ReasonDialog'
 
 interface Option { id: string; name: string; phone?: string | null }
 interface Payment {
@@ -49,6 +50,7 @@ export default function PaymentsPage() {
   const [to, setTo] = useState('')
   const [exporting, setExporting] = useState(false)
   const [cancellingId, setCancellingId] = useState('')
+  const [reasonFor, setReasonFor] = useState('')
   const isAdmin = useSavdoAdmin()
 
   const fetchPayments = useCallback(() => {
@@ -102,6 +104,7 @@ export default function PaymentsPage() {
       await submitPayment(false)
       toast.success('To\'lov qayd etildi')
       setCustomerId(''); setSaleId(''); setAmount(''); setNote(''); setShowForm(false)
+      setReasonFor('')
       fetchPayments()
     } catch (err: any) {
       const status = err?.response?.status
@@ -126,11 +129,13 @@ export default function PaymentsPage() {
     }
   }
 
-  async function handleCancel(id: string) {
-    if (!window.confirm('Bu to\'lovni bekor qilasizmi? Bir kassa operatsiyasi bir necha fakturaga taqsimlangan bo\'lsa, BUTUN guruh bekor qilinadi.')) return
+  function handleCancel(id: string) { setReasonFor(id) }
+
+  async function doCancel(reason: string) {
+    const id = reasonFor
     setCancellingId(id)
     try {
-      await savdoApi.delete(`/payments/${id}`)
+      await savdoApi.post(`/payments/${id}/cancel`, { reason })
       toast.success('To\'lov bekor qilindi')
       fetchPayments()
     } catch (err: any) {
@@ -153,6 +158,10 @@ export default function PaymentsPage() {
 
   return (
     <div className="flex-1 overflow-y-auto p-6">
+      {reasonFor && (
+        <ReasonDialog title="To'lovni bekor qilish" description="Bir kassa operatsiyasi bir necha fakturaga taqsimlangan bo'lsa, BUTUN guruh bekor qilinadi."
+          confirmLabel="Bekor qilish" danger onConfirm={doCancel} onClose={() => setReasonFor('')} />
+      )}
       <div className="flex items-center justify-between mb-5 gap-3 flex-wrap">
         <div>
           <h1 className="text-lg font-semibold text-gray-800">To'lov / Qarz</h1>

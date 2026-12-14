@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { Plus, Package, Loader2, Search, Download, Upload, X } from 'lucide-react'
+import { Plus, Package, Loader2, Search, Download, Upload, X, History } from 'lucide-react'
 import toast from 'react-hot-toast'
 import savdoApi from '../lib/savdoApi'
 import Pager from '../ui/Pager'
 import { EditButton } from '../ui/EntityDialog'
+import MovementCardDialog from '../ui/MovementCardDialog'
 
 interface Product {
   id: string
@@ -33,6 +34,7 @@ interface ImportRow {
 interface ImportSummary { toCreate: number; toUpdate: number; invalid: number; total: number }
 
 export default function ProductsPage() {
+  const [movementFor, setMovementFor] = useState('')
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(false)
   const [search, setSearch] = useState('')
@@ -164,6 +166,7 @@ export default function ProductsPage() {
 
   return (
     <div className="flex-1 overflow-y-auto p-6">
+      {movementFor && <MovementCardDialog productId={movementFor} onClose={() => setMovementFor('')} />}
       <div className="flex items-center justify-between mb-5 gap-3 flex-wrap">
         <div>
           <h1 className="text-lg font-semibold text-gray-800">Mahsulotlar</h1>
@@ -364,7 +367,10 @@ export default function ProductsPage() {
                   <td className="px-4 py-2.5 text-gray-500">{p.unit}</td>
                   <td className="px-4 py-2.5 text-right savdo-num">{Number(p.wholesalePrice).toLocaleString()}</td>
                   <td className="px-4 py-2.5 text-right savdo-num">{Number(p.retailPrice).toLocaleString()}</td>
-                  <td className="px-4 py-2.5 text-right"><EditButton entity="product" row={p as any} onSaved={fetchProducts} /></td>
+                  <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                    <button title="Harakat kartochkasi" onClick={() => setMovementFor(p.id)} className="text-gray-400 hover:text-amber-700 mr-2 align-middle"><History className="w-4 h-4" /></button>
+                    <EditButton entity="product" row={p as any} onSaved={fetchProducts} />
+                  </td>
                 </tr>
               ))}
             </tbody>

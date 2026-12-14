@@ -12,11 +12,16 @@ interface Entry {
   reason: string; before: any; after: any; userName: string | null; createdAt: string
 }
 
-const ENTITY: Record<string, string> = { purchase_doc: 'Import kirim', purchase: 'Kirim', sale: 'Sotuv' }
+const ENTITY: Record<string, string> = {
+  purchase_doc: 'Import kirim', purchase: 'Kirim', sale: 'Sotuv', payment: "To'lov",
+  transfer: "Ko'chirish", expense: 'Xarajat', inventory: 'Inventarizatsiya',
+}
 const ACTION: Record<string, { label: string; cls: string }> = {
   edit: { label: 'Tahrirlandi', cls: 'bg-amber-50 text-amber-700' },
   meta: { label: "Ma'lumot tuzatildi", cls: 'bg-blue-50 text-blue-700' },
   cancel: { label: 'Bekor qilindi', cls: 'bg-red-50 text-red-700' },
+  price: { label: "Narx o'zgartirildi", cls: 'bg-purple-50 text-purple-700' },
+  confirm: { label: 'Tasdiqlandi', cls: 'bg-green-50 text-green-700' },
 }
 
 // Saqlangan hujjatlardagi barcha tahrir va bekor qilishlar: kim, qachon, nima sababdan, nima o'zgargan.

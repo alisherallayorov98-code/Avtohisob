@@ -8,6 +8,7 @@ import RowMenu from '../ui/RowMenu'
 import DateRangeFilter from '../ui/DateRangeFilter'
 import { useSavdoAdmin, useSavdoPerms } from '../lib/useSavdoAdmin'
 import { formatDate } from '../../../lib/utils'
+import ReasonDialog from '../ui/ReasonDialog'
 
 // Kalitlar backend lib/expenseMath.ts'dagi EXPENSE_CATEGORIES bilan bir xil
 // bo'lishi SHART (backend noto'g'ri kategoriyani 400 bilan rad etadi).
@@ -33,7 +34,7 @@ interface Expense {
 }
 interface CategoryGroup { category: string; label: string; total: number; share: number }
 
-const EMPTY = { category: 'boshqa', amount: '', spentAt: '', warehouseId: '', note: '' }
+const EMPTY = { category: 'boshqa', amount: '', spentAt: '', warehouseId: '', note: '', fromKassa: false }
 
 export default function ExpensesPage() {
   const [expenses, setExpenses] = useState<Expense[]>([])
@@ -50,6 +51,7 @@ export default function ExpensesPage() {
   const [category, setCategory] = useState('')
   const [exporting, setExporting] = useState(false)
   const [cancellingId, setCancellingId] = useState('')
+  const [reasonFor, setReasonFor] = useState('')
   const isAdmin = useSavdoAdmin()
   const canManage = useSavdoPerms()('expenses.manage')
   const [editExp, setEditExp] = useState<any>(null)
@@ -108,9 +110,11 @@ export default function ExpensesPage() {
         spentAt: form.spentAt || null,
         warehouseId: form.warehouseId || null,
         note: form.note.trim() || null,
+        fromKassa: form.fromKassa,
       })
       toast.success('Xarajat qayd etildi')
       setForm(EMPTY); setShowForm(false)
+      setReasonFor('')
       fetchExpenses()
     } catch (err: any) {
       toast.error(err?.response?.data?.error || 'Xato yuz berdi')
@@ -119,11 +123,13 @@ export default function ExpensesPage() {
     }
   }
 
-  async function handleCancel(id: string) {
-    if (!window.confirm('Bu xarajatni bekor qilasizmi? Yozuv o\'chmaydi, hisobdan chiqariladi.')) return
+  function handleCancel(id: string) { setReasonFor(id) }
+
+  async function doCancel(reason: string) {
+    const id = reasonFor
     setCancellingId(id)
     try {
-      await savdoApi.post(`/expenses/${id}/cancel`)
+      await savdoApi.post(`/expenses/${id}/cancel`, { reason })
       toast.success('Xarajat bekor qilindi')
       fetchExpenses()
     } catch (err: any) {
@@ -135,6 +141,10 @@ export default function ExpensesPage() {
 
   return (
     <div className="flex-1 overflow-y-auto p-6">
+      {reasonFor && (
+        <ReasonDialog title="Xarajatni bekor qilish" description="Yozuv o'chmaydi, hisobdan chiqariladi."
+          confirmLabel="Bekor qilish" danger onConfirm={doCancel} onClose={() => setReasonFor('')} />
+      )}
       <div className="flex items-center justify-between mb-5 gap-3 flex-wrap">
         <div>
           <h1 className="text-lg font-semibold text-gray-800">Xarajatlar</h1>
@@ -219,6 +229,10 @@ export default function ExpensesPage() {
             <label className="block text-xs font-medium text-gray-600 mb-1">Izoh (ixtiyoriy)</label>
             <input value={form.note} onChange={e => setForm(f => ({ ...f, note: e.target.value }))} className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-600" />
           </div>
+          <label className="col-span-full flex items-center gap-2 text-sm text-gray-700">
+            <input type="checkbox" checked={form.fromKassa} onChange={e => setForm(f => ({ ...f, fromKassa: e.target.checked }))} />
+            Kassadan naqd to'landi (ochiq kassa smenasidan chiqim sifatida hisoblanadi)
+          </label>
           <div className="col-span-full">
             <button type="submit" disabled={saving} className="px-4 py-2 bg-amber-700 hover:bg-amber-800 disabled:opacity-60 text-white text-sm font-medium rounded-lg transition-colors">
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Saqlash'}

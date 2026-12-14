@@ -8,6 +8,7 @@ import DateRangeFilter from '../ui/DateRangeFilter'
 import SearchSelect from '../ui/SearchSelect'
 import { useSavdoAdmin } from '../lib/useSavdoAdmin'
 import { formatDate } from '../../../lib/utils'
+import ReasonDialog from '../ui/ReasonDialog'
 
 interface Option { id: string; name: string }
 interface ProductOption extends Option { sku: string }
@@ -41,6 +42,7 @@ export default function TransfersPage() {
   const [to, setTo] = useState('')
   const [exporting, setExporting] = useState(false)
   const [cancellingId, setCancellingId] = useState('')
+  const [reasonFor, setReasonFor] = useState('')
   const isAdmin = useSavdoAdmin()
 
   const fetchTransfers = useCallback(() => {
@@ -96,6 +98,7 @@ export default function TransfersPage() {
       })
       toast.success('Tovar ko\'chirildi')
       setForm(EMPTY); setShowForm(false)
+      setReasonFor('')
       fetchTransfers()
     } catch (err: any) {
       toast.error(err?.response?.data?.error || 'Xato yuz berdi')
@@ -104,11 +107,13 @@ export default function TransfersPage() {
     }
   }
 
-  async function handleCancel(id: string) {
-    if (!window.confirm('Bu ko\'chirishni bekor qilasizmi? Faqat ko\'chirilgan tovardan hali hech narsa sotilmagan bo\'lsa bekor qilinadi.')) return
+  function handleCancel(id: string) { setReasonFor(id) }
+
+  async function doCancel(reason: string) {
+    const id = reasonFor
     setCancellingId(id)
     try {
-      await savdoApi.post(`/transfers/${id}/cancel`)
+      await savdoApi.post(`/transfers/${id}/cancel`, { reason })
       toast.success('Ko\'chirish bekor qilindi')
       fetchTransfers()
     } catch (err: any) {
@@ -120,6 +125,10 @@ export default function TransfersPage() {
 
   return (
     <div className="flex-1 overflow-y-auto p-6">
+      {reasonFor && (
+        <ReasonDialog title="Ko'chirishni bekor qilish" description="Faqat ko'chirilgan tovardan hali hech narsa sotilmagan bo'lsa bekor qilinadi."
+          confirmLabel="Bekor qilish" danger onConfirm={doCancel} onClose={() => setReasonFor('')} />
+      )}
       <div className="flex items-center justify-between mb-5 gap-3 flex-wrap">
         <div>
           <h1 className="text-lg font-semibold text-gray-800">Omborlararo ko'chirish</h1>

@@ -18,6 +18,8 @@ export type SavdoCapability =
   // ko'rish/boshqarish
   | 'dashboard.view'
   | 'sales.view' | 'sales.create' | 'sales.cancel' | 'sales.viewAll'
+  // narxni ro'yxatdagidan PAST qo'yish (chegirma) va qarz limitidan oshirish
+  | 'sales.priceOverride'
   | 'payments.view' | 'payments.create' | 'payments.cancel' | 'payments.viewAll'
   | 'purchases.view' | 'purchases.create' | 'purchases.cancel'
   | 'transfers.view' | 'transfers.create' | 'transfers.cancel'
@@ -40,7 +42,7 @@ export type SavdoCapability =
 // audit ta'siri katta — faqat admin, mavjud xatti-harakat saqlanadi).
 const MANAGER: SavdoCapability[] = [
   'dashboard.view',
-  'sales.view', 'sales.create', 'sales.viewAll',
+  'sales.view', 'sales.create', 'sales.viewAll', 'sales.priceOverride',
   'payments.view', 'payments.create', 'payments.viewAll',
   'purchases.view', 'purchases.create',
   'transfers.view', 'transfers.create',

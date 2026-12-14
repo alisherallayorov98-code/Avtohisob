@@ -150,7 +150,7 @@ export async function reopenPicking(orgId: string, id: string) {
  * Sotuvga aylantirish: yig'ilgan miqdorlar bilan faktura yaratiladi (ombor/tannarx sarfi).
  * Ikki marta bosish ikkita sotuv yaratmasligi uchun holat ATOMIK egallanadi (picked -> selling).
  */
-export async function sellOrder(orgId: string, id: string, actorId: string) {
+export async function sellOrder(orgId: string, id: string, actorId: string, actorRole?: string) {
   const order = await loadOwn(orgId, id)
   if (order.status !== 'picked') throw new SavdoError("Avval zakazni yig'ib, \"Yig'ildi\" deb belgilang")
   const lines = order.lines
@@ -169,6 +169,9 @@ export async function sellOrder(orgId: string, id: string, actorId: string) {
       vatRate: order.vatRate != null ? Number(order.vatRate) : null,
       notes: `Zakaz ${order.number}${order.notes ? ` · ${order.notes}` : ''}`,
       lines,
+      // Hujjatdagi narx ataylab qo'yilgan: tannarxdan pastligi auditga yoziladi, lekin pasaytirish huquqi va
+      // qarz limiti (limitdan oshirish faqat priceOverride huquqi bilan) tekshiriladi
+      actorRole, allowBelowCost: true, allowOverLimit: true,
     })
   } catch (e) {
     await (prisma as any).savdoOrder.updateMany({ where: { id, status: 'selling' }, data: { status: 'picked' } })

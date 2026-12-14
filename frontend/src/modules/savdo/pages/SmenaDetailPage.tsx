@@ -21,6 +21,8 @@ interface SmenaSummary {
   cancelledCount: number
   cancelledTotal: number
   openingBalance: number
+  collectionsTotal?: number
+  expensesTotal?: number
   expectedBalance: number
   closingBalance: number | null
   discrepancy: number | null
@@ -33,6 +35,8 @@ interface SmenaDetail {
   closedAt: string | null
   warehouse: { id: string; name: string } | null
   sales: SmenaSale[]
+  collections?: { id: string; amount: number; paidAt: string; note: string | null; customerName: string | null; documentNumber: string | null }[]
+  expenses?: { id: string; amount: number; category: string; note: string | null; spentAt: string }[]
   summary: SmenaSummary
 }
 
@@ -67,6 +71,8 @@ export default function SmenaDetailPage() {
   const cards: { label: string; value: string; cls?: string }[] = [
     { label: 'Ochilish', value: fmt(s.openingBalance) },
     { label: 'Sotuv summasi', value: fmt(s.salesTotal) },
+    { label: 'Qarz tushumi (naqd)', value: `+${fmt(s.collectionsTotal ?? 0)}` },
+    { label: 'Kassadan xarajat', value: `−${fmt(s.expensesTotal ?? 0)}` },
     { label: 'Kutilgan', value: fmt(s.expectedBalance) },
     { label: 'Haqiqiy', value: fmt(s.closingBalance) },
     {
@@ -98,7 +104,7 @@ export default function SmenaDetailPage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mb-5">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 mb-5">
         {cards.map(c => (
           <div key={c.label} className="bg-white border border-gray-200 rounded-xl p-4">
             <p className="text-xs text-gray-400">{c.label}</p>
@@ -141,6 +147,39 @@ export default function SmenaDetailPage() {
           </tbody>
         </table>
       </div>
+
+      {((smena.collections?.length ?? 0) > 0 || (smena.expenses?.length ?? 0) > 0) && (
+        <div className="grid md:grid-cols-2 gap-4 mt-5">
+          <div className="bg-white border border-gray-200 rounded-xl p-4">
+            <p className="text-sm font-medium text-gray-700 mb-2">Qarz tushumlari (naqd, kassaga)</p>
+            {(smena.collections ?? []).length === 0 ? <p className="text-sm text-gray-400">Yo'q</p> : (
+              <table className="w-full text-sm"><tbody className="divide-y divide-gray-100">
+                {smena.collections!.map(c => (
+                  <tr key={c.id}>
+                    <td className="py-1.5 text-gray-500">{formatDateTime(c.paidAt)}</td>
+                    <td className="py-1.5 text-gray-700">{c.customerName || '—'}{c.documentNumber ? ` · ${c.documentNumber}` : ''}</td>
+                    <td className="py-1.5 text-right savdo-num text-green-700">+{c.amount.toLocaleString()}</td>
+                  </tr>
+                ))}
+              </tbody></table>
+            )}
+          </div>
+          <div className="bg-white border border-gray-200 rounded-xl p-4">
+            <p className="text-sm font-medium text-gray-700 mb-2">Kassadan to'langan xarajatlar</p>
+            {(smena.expenses ?? []).length === 0 ? <p className="text-sm text-gray-400">Yo'q</p> : (
+              <table className="w-full text-sm"><tbody className="divide-y divide-gray-100">
+                {smena.expenses!.map(e => (
+                  <tr key={e.id}>
+                    <td className="py-1.5 text-gray-500">{formatDateTime(e.spentAt)}</td>
+                    <td className="py-1.5 text-gray-700">{e.category}{e.note ? ` · ${e.note}` : ''}</td>
+                    <td className="py-1.5 text-right savdo-num text-red-600">−{e.amount.toLocaleString()}</td>
+                  </tr>
+                ))}
+              </tbody></table>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

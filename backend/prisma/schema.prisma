@@ -3277,6 +3277,8 @@ model SavdoCustomer {
   director       String?
   contractNumber String?
   contractDate   DateTime?
+  // Qarz limiti (so'm): qarz/perechisleniyaga sotuvda shundan oshsa — to'xtatadi (null/0 — limitsiz)
+  creditLimit    Decimal?  @db.Decimal(14, 2)
 
   specs    SavdoSpec[]
   orders   SavdoOrder[]
@@ -3292,7 +3294,9 @@ model SavdoCustomer {
 model SavdoSale {
   id             String    @id @default(uuid())
   orgId          String
-  documentNumber String    @unique
+  // Raqam TASHKILOT ichida noyob (@@unique([orgId, documentNumber])) — global unique indeks
+  // 20261112300000_savdo_doc_number_per_org migratsiyasida olib tashlangan
+  documentNumber String
   customerId     String?
   warehouseId    String
   saleType       String    @default("invoice") // invoice | pos
@@ -3377,6 +3381,8 @@ model SavdoPayment {
   // (masalan mijoz 1 marta to'laydi, summa 2 ta eski faktura + avansga bo'linadi).
   // Bekor qilish ham shu guruh bo'yicha butunlay bajariladi.
   groupId       String?
+  // Naqd to'lov qaysi kassa smenasiga tushgani (kassa daftari: kutilgan qoldiqqa qo'shiladi)
+  kassaSmenaId  String?
   cancelled     Boolean   @default(false)
   cancelledById String?
   cancelledAt   DateTime?
@@ -3387,6 +3393,7 @@ model SavdoPayment {
   @@index([orgId])
   @@index([customerId])
   @@index([saleId])
+  @@index([kassaSmenaId])
   @@map("savdo_payments")
 }
 
@@ -3517,6 +3524,8 @@ model SavdoExpense {
   note          String?
   warehouseId   String?
   createdById   String?
+  // Kassadan naqd to'langan bo'lsa — smena (kassa daftari: kutilgan qoldiqdan ayriladi)
+  kassaSmenaId  String?
   cancelled     Boolean   @default(false)
   cancelledById String?
   cancelledAt   DateTime?
@@ -3527,6 +3536,7 @@ model SavdoExpense {
   @@index([orgId])
   @@index([spentAt])
   @@index([cancelled])
+  @@index([kassaSmenaId])
   @@map("savdo_expenses")
 }
 

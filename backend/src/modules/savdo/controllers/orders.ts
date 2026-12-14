@@ -148,7 +148,7 @@ export async function orderActionHandler(req: SavdoRequest, res: Response, next:
       }
       case 'sell': {
         const actorId = await ensureSavdoActor(actor)
-        const r = await sellOrder(orgId, id, actorId)
+        const r = await sellOrder(orgId, id, actorId, req.savdoUser!.role)
         res.json({ success: true, data: r, message: `Faktura ${r.sale.documentNumber} yaratildi` }); return
       }
       case 'cancel': {

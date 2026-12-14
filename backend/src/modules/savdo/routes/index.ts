@@ -39,6 +39,7 @@ import {
   importCalcToDraft, exportImportCalcXlsx, printImportCalc,
 } from '../controllers/importCalcs'
 import { printLoadingAct } from '../controllers/loadingAct'
+import { getProductMovements, exportProductMovementsXlsx } from '../controllers/productMovements'
 import { listAudit } from '../controllers/audit'
 import { numberizeQty } from '../lib/qty'
 import {
@@ -112,6 +113,9 @@ productsRouter.get('/import/template.xlsx', requireSavdoAdmin, downloadProductTe
 productsRouter.post('/import/preview', requireSavdoAdmin, xlsxUpload.single('file'), previewProductImport)
 productsRouter.post('/import/confirm', requireSavdoAdmin, confirmProductImport)
 productsRouter.get('/', requireSavdoPermission('products.view'), listProducts)
+// Tovar harakati kartochkasi (kirim → ko'chirish → sotuv → inventarizatsiya, qoldiq bilan)
+productsRouter.get('/:id/movements', requireSavdoPermission('stock.view'), getProductMovements)
+productsRouter.get('/:id/movements/export.xlsx', requireSavdoPermission('stock.view'), exportProductMovementsXlsx)
 productsRouter.post('/', requireSavdoPermission('products.manage'), createProduct)
 productsRouter.put('/:id', requireSavdoPermission('products.manage'), updateProduct)
 router.use('/products', requireSavdoAuth, productsRouter)
@@ -267,6 +271,7 @@ paymentsRouter.get('/', requireSavdoPermission('payments.view'), listPayments)
 paymentsRouter.post('/', requireSavdoPermission('payments.create'), createPayment)
 paymentsRouter.get('/customer/:customerId/debt', requireSavdoPermission('payments.view'), getCustomerDebtHandler)
 paymentsRouter.delete('/:id', requireSavdoAdmin, cancelPayment)
+paymentsRouter.post('/:id/cancel', requireSavdoAdmin, cancelPayment)
 router.use('/payments', requireSavdoAuth, paymentsRouter)
 
 // ── Hisobotlar: naqd / perechisleniya / qarz alohida; mijozlar qarz-avans qoldig'i ──

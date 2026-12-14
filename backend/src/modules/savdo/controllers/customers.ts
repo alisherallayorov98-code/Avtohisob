@@ -2,13 +2,19 @@ import { Response, NextFunction } from 'express'
 import { prisma } from '../../../lib/prisma'
 import { SavdoRequest } from '../middleware/savdoAuth'
 import { paginate, paginatedResponse } from '../../../types'
+import { can } from '../lib/savdoPermissions'
 
 
 const LEGAL_TEXT = ['stir', 'bankAccount', 'bankName', 'mfo', 'director', 'contractNumber'] as const
 
 /** Yuridik rekvizitlar: faqat berilgan maydonlar (bo'sh qator -> null). */
-function legalFields(body: any): Record<string, any> {
+function legalFields(body: any, role?: string): Record<string, any> {
   const out: Record<string, any> = {}
+  // Qarz limiti — faqat menejer/admin (kassir o'zi limitni ko'tarib qo'ymasin)
+  if (body.creditLimit !== undefined && can(role, 'sales.priceOverride')) {
+    const n = body.creditLimit === null || body.creditLimit === '' ? null : Number(body.creditLimit)
+    out.creditLimit = n !== null && Number.isFinite(n) && n > 0 ? Math.min(n, 1e12) : null
+  }
   if (body.isLegal !== undefined) out.isLegal = Boolean(body.isLegal)
   for (const k of LEGAL_TEXT) {
     if (body[k] !== undefined) out[k] = body[k] ? String(body[k]).trim() || null : null
@@ -51,7 +57,7 @@ export async function listCustomerOptions(req: SavdoRequest, res: Response, next
     const { orgId } = req.savdoUser!
     const customers = await (prisma as any).savdoCustomer.findMany({
       where: { orgId, isActive: true },
-      select: { id: true, name: true, phone: true, priceTier: true, isLegal: true },
+      select: { id: true, name: true, phone: true, priceTier: true, isLegal: true, creditLimit: true },
       orderBy: { name: 'asc' },
       take: 1000,
     })
@@ -80,7 +86,7 @@ export async function createCustomer(req: SavdoRequest, res: Response, next: Nex
         phone: phone || null,
         address: address || null,
         priceTier: priceTier || 'retail',
-        ...legalFields(req.body),
+        ...legalFields(req.body, req.savdoUser!.role),
       },
     })
     res.status(201).json({ success: true, data: customer })
@@ -111,7 +117,7 @@ export async function updateCustomer(req: SavdoRequest, res: Response, next: Nex
         ...(address !== undefined && { address: address || null }),
         ...(priceTier !== undefined && { priceTier }),
         ...(isActive !== undefined && { isActive: Boolean(isActive) }),
-        ...legalFields(req.body),
+        ...legalFields(req.body, req.savdoUser!.role),
       },
     })
     res.json({ success: true, data: customer })

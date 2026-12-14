@@ -23,3 +23,13 @@ describe('computeDiscrepancy', () => {
     expect(computeDiscrepancy(90000, 90000)).toBe(0)
   })
 })
+
+describe('computeKassaExpected (kassa daftari)', () => {
+  const { computeKassaExpected } = require('./kassaSmena')
+  it('qarz tushumi qo\'shiladi, kassadan xarajat ayriladi', () => {
+    expect(computeKassaExpected(100_000, { sales: 500_000, collections: 200_000, expenses: 50_000 })).toBe(750_000)
+  })
+  it('faqat sotuv bo\'lsa eski formula bilan bir xil', () => {
+    expect(computeKassaExpected(10, { sales: 5.555, collections: 0, expenses: 0 })).toBe(15.56)
+  })
+})

@@ -114,7 +114,7 @@ export async function updateSpec(id: string, input: SpecInput) {
  * parallel so'rov ikkita sotuv yaratmasligi uchun avval holat ATOMIK "egallanadi"
  * (draft -> confirming); sotuv xato bersa qoralamaga qaytariladi.
  */
-export async function confirmSpec(orgId: string, id: string, actorId: string) {
+export async function confirmSpec(orgId: string, id: string, actorId: string, actorRole?: string) {
   const spec = await loadOwn(orgId, id)
   if (spec.status !== 'draft') throw new SavdoError('Spetsifikatsiya allaqachon tasdiqlangan yoki bekor qilingan')
 
@@ -130,6 +130,9 @@ export async function confirmSpec(orgId: string, id: string, actorId: string) {
       vatRate: spec.vatRate != null ? Number(spec.vatRate) : null,
       notes: `Spetsifikatsiya ${spec.number}${spec.contractNumber ? `, shartnoma ${spec.contractNumber}` : ''}`,
       lines: spec.lines.map((l: any) => ({ productId: l.productId, quantity: qn(l.quantity), unitPrice: Number(l.unitPrice) })),
+      // Hujjatdagi narx ataylab qo'yilgan: tannarxdan pastligi auditga yoziladi, lekin pasaytirish huquqi va
+      // qarz limiti (limitdan oshirish faqat priceOverride huquqi bilan) tekshiriladi
+      actorRole, allowBelowCost: true, allowOverLimit: true,
     })
   } catch (e) {
     await (prisma as any).savdoSpec.updateMany({ where: { id, status: 'confirming' }, data: { status: 'draft' } })

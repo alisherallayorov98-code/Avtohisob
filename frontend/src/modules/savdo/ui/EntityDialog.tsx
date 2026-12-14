@@ -51,6 +51,7 @@ export const ENTITY_FIELDS: Record<string, { title: string; endpoint: string; ma
       { key: 'phone', label: 'Telefon' },
       { key: 'address', label: 'Manzil' },
       { key: 'priceTier', label: 'Narx toifasi', type: 'select', options: [{ value: 'retail', label: 'Chakana' }, { value: 'wholesale', label: 'Optom' }] },
+      { key: 'creditLimit', label: "Qarz limiti, so'm (bo'sh = cheklovsiz; faqat menejer/admin o'zgartiradi)", type: 'number' },
       { key: 'isLegal', label: 'Yuridik shaxs (spetsifikatsiya uchun rekvizitlar)', type: 'checkbox', full: true },
       { key: 'stir', label: 'STIR (INN)', showIf: legal },
       { key: 'director', label: 'Direktor', showIf: legal },

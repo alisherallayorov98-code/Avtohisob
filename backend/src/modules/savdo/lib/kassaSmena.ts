@@ -12,3 +12,17 @@ export function computeExpectedBalance(openingBalance: number, saleTotals: numbe
 export function computeDiscrepancy(closingBalance: number, expectedBalance: number): number {
   return round2(closingBalance - expectedBalance)
 }
+
+export interface KassaFlows {
+  /** Smenadagi bajarilgan sotuvlar (POS + naqd faktura) */
+  sales: number
+  /** Smenaga naqd qabul qilingan qarz to'lovlari / avanslar (sotuvning avto-to'lovidan tashqari) */
+  collections: number
+  /** Kassadan naqd to'langan xarajatlar */
+  expenses: number
+}
+
+/** Kassa daftari: kutilgan qoldiq = ochilish + sotuv + naqd tushum − kassadan xarajat. */
+export function computeKassaExpected(openingBalance: number, f: KassaFlows): number {
+  return round2(openingBalance + f.sales + f.collections - f.expenses)
+}

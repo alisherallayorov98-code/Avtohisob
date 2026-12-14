@@ -2,6 +2,7 @@
 // (qoldiq+tannarx qatlamini bitta tranzaksiyada tuzatish) yagona joyi.
 
 import { prisma } from '../../../lib/prisma'
+import { writeAudit } from '../lib/audit'
 import { consumeFifoLayers } from '../lib/fifoCost'
 import { computeAverageCost, computeCountDiff } from '../lib/inventoryAdjust'
 import { SavdoError } from '../lib/savdoError'
@@ -247,6 +248,18 @@ export async function confirmInventoryCount(input: ConfirmCountInput) {
         })
       }
     }
+
+    const changed = preview.filter(p => p.diffQty !== 0)
+    await writeAudit(tx, {
+      orgId, entity: 'inventory', entityId: count.id, entityLabel: `${warehouse.name} · ${changed.length} ta farq`,
+      action: 'confirm', reason: (input.notes || '').trim() || 'Inventarizatsiya tasdiqlandi',
+      after: {
+        shortageValue: Math.round(changed.filter(p => p.diffQty < 0).reduce((a, p) => a + p.diffValue, 0) * 100) / 100,
+        surplusValue: Math.round(changed.filter(p => p.diffQty > 0).reduce((a, p) => a + p.diffValue, 0) * 100) / 100,
+        lines: changed.map(p => ({ product: p.productName, systemQty: p.systemQty, countedQty: p.countedQty, diffQty: p.diffQty, diffValue: p.diffValue })),
+      },
+      userId: countedById,
+    })
 
     return tx.savdoInventoryCount.findUnique({
       where: { id: count.id },

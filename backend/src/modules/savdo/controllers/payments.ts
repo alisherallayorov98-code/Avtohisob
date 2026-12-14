@@ -10,6 +10,7 @@ import { paginate, paginatedResponse } from '../../../types'
 import { savdoDateRange } from '../lib/dateRange'
 import { newWorkbook, styleWorksheet, sendWorkbook } from '../lib/xlsx'
 import { ownerScopeFilter } from '../lib/savdoPermissions'
+import { requireReason, writeAudit } from '../lib/audit'
 
 export async function exportPaymentsXlsx(req: SavdoRequest, res: Response, next: NextFunction): Promise<void> {
   try {
@@ -121,7 +122,7 @@ export async function getCustomerDebtHandler(req: SavdoRequest, res: Response, n
 export async function createPayment(req: SavdoRequest, res: Response, next: NextFunction): Promise<void> {
   try {
     const actor = req.savdoUser!
-    const { customerId, amount, saleId, method, note, force } = req.body
+    const { customerId, amount, saleId, method, note, force, kassaSmenaId } = req.body
 
     if (!customerId) {
       res.status(400).json({ success: false, error: 'customerId talab qilinadi' })
@@ -139,6 +140,7 @@ export async function createPayment(req: SavdoRequest, res: Response, next: Next
       note: note || null,
       receivedById,
       force: Boolean(force),
+      kassaSmenaId: kassaSmenaId || null,
     })
 
     res.status(201).json({ success: true, data: result, message: 'To\'lov qayd etildi' })
@@ -182,14 +184,32 @@ export async function cancelPayment(req: SavdoRequest, res: Response, next: Next
       return
     }
 
+    let reason: string
+    try { reason = requireReason(req.body?.reason) } catch (e: any) {
+      res.status(400).json({ success: false, error: e.message })
+      return
+    }
     const cancelledById = await ensureSavdoActor(actor)
-    const where = payment.groupId ? { groupId: payment.groupId, cancelled: false } : { id }
+    const where = payment.groupId ? { groupId: payment.groupId, orgId, cancelled: false } : { id, orgId, cancelled: false }
 
-    await (prisma as any).savdoPayment.updateMany({
-      where,
-      data: { cancelled: true, cancelledById, cancelledAt: new Date() },
+    await prisma.$transaction(async (tx: any) => {
+      const rows = await tx.savdoPayment.findMany({
+        where, select: { id: true, amount: true, method: true, paidAt: true, saleId: true, kassaSmenaId: true, customer: { select: { name: true } }, sale: { select: { documentNumber: true } } },
+      })
+      const r = await tx.savdoPayment.updateMany({ where, data: { cancelled: true, cancelledById, cancelledAt: new Date() } })
+      if (r.count === 0) throw new SavdoError('Bu to\'lov allaqachon bekor qilingan', 409)
+      const total = rows.reduce((a: number, x: any) => a + Number(x.amount), 0)
+      await writeAudit(tx, {
+        orgId, entity: 'payment', entityId: payment.groupId || id,
+        entityLabel: `${rows[0]?.customer?.name ?? ''} · ${total.toLocaleString('ru-RU')} so'm`,
+        action: 'cancel', reason, userId: cancelledById,
+        before: { total, method: payment.method, rows: rows.map((x: any) => ({ amount: Number(x.amount), faktura: x.sale?.documentNumber ?? 'avans', paidAt: x.paidAt })) },
+      })
     })
 
     res.json({ success: true, data: null, message: 'To\'lov bekor qilindi' })
-  } catch (err) { next(err) }
+  } catch (err) {
+    if (err instanceof SavdoError) { res.status(err.statusCode).json({ success: false, error: err.message }); return }
+    next(err)
+  }
 }

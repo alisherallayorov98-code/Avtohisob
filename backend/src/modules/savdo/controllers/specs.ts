@@ -103,7 +103,7 @@ export async function confirmSpecHandler(req: SavdoRequest, res: Response, next:
   try {
     const actor = req.savdoUser!
     const actorId = await ensureSavdoActor(actor)
-    const r = await confirmSpec(actor.orgId, req.params.id, actorId)
+    const r = await confirmSpec(actor.orgId, req.params.id, actorId, actor.role)
     res.json({ success: true, data: r, message: `Tasdiqlandi — faktura ${r.sale.documentNumber} yaratildi` })
   } catch (err) { fail(res, next, err) }
 }

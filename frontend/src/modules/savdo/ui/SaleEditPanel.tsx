@@ -47,8 +47,11 @@ export default function SaleEditPanel({ sale, onSaved, onClose }: Props) {
     if (valid.length === 0) { toast.error('Kamida bitta qator kerak'); return }
     if (reason.trim().length < 5) { toast.error('Tahrirlash sababini yozing (kamida 5 belgi)'); return }
     setSaving(true)
+    let allowBelowCost = false
+    for (let attempt = 0; attempt < 2; attempt++) {
     try {
       await savdoApi.put(`/sales/${sale.id}`, {
+        allowBelowCost,
         reason: reason.trim(),
         customerId: customerId || null,
         notes: notes.trim() || null,
@@ -59,11 +62,18 @@ export default function SaleEditPanel({ sale, onSaved, onClose }: Props) {
       })
       toast.success('Sotuv yangilandi')
       onSaved()
+      break
     } catch (err: any) {
-      toast.error(err?.response?.data?.error || 'Xato yuz berdi')
-    } finally {
-      setSaving(false)
+      const msg = err?.response?.data?.error || 'Xato yuz berdi'
+      if (err?.response?.data?.code === 'BELOW_COST' && !allowBelowCost) {
+        if (window.confirm(msg)) { allowBelowCost = true; continue }
+        break
+      }
+      toast.error(msg)
+      break
     }
+    }
+    setSaving(false)
   }
 
   return (

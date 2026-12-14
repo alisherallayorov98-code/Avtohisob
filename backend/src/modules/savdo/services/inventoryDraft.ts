@@ -5,6 +5,7 @@
 import { prisma } from '../../../lib/prisma'
 import { SavdoError } from '../lib/savdoError'
 import { qn } from '../lib/qty'
+import { adjustCountForDrift } from '../lib/inventoryAdjust'
 import { previewInventoryCount, confirmInventoryCount, CountLineInput } from './inventoryService'
 
 export interface SaveDraftInput {
@@ -24,6 +25,7 @@ export async function saveInventoryDraft(input: SaveDraftInput) {
 
   const preview = await previewInventoryCount(orgId, warehouseId, input.lines)
 
+  const prevLines = new Map<string, { systemQty: number; countedQty: number }>()
   return prisma.$transaction(async (tx: any) => {
     let draftId = input.draftId || null
     // Bir ombor uchun bitta qoralama: ID berilmasa mavjudini yangilaymiz (ikkita bo'lib ketmasin)
@@ -38,6 +40,9 @@ export async function saveInventoryDraft(input: SaveDraftInput) {
       if (!existing || existing.orgId !== orgId || existing.status !== 'draft') {
         throw new SavdoError('Qoralama topilmadi', 404)
       }
+      // Oldin sanalgan (miqdori o'zgarmagan) qatorlarning sanash paytidagi tizim qoldig'i saqlanadi
+      const prev = await tx.savdoInventoryCountLine.findMany({ where: { countId: draftId }, select: { productId: true, systemQty: true, countedQty: true } })
+      for (const p of prev) prevLines.set(p.productId, { systemQty: qn(p.systemQty), countedQty: qn(p.countedQty) })
       await tx.savdoInventoryCountLine.deleteMany({ where: { countId: draftId } })
       await tx.savdoInventoryCount.update({
         where: { id: draftId },
@@ -50,10 +55,15 @@ export async function saveInventoryDraft(input: SaveDraftInput) {
       draftId = created.id as string
     }
     await tx.savdoInventoryCountLine.createMany({
-      data: preview.map(p => ({
-        countId: draftId, productId: p.productId, systemQty: p.systemQty, countedQty: p.countedQty,
-        diffQty: p.diffQty, unitCost: p.unitCost, diffValue: p.diffValue,
-      })),
+      data: preview.map(p => {
+        const old = prevLines.get(p.productId)
+        const systemQty = old && old.countedQty === p.countedQty ? old.systemQty : p.systemQty
+        const diffQty = Math.round((p.countedQty - systemQty) * 1000) / 1000
+        return {
+          countId: draftId, productId: p.productId, systemQty, countedQty: p.countedQty,
+          diffQty, unitCost: p.unitCost, diffValue: Math.round(diffQty * p.unitCost * 100) / 100,
+        }
+      }),
     })
     return tx.savdoInventoryCount.findUnique({ where: { id: draftId! }, include: { lines: true } })
   })
@@ -64,9 +74,18 @@ export async function confirmInventoryDraft(orgId: string, draftId: string, coun
   const draft = await (prisma as any).savdoInventoryCount.findUnique({ where: { id: draftId }, include: { lines: true } })
   if (!draft || draft.orgId !== orgId || draft.status !== 'draft') throw new SavdoError('Qoralama topilmadi', 404)
 
+  // Sanash paytidan beri qoldiq o'zgargan bo'lsa (sotuv/kirim) — sanalgan miqdor shu farqqa suriladi
+  const stocks = await (prisma as any).savdoStock.findMany({
+    where: { warehouseId: draft.warehouseId, productId: { in: draft.lines.map((l: any) => l.productId) } },
+    select: { productId: true, quantityOnHand: true },
+  })
+  const nowMap = new Map<string, number>(stocks.map((x: any) => [x.productId, qn(x.quantityOnHand)]))
   const result = await confirmInventoryCount({
     orgId, warehouseId: draft.warehouseId, countedById, notes: draft.notes,
-    lines: draft.lines.map((l: any) => ({ productId: l.productId, countedQty: qn(l.countedQty) })),
+    lines: draft.lines.map((l: any) => ({
+      productId: l.productId,
+      countedQty: adjustCountForDrift(qn(l.countedQty), qn(l.systemQty), nowMap.get(l.productId) ?? 0),
+    })),
   })
   await (prisma as any).savdoInventoryCount.delete({ where: { id: draftId } }) // qatorlar cascade
   return result

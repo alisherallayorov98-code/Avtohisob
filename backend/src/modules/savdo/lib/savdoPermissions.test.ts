@@ -122,3 +122,13 @@ describe('stripCostFields', () => {
     expect(stripCostFields('cashier', [])).toEqual([])
   })
 })
+
+describe('sales.priceOverride (narxni pasaytirish / qarz limitidan oshirish)', () => {
+  const { can } = require('./savdoPermissions')
+  it('admin va menejerda bor, kassir va xodimda yo\'q', () => {
+    expect(can('admin', 'sales.priceOverride')).toBe(true)
+    expect(can('manager', 'sales.priceOverride')).toBe(true)
+    expect(can('cashier', 'sales.priceOverride')).toBe(false)
+    expect(can('staff', 'sales.priceOverride')).toBe(false)
+  })
+})

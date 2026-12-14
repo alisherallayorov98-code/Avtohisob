@@ -22,6 +22,8 @@ import { SavdoError } from '../lib/savdoError'
 import { parseQty, qn } from '../lib/qty'
 import { applyVat, normalizeVatRate } from '../lib/vatMath'
 import { writeAudit, requireReason } from '../lib/audit'
+import { can } from '../lib/savdoPermissions'
+import { computeCustomerDebt } from '../lib/savdoDebtMath'
 
 // To'lov turi: cash — naqd (darhol to'langan), transfer — perechisleniya (bank o'tkazmasi,
 // pul keyin/oldin keladi, bank to'lovi sifatida yoziladi), credit — qarzga (muddat bilan).
@@ -70,7 +72,17 @@ export interface CreateSaleInput {
   dueDate?: string | Date | null
   /** Jismoniy mijozga ham spetsifikatsiya tuzilsin (yuridik mijozga baribir avtomatik) */
   makeSpec?: boolean
+  /** Sotuvchi roli — qo'lda narx/qarz limiti nazorati uchun (berilmasa — tizim ichki chaqiruvi) */
+  actorRole?: string | null
+  /** Foydalanuvchi "tannarxdan past" ogohlantirishini tasdiqladi */
+  allowBelowCost?: boolean
+  /** Foydalanuvchi qarz limitidan oshishni tasdiqladi (faqat priceOverride huquqi bilan) */
+  allowOverLimit?: boolean
 }
+
+/** Qo'lda narx nazorati: kim pasaytira oladi, tannarxdan past bo'lsa tasdiq. */
+export interface PriceGuard { role: string | null | undefined; allowBelowCost: boolean }
+export interface PriceOverride { product: string; sku: string; quantity: number; listPrice: number; price: number; cost: number }
 
 interface PreparedLine { productId: string; qty: number; unitPrice: number | null }
 
@@ -107,10 +119,11 @@ async function loadProducts(orgId: string, prepared: PreparedLine[], requireActi
 /** Qatorlarni qo'llaydi: qoldiq+FIFO sarfi, SaleLine, Consumption. Jami summa/tannarxni qaytaradi. */
 async function applyLines(
   tx: any, saleId: string, warehouseId: string, prepared: PreparedLine[],
-  productMap: Map<string, any>, customer: any,
-): Promise<{ subtotal: number; totalCost: number }> {
+  productMap: Map<string, any>, customer: any, guard: PriceGuard | null = null,
+): Promise<{ subtotal: number; totalCost: number; overrides: PriceOverride[] }> {
   let subtotal = 0
   let totalCost = 0
+  const overrides: PriceOverride[] = []
 
   for (const line of prepared) {
     const product = productMap.get(line.productId)
@@ -149,12 +162,26 @@ async function applyLines(
       }
     }
 
-    const unitPrice = resolveUnitPrice({
+    const priceBase = {
       wholesalePrice: Number(product.wholesalePrice),
       retailPrice: Number(product.retailPrice),
       customerPriceTier: customer?.priceTier ?? null,
-      manualPrice: line.unitPrice ?? null,
-    })
+    }
+    const unitPrice = resolveUnitPrice({ ...priceBase, manualPrice: line.unitPrice ?? null })
+    if (guard && line.unitPrice != null) {
+      const listPrice = resolveUnitPrice({ ...priceBase, manualPrice: null })
+      if (unitPrice < listPrice && !can(guard.role, 'sales.priceOverride')) {
+        throw new SavdoError(`"${product.name}": narxni ro'yxatdagidan (${listPrice.toLocaleString('ru-RU')}) pasaytirish huquqingiz yo'q — narx maydonini bo'sh qoldiring`, 403)
+      }
+      if (unitPrice < avgUnitCost && !guard.allowBelowCost) {
+        const detail = can(guard.role, 'cost.view')
+          ? ` (tannarx ${avgUnitCost.toLocaleString('ru-RU')}, narx ${unitPrice.toLocaleString('ru-RU')})` : ''
+        throw new SavdoError(`"${product.name}" tannarxdan past sotilmoqda${detail}. Zarariga sotishni tasdiqlaysizmi?`, 409, 'BELOW_COST')
+      }
+      if (unitPrice < listPrice || unitPrice < avgUnitCost) {
+        overrides.push({ product: product.name, sku: product.sku, quantity: qty, listPrice, price: unitPrice, cost: avgUnitCost })
+      }
+    }
     const lineTotal = Math.round(unitPrice * qty * 100) / 100
 
     const saleLine = await tx.savdoSaleLine.create({
@@ -170,7 +197,7 @@ async function applyLines(
     subtotal += lineTotal
     totalCost += lineCost
   }
-  return { subtotal: Math.round(subtotal * 100) / 100, totalCost: Math.round(totalCost * 100) / 100 }
+  return { subtotal: Math.round(subtotal * 100) / 100, totalCost: Math.round(totalCost * 100) / 100, overrides }
 }
 
 /** Yuridik mijoz: kartochkada "yuridik shaxs" belgilangan yoki STIR kiritilgan. */
@@ -236,6 +263,29 @@ const SALE_INCLUDE = {
   warehouse: { select: { id: true, name: true } },
 }
 
+/** Mijozning joriy qarzi (yagona hisob: savdoDebtMath). */
+async function customerDebt(customerId: string): Promise<number> {
+  const [sales, payments] = await Promise.all([
+    (prisma as any).savdoSale.findMany({ where: { customerId, status: 'completed' }, select: { id: true, totalAmount: true, status: true } }),
+    (prisma as any).savdoPayment.findMany({ where: { customerId, cancelled: false }, select: { saleId: true, amount: true } }),
+  ])
+  return computeCustomerDebt(
+    sales.map((x: any) => ({ id: x.id, totalAmount: Number(x.totalAmount), status: x.status })),
+    payments.map((p: any) => ({ saleId: p.saleId, amount: Number(p.amount) })),
+  ).totalDebt
+}
+
+/** Qarz limiti oshsa — xato; limitdan oshirishni faqat priceOverride huquqi bor xodim tasdiqlay oladi. */
+function assertCreditLimit(customer: any, limit: number, debtBefore: number, total: number, input: { actorRole?: string | null; allowOverLimit?: boolean }) {
+  if (!(limit > 0) || input.actorRole === undefined) return
+  const after = Math.round((debtBefore + total) * 100) / 100
+  if (after <= limit) return
+  const fmt = (n: number) => n.toLocaleString('ru-RU')
+  const msg = `"${customer.name}" qarz limiti ${fmt(limit)} so'm. Hozirgi qarz ${fmt(debtBefore)}, shu sotuv bilan ${fmt(after)} bo'ladi.`
+  if (!can(input.actorRole, 'sales.priceOverride')) throw new SavdoError(`${msg} Limitdan oshirish uchun menejer yoki admin kerak.`, 403)
+  if (!input.allowOverLimit) throw new SavdoError(`${msg} Limitdan oshirib sotasizmi?`, 409, 'CREDIT_LIMIT')
+}
+
 export async function createSale(input: CreateSaleInput) {
   const { orgId, warehouseId } = input
   const prepared = validateLines(input.lines)
@@ -273,6 +323,12 @@ export async function createSale(input: CreateSaleInput) {
     && (isLegalCustomer(customer) || (input.makeSpec && customer))
     ? await nextSpecDocNum(orgId) : null
 
+  // Qarz limiti: mijozning hozirgi qarzi (tranzaksiyadan oldin), yangi summa tranzaksiya ichida qo'shib tekshiriladi
+  const limit = customer && paymentType !== 'cash' && Number(customer.creditLimit) > 0 ? Number(customer.creditLimit) : 0
+  const debtBefore = limit > 0 ? await customerDebt(customer.id) : 0
+  const guard: PriceGuard | null = input.actorRole !== undefined
+    ? { role: input.actorRole, allowBelowCost: Boolean(input.allowBelowCost) } : null
+
   return prisma.$transaction(async (tx: any) => {
     const sale = await tx.savdoSale.create({
       data: {
@@ -288,8 +344,16 @@ export async function createSale(input: CreateSaleInput) {
       },
     })
 
-    const { subtotal, totalCost } = await applyLines(tx, sale.id, warehouseId, prepared, productMap, customer)
+    const { subtotal, totalCost, overrides } = await applyLines(tx, sale.id, warehouseId, prepared, productMap, customer, guard)
     const { vatAmount, total } = applyVat(subtotal, vatRate)
+    assertCreditLimit(customer, limit, debtBefore, total, input)
+    if (overrides.length > 0) {
+      await writeAudit(tx, {
+        orgId, entity: 'sale', entityId: sale.id, entityLabel: documentNumber, action: 'price',
+        reason: overrides.some(o => o.price < o.cost) ? 'Tannarxdan past sotildi (foydalanuvchi tasdiqladi)' : "Narx ro'yxatdagidan past qo'yildi (chegirma)",
+        after: { lines: overrides }, userId: input.soldById || null,
+      })
+    }
 
     const autoSpecId = autoSpecNumber
       ? await writeAutoSpec(tx, {
@@ -360,6 +424,9 @@ export async function cancelSale(input: CancelSaleInput) {
   if (sale.status === 'cancelled') throw new SavdoError('Bu sotuv allaqachon bekor qilingan')
 
   return prisma.$transaction(async (tx: any) => {
+    // Holat atomik egallanadi — ikki parallel "bekor qilish" qoldiqni ikki marta qaytarmasin
+    const claim = await tx.savdoSale.updateMany({ where: { id: saleId, status: 'completed' }, data: { status: 'cancelled' } })
+    if (claim.count === 0) throw new SavdoError('Bu sotuv allaqachon bekor qilingan', 409)
     await reverseSaleEffects(tx, sale)
     // Naqd sotuvning avtomatik to'lovi sotuv bilan birga bekor bo'ladi (pul qaytdi);
     // qolgan to'lovlar yo'qolmasin — avansga aylanadi
@@ -409,6 +476,8 @@ export interface UpdateSaleInput {
   vatRate?: number | null
   paymentType?: SalePaymentType | string | null
   dueDate?: string | Date | null
+  actorRole?: string | null
+  allowBelowCost?: boolean
 }
 
 /**
@@ -455,8 +524,17 @@ export async function updateSale(input: UpdateSaleInput) {
     await reverseSaleEffects(tx, sale)
     await tx.savdoSaleLine.deleteMany({ where: { saleId } }) // consumptions cascade
 
-    const { subtotal, totalCost } = await applyLines(tx, saleId, sale.warehouseId, prepared, productMap, customer)
+    // Narx nazorati faqat qatorlar yangidan berilganda (eski qatorlarni qayta qo'llash — tekshirilmaydi)
+    const guard: PriceGuard | null = input.lines !== undefined && input.actorRole !== undefined
+      ? { role: input.actorRole, allowBelowCost: Boolean(input.allowBelowCost) } : null
+    const { subtotal, totalCost, overrides } = await applyLines(tx, saleId, sale.warehouseId, prepared, productMap, customer, guard)
     const { vatAmount, total } = applyVat(subtotal, vatRate)
+    if (overrides.some(o => o.price < o.cost)) {
+      await writeAudit(tx, {
+        orgId, entity: 'sale', entityId: saleId, entityLabel: sale.documentNumber, action: 'price',
+        reason: 'Tahrirda tannarxdan past narx (foydalanuvchi tasdiqladi)', after: { lines: overrides }, userId: input.actorId || null,
+      })
+    }
 
     // Kassa smenasi: naqddan chiqsa (smena ochiq bo'lsa) ajratiladi, naqdga o'tsa ochiq smenaga qo'shiladi
     let kassaSmenaId: string | null = sale.kassaSmenaId

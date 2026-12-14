@@ -86,7 +86,7 @@ export async function cancelTransferHandler(req: SavdoRequest, res: Response, ne
     const { id } = req.params
     const cancelledById = await ensureSavdoActor(actor)
 
-    await cancelTransfer({ orgId: actor.orgId, transferId: id, cancelledById })
+    await cancelTransfer({ orgId: actor.orgId, transferId: id, cancelledById, reason: req.body?.reason })
 
     res.json({ success: true, data: null, message: 'Ko\'chirish bekor qilindi' })
   } catch (err) {

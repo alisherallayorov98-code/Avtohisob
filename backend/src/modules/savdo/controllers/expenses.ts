@@ -14,6 +14,8 @@ import { paginate, paginatedResponse } from '../../../types'
 import { savdoDateRange } from '../lib/dateRange'
 import { newWorkbook, styleWorksheet, sendWorkbook } from '../lib/xlsx'
 import { SavdoError } from '../lib/savdoError'
+import { resolveCashSmena } from '../services/savdoPaymentService'
+import { requireReason, writeAudit } from '../lib/audit'
 import {
   isValidCategory,
   sumExpenses,
@@ -91,7 +93,7 @@ export async function createExpense(req: SavdoRequest, res: Response, next: Next
   try {
     const actor = req.savdoUser!
     const { orgId } = actor
-    const { category, amount, spentAt, note, warehouseId } = req.body
+    const { category, amount, spentAt, note, warehouseId, fromKassa, kassaSmenaId } = req.body
 
     if (!isValidCategory(category)) {
       res.status(400).json({ success: false, error: 'Kategoriya noto\'g\'ri' })
@@ -114,10 +116,17 @@ export async function createExpense(req: SavdoRequest, res: Response, next: Next
     if (warehouseId) await assertWarehouse(String(warehouseId), orgId)
 
     const createdById = await ensureSavdoActor(actor)
+    // Kassadan naqd to'langan bo'lsa — ochiq smenaga bog'lanadi (kassa daftarida kutilgan qoldiqdan ayriladi)
+    let smenaId: string | null = null
+    if (fromKassa === true || kassaSmenaId) {
+      smenaId = await resolveCashSmena(orgId, createdById, kassaSmenaId || null, warehouseId || null)
+      if (!smenaId) throw new SavdoError('Ochiq kassa smenasi topilmadi (yoki bir nechta ochiq) — kassani tanlang')
+    }
 
     const expense = await (prisma as any).savdoExpense.create({
       data: {
         orgId,
+        kassaSmenaId: smenaId,
         category,
         amount: sum,
         spentAt: date || new Date(),
@@ -189,10 +198,32 @@ export async function updateExpense(req: SavdoRequest, res: Response, next: Next
       data.warehouseId = warehouseId || null
     }
 
-    const updated = await (prisma as any).savdoExpense.update({
-      where: { id },
-      data,
-      include: { warehouse: { select: { id: true, name: true } } },
+    if (existing.cancelled) {
+      res.status(400).json({ success: false, error: 'Bekor qilingan xarajatni tahrirlab bo\'lmaydi' })
+      return
+    }
+    // Yopilgan kassa smenasidagi naqd xarajat summasi o'zgarsa, smena hisobi buziladi
+    if (existing.kassaSmenaId && data.amount !== undefined && Number(data.amount) !== Number(existing.amount)) {
+      const sm = await (prisma as any).savdoKassaSmena.findUnique({ where: { id: existing.kassaSmenaId }, select: { status: true } })
+      if (sm?.status === 'closed') {
+        res.status(409).json({ success: false, error: 'Bu xarajat yopilgan kassa smenasidan to\'langan — summasini o\'zgartirib bo\'lmaydi. Bekor qilib, yangisini kiriting.' })
+        return
+      }
+    }
+    const actorId = await ensureSavdoActor(req.savdoUser!)
+    const pick = (e: any) => ({ category: e.category, amount: Number(e.amount), spentAt: e.spentAt, note: e.note, warehouseId: e.warehouseId })
+    const updated = await prisma.$transaction(async (tx: any) => {
+      const u = await tx.savdoExpense.update({
+        where: { id },
+        data,
+        include: { warehouse: { select: { id: true, name: true } } },
+      })
+      await writeAudit(tx, {
+        orgId, entity: 'expense', entityId: id, entityLabel: `${existing.category} · ${Number(existing.amount).toLocaleString('ru-RU')} so'm`,
+        action: 'edit', reason: String(req.body?.reason || '').trim() || 'Xarajat tahrirlandi',
+        before: pick(existing), after: pick(u), userId: actorId,
+      })
+      return u
     })
 
     res.json({ success: true, data: updated, message: 'Xarajat yangilandi' })
@@ -222,11 +253,20 @@ export async function cancelExpense(req: SavdoRequest, res: Response, next: Next
       return
     }
 
+    const reason = requireReason(req.body?.reason)
     const cancelledById = await ensureSavdoActor(actor)
 
-    await (prisma as any).savdoExpense.update({
-      where: { id },
-      data: { cancelled: true, cancelledById, cancelledAt: new Date() },
+    await prisma.$transaction(async (tx: any) => {
+      const r = await tx.savdoExpense.updateMany({
+        where: { id, orgId, cancelled: false },
+        data: { cancelled: true, cancelledById, cancelledAt: new Date() },
+      })
+      if (r.count === 0) throw new SavdoError('Bu xarajat allaqachon bekor qilingan', 409)
+      await writeAudit(tx, {
+        orgId, entity: 'expense', entityId: id, entityLabel: `${existing.category} · ${Number(existing.amount).toLocaleString('ru-RU')} so'm`,
+        action: 'cancel', reason, userId: cancelledById,
+        before: { category: existing.category, amount: Number(existing.amount), spentAt: existing.spentAt, note: existing.note, kassaSmenaId: existing.kassaSmenaId },
+      })
     })
 
     res.json({ success: true, data: null, message: 'Xarajat bekor qilindi' })

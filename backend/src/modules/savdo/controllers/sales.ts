@@ -142,7 +142,7 @@ export async function getSale(req: SavdoRequest, res: Response, next: NextFuncti
 export async function createSaleHandler(req: SavdoRequest, res: Response, next: NextFunction): Promise<void> {
   try {
     const actor = req.savdoUser!
-    const { warehouseId, customerId, lines, notes, vatRate, paymentType, dueDate, makeSpec } = req.body
+    const { warehouseId, customerId, lines, notes, vatRate, paymentType, dueDate, makeSpec, allowBelowCost, allowOverLimit } = req.body
 
     if (!warehouseId) {
       res.status(400).json({ success: false, error: 'warehouseId talab qilinadi' })
@@ -166,13 +166,14 @@ export async function createSaleHandler(req: SavdoRequest, res: Response, next: 
       notes: notes || null,
       vatRate: vatRate !== undefined && vatRate !== '' ? Number(vatRate) : null,
       makeSpec: makeSpec === true,
+      actorRole: actor.role, allowBelowCost: allowBelowCost === true, allowOverLimit: allowOverLimit === true,
       lines: normalizeSaleLines(lines),
     })
 
     res.status(201).json({ success: true, data: sale, message: `Faktura ${sale.documentNumber} yaratildi` })
   } catch (err) {
     if (err instanceof SavdoError) {
-      res.status(err.statusCode).json({ success: false, error: err.message })
+      res.status(err.statusCode).json({ success: false, error: err.message, code: err.code })
       return
     }
     next(err)
@@ -215,13 +216,14 @@ export async function createPosSaleHandler(req: SavdoRequest, res: Response, nex
       saleType: 'pos',
       kassaSmenaId: smena.id,
       soldById,
+      actorRole: actor.role,
       lines: normalizeSaleLines(lines),
     })
 
     res.status(201).json({ success: true, data: sale, message: `Sotuv ${sale.documentNumber} yakunlandi` })
   } catch (err) {
     if (err instanceof SavdoError) {
-      res.status(err.statusCode).json({ success: false, error: err.message })
+      res.status(err.statusCode).json({ success: false, error: err.message, code: err.code })
       return
     }
     next(err)
@@ -243,7 +245,7 @@ export async function cancelSaleHandler(req: SavdoRequest, res: Response, next: 
     res.json({ success: true, data: sale, message: 'Sotuv bekor qilindi' })
   } catch (err) {
     if (err instanceof SavdoError) {
-      res.status(err.statusCode).json({ success: false, error: err.message })
+      res.status(err.statusCode).json({ success: false, error: err.message, code: err.code })
       return
     }
     next(err)
@@ -255,12 +257,12 @@ export async function cancelSaleHandler(req: SavdoRequest, res: Response, next: 
 export async function updateSaleHandler(req: SavdoRequest, res: Response, next: NextFunction): Promise<void> {
   try {
     const actor = req.savdoUser!
-    const { customerId, notes, lines, vatRate, paymentType, dueDate, reason } = req.body
+    const { customerId, notes, lines, vatRate, paymentType, dueDate, reason, allowBelowCost } = req.body
     const actorId = await ensureSavdoActor(actor)
     const sale = await updateSale({
       orgId: actor.orgId,
       saleId: req.params.id,
-      reason, actorId,
+      reason, actorId, actorRole: actor.role, allowBelowCost: allowBelowCost === true,
       customerId,
       notes,
       paymentType,
@@ -271,7 +273,7 @@ export async function updateSaleHandler(req: SavdoRequest, res: Response, next: 
     res.json({ success: true, data: sale, message: 'Sotuv yangilandi' })
   } catch (err) {
     if (err instanceof SavdoError) {
-      res.status(err.statusCode).json({ success: false, error: err.message })
+      res.status(err.statusCode).json({ success: false, error: err.message, code: err.code })
       return
     }
     next(err)
@@ -292,7 +294,7 @@ export async function createSaleSpecHandler(req: SavdoRequest, res: Response, ne
     const r = await createSpecForSale(actor.orgId, req.params.id, actorId)
     res.status(201).json({ success: true, data: r, message: `Spetsifikatsiya ${r.number} yaratildi` })
   } catch (err) {
-    if (err instanceof SavdoError) { res.status(err.statusCode).json({ success: false, error: err.message }); return }
+    if (err instanceof SavdoError) { res.status(err.statusCode).json({ success: false, error: err.message, code: err.code }); return }
     next(err)
   }
 }

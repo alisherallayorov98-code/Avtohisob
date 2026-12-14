@@ -15,6 +15,7 @@ import { prisma } from '../../../lib/prisma'
 import { consumeFifoLayers } from '../lib/fifoCost'
 import { SavdoError } from '../lib/savdoError'
 import { qn, round3 } from '../lib/qty'
+import { requireReason, writeAudit } from '../lib/audit'
 
 export interface CreateTransferInput {
   orgId: string
@@ -30,6 +31,8 @@ export interface CancelTransferInput {
   orgId: string
   transferId: string
   cancelledById?: string | null
+  /** Bekor qilish sababi — majburiy (audit jurnaliga yoziladi) */
+  reason?: string | null
 }
 
 /** Soya xarid izohi — bekor qilishda shu belgi bo'yicha qatlamlar topiladi. */
@@ -161,6 +164,7 @@ export async function createTransfer(input: CreateTransferInput) {
  */
 export async function cancelTransfer(input: CancelTransferInput) {
   const { orgId, transferId } = input
+  const reason = requireReason(input.reason)
 
   const transfer = await (prisma as any).savdoTransfer.findUnique({
     where: { id: transferId },
@@ -194,6 +198,15 @@ export async function cancelTransfer(input: CancelTransferInput) {
   }
 
   return prisma.$transaction(async (tx: any) => {
+    // 0) Holat atomik egallanadi — ikki parallel bekor qilish ikki marta qaytarmasin
+    const claim = await tx.savdoTransfer.updateMany({ where: { id: transfer.id, orgId, status: 'completed' }, data: { status: 'cancelled' } })
+    if (claim.count === 0) throw new SavdoError('Bu ko\'chirish allaqachon bekor qilingan', 409)
+    await writeAudit(tx, {
+      orgId, entity: 'transfer', entityId: transfer.id,
+      entityLabel: `${transfer.product?.name ?? ''} · ${qn(transfer.quantity)}`, action: 'cancel', reason,
+      before: { productId: transfer.productId, quantity: qn(transfer.quantity), fromWarehouseId: transfer.fromWarehouseId, toWarehouseId: transfer.toWarehouseId, totalCost: Number(transfer.totalCost) },
+      userId: input.cancelledById || null,
+    })
     // 1) Qabul ombor qoldig'i atomik kamayadi
     const stockDown = await tx.savdoStock.updateMany({
       where: {

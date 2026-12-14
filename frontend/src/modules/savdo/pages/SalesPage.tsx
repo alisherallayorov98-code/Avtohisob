@@ -132,8 +132,13 @@ export default function SalesPage() {
     if (validLines.length === 0) { toast.error('Kamida bitta qator to\'ldiring'); return }
 
     setSaving(true)
+    // Server tannarxdan past narx (BELOW_COST) yoki qarz limiti (CREDIT_LIMIT) uchun tasdiq so'rasa —
+    // foydalanuvchi rozi bo'lsa shu bayroq bilan qayta yuboriladi
+    const flags: { allowBelowCost?: boolean; allowOverLimit?: boolean } = {}
+    for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const res = await savdoApi.post('/sales', {
+        ...flags,
         warehouseId,
         customerId: customerId || null,
         vatRate: vatOn ? Number(vatRate) : null,
@@ -151,11 +156,20 @@ export default function SalesPage() {
       fetchSales()
       // Darhol haydovchiga topshirish dalolatnomasini taklif qilish (tez yo'lga chiqarish uchun)
       if (res.data.data?.id) setActFor(res.data.data)
+      break
     } catch (err: any) {
-      toast.error(err?.response?.data?.error || 'Xato yuz berdi')
-    } finally {
-      setSaving(false)
+      const code = err?.response?.data?.code
+      const msg = err?.response?.data?.error || 'Xato yuz berdi'
+      if ((code === 'BELOW_COST' || code === 'CREDIT_LIMIT') && window.confirm(msg)) {
+        if (code === 'BELOW_COST') flags.allowBelowCost = true
+        else flags.allowOverLimit = true
+        continue
+      }
+      if (code !== 'BELOW_COST' && code !== 'CREDIT_LIMIT') toast.error(msg)
+      break
     }
+    }
+    setSaving(false)
   }
 
   const selectedLegal = Boolean(customers.find(c => c.id === customerId)?.isLegal)
