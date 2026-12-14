@@ -8,7 +8,7 @@ import { Levy } from './LevyPanel'
 import { fmtMoney } from '../lib/docs'
 import {
   FormState, FormLine, FormCost, CostGroup, EMPTY_LINE, GROUP_META,
-  fromPayload, toBody, toDraftBody, liveTotals,
+  fromPayload, toBody, toDraftBody, liveTotals, percentAmount,
 } from '../lib/purchaseDocForm'
 
 interface Option { id: string; name: string }
@@ -110,7 +110,7 @@ export default function PurchaseDocForm({ mode, docId, initial, warehouses, supp
     // eslint-disable-next-line react-hooks/exhaustive-deps
   ), [f, rateNum, levies])
 
-  const groupSum = (g: CostGroup) => f.costs.filter(c => c.group === g).reduce((s, c) => s + (Number(c.amount) || 0), 0)
+  const groupSum = (g: CostGroup) => f.costs.filter(c => c.group === g && c.mode === 'total').reduce((s, c) => s + (Number(c.amount) || 0), 0)
 
   function problems(): string | null {
     if (!f.warehouseId) return 'Omborni tanlang'
@@ -310,17 +310,21 @@ export default function PurchaseDocForm({ mode, docId, initial, warehouses, supp
             {f.costs.map((c, i) => c.group !== g ? null : (
               <div key={i} className="flex gap-2 items-center flex-wrap">
                 <input list={`presets-${g}`} className={`${inp} flex-1 min-w-[8rem]`} placeholder="Nomi" value={c.label} onChange={e => updCost(i, { label: e.target.value })} />
-                <select className={`${inp} w-36`} value={c.mode} onChange={e => updCost(i, { mode: e.target.value as any })}>
-                  <option value="total">Butun partiyaga</option><option value="per_unit">Har bir birlikka</option>
+                <select className={`${inp} w-40`} value={c.mode} onChange={e => updCost(i, { mode: e.target.value as any })}>
+                  <option value="percent">Tovar qiymatidan %</option>
+                  <option value="total">Butun partiyaga, so'm</option><option value="per_unit">Har bir birlikka, so'm</option>
                 </select>
-                <input type="number" min="0" step="any" className={`${inp} w-32`} value={c.amount}
-                  placeholder={c.mode === 'per_unit' ? "so'm / birlik" : "Jami, so'm"} onChange={e => updCost(i, { amount: e.target.value })} />
+                <input type="number" min="0" step="any" className={`${inp} w-28`} value={c.amount}
+                  placeholder={c.mode === 'per_unit' ? "so'm / birlik" : c.mode === 'percent' ? '%' : "Jami, so'm"} onChange={e => updCost(i, { amount: e.target.value })} />
+                {c.mode === 'percent' && Number(c.amount) > 0 && (
+                  <span className="text-xs text-gray-500 savdo-num w-28 text-right">= {fmtMoney(percentAmount(Number(c.amount), totals.goodsLocal))} so'm</span>
+                )}
                 <button type="button" onClick={() => setF(s => ({ ...s, costs: s.costs.filter((_, idx) => idx !== i) }))} className="p-2 text-gray-400 hover:text-red-600"><Trash2 className="w-4 h-4" /></button>
               </div>
             ))}
-            <button type="button" onClick={() => setF(s => ({ ...s, costs: [...s.costs, { label: '', amount: '', mode: 'total', group: g }] }))}
+            <button type="button" onClick={() => setF(s => ({ ...s, costs: [...s.costs, { label: g === 'customs' && !s.costs.some(c => c.group === 'customs') ? 'Bojxona boji' : '', amount: '', mode: g === 'customs' ? 'percent' : 'total', group: g }] }))}
               className="inline-flex items-center gap-1 text-sm text-amber-700 font-medium"><Plus className="w-3.5 h-3.5" /> Qo'shish</button>
-            {groupSum(g) > 0 && <p className="text-[11px] text-gray-400">kiritilgan summalar yig'indisi (birlikka xarajat hisobga olinmagan): {fmtMoney(groupSum(g))}</p>}
+            {groupSum(g) > 0 && <p className="text-[11px] text-gray-400">kiritilgan so'mdagi summalar (birlikka va % xarajat hisobga olinmagan): {fmtMoney(groupSum(g))}</p>}
           </div>
         ))}
       </div>

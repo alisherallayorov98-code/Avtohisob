@@ -3722,6 +3722,25 @@ model SavdoCostCalc {
   @@map("savdo_cost_calcs")
 }
 
+// ── Import bojxona kalkulyatori: saqlangan hisoblar ──────────────────────────
+// payload — kalkulyator kiritmalari (lib/customsCalc.ts CustomsCalcIn + meta), totals — saqlash
+// paytidagi natija snapshoti (ro'yxat uchun). purchaseDocId — "Kirimga o'tkazish"dan yaratilgan qoralama.
+model SavdoImportCalc {
+  id            String   @id @default(uuid())
+  orgId         String
+  title         String
+  currency      String   @default("USD")
+  payload       Json
+  totals        Json
+  purchaseDocId String?
+  createdById   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @default(now()) @updatedAt
+
+  @@index([orgId, createdAt])
+  @@map("savdo_import_calcs")
+}
+
 // ── Audit jurnali ────────────────────────────────────────────────────────────
 // Saqlangan hujjatni tahrirlash/bekor qilish: kim, qachon, NIMA SABABDAN, avval → keyin.
 // Yozuvlar o'zgartirilmaydi va o'chirilmaydi.

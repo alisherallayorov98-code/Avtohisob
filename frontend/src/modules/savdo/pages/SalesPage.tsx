@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router-dom'
-import { Plus, Receipt, Loader2, Trash2, Download, Pencil } from 'lucide-react'
+import { Plus, Receipt, Loader2, Trash2, Download, Pencil, Truck } from 'lucide-react'
 import toast from 'react-hot-toast'
 import savdoApi from '../lib/savdoApi'
 import Pager from '../ui/Pager'
@@ -8,11 +8,13 @@ import DateRangeFilter from '../ui/DateRangeFilter'
 import SearchSelect from '../ui/SearchSelect'
 import QuickAddCustomer from '../ui/QuickAddCustomer'
 import { formatDate } from '../../../lib/utils'
+import { fmtQty } from '../lib/docs'
 import { useSavdoAdmin } from '../lib/useSavdoAdmin'
+import LoadingActDialog from '../ui/LoadingActDialog'
 
 interface Option { id: string; name: string }
 interface ProductOption extends Option { sku: string }
-interface CustomerOption extends Option { phone: string | null; priceTier: 'retail' | 'wholesale' }
+interface CustomerOption extends Option { phone: string | null; priceTier: 'retail' | 'wholesale'; isLegal?: boolean }
 interface Sale {
   id: string
   documentNumber: string
@@ -52,6 +54,8 @@ export default function SalesPage() {
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [exporting, setExporting] = useState(false)
+  const [makeSpec, setMakeSpec] = useState(false)
+  const [actFor, setActFor] = useState<Sale | null>(null)
 
   const fetchSales = useCallback(() => {
     setLoading(true)
@@ -135,6 +139,7 @@ export default function SalesPage() {
         vatRate: vatOn ? Number(vatRate) : null,
         paymentType,
         dueDate: paymentType === 'cash' ? null : dueDate || null,
+        makeSpec: Boolean(customerId) && (makeSpec || selectedLegal),
         lines: validLines.map(l => ({
           productId: l.productId,
           quantity: Number(l.quantity),
@@ -142,8 +147,10 @@ export default function SalesPage() {
         })),
       })
       toast.success(res.data.message || 'Faktura yaratildi')
-      setCustomerId(''); setLines([{ ...EMPTY_LINE }]); setShowForm(false); setTypeTouched(false); setPaymentType('cash'); setDueDate('')
+      setCustomerId(''); setLines([{ ...EMPTY_LINE }]); setShowForm(false); setTypeTouched(false); setPaymentType('cash'); setDueDate(''); setMakeSpec(false)
       fetchSales()
+      // Darhol haydovchiga topshirish dalolatnomasini taklif qilish (tez yo'lga chiqarish uchun)
+      if (res.data.data?.id) setActFor(res.data.data)
     } catch (err: any) {
       toast.error(err?.response?.data?.error || 'Xato yuz berdi')
     } finally {
@@ -151,8 +158,11 @@ export default function SalesPage() {
     }
   }
 
+  const selectedLegal = Boolean(customers.find(c => c.id === customerId)?.isLegal)
+
   return (
     <div className="flex-1 overflow-y-auto p-6">
+      {actFor && <LoadingActDialog saleId={actFor.id} documentNumber={actFor.documentNumber} onClose={() => setActFor(null)} />}
       <div className="flex items-center justify-between mb-5 gap-3 flex-wrap">
         <div>
           <h1 className="text-lg font-semibold text-gray-800">Savdo / Faktura</h1>
@@ -250,6 +260,15 @@ export default function SalesPage() {
             {vatOn && <><input type="number" min="0" max="100" step="any" value={vatRate} onChange={e => setVatRate(e.target.value)} className="w-20 px-3 py-2 border border-gray-300 rounded-lg text-sm" /><span className="text-sm text-gray-500">%</span></>}
           </div>
 
+          <label className={`flex items-center gap-2 text-sm ${customerId ? 'text-gray-700' : 'text-gray-400'}`}>
+            <input type="checkbox" disabled={!customerId || selectedLegal} checked={Boolean(customerId) && (makeSpec || selectedLegal)}
+              onChange={e => setMakeSpec(e.target.checked)} className="w-4 h-4 accent-amber-700" />
+            Spetsifikatsiya tuzish
+            <span className="text-xs text-gray-400">
+              {!customerId ? '(mijoz tanlang)' : selectedLegal ? '(yuridik mijoz — avtomatik)' : ''}
+            </span>
+          </label>
+
           <button type="submit" disabled={saving} className="px-4 py-2 bg-amber-700 hover:bg-amber-800 disabled:opacity-60 text-white text-sm font-medium rounded-lg transition-colors">
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Sotuvni yakunlash'}
           </button>
@@ -272,10 +291,11 @@ export default function SalesPage() {
                 <th className="text-left px-4 py-2.5 font-medium">Sana</th>
                 <th className="text-left px-4 py-2.5 font-medium">Mijoz</th>
                 <th className="text-left px-4 py-2.5 font-medium">Ombor</th>
+                <th className="text-right px-4 py-2.5 font-medium">Miqdor</th>
                 <th className="text-right px-4 py-2.5 font-medium">Summa</th>
                 <th className="text-left px-4 py-2.5 font-medium">To'lov</th>
                 <th className="text-left px-4 py-2.5 font-medium">Holat</th>
-                {isAdmin && <th className="px-4 py-2.5" />}
+                <th className="px-4 py-2.5" />
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -287,6 +307,7 @@ export default function SalesPage() {
                   <td className="px-4 py-2.5 text-gray-500 savdo-num">{formatDate(s.createdAt)}</td>
                   <td className="px-4 py-2.5 text-gray-600">{s.customer?.name || '—'}</td>
                   <td className="px-4 py-2.5 text-gray-500">{s.warehouse.name}</td>
+                  <td className="px-4 py-2.5 text-right savdo-num text-gray-600">{fmtQty(s.lines.reduce((a, l) => a + Number(l.quantity), 0))}</td>
                   <td className="px-4 py-2.5 text-right savdo-num font-medium">{Number(s.totalAmount).toLocaleString()}</td>
                   <td className="px-4 py-2.5 text-xs text-gray-500">{s.paymentType === 'cash' ? 'Naqd' : s.paymentType === 'transfer' ? 'Perechisleniya' : 'Qarz'}</td>
                   <td className="px-4 py-2.5">
@@ -294,16 +315,20 @@ export default function SalesPage() {
                       <span className="text-xs px-2 py-0.5 rounded-full bg-red-50 text-red-700 font-medium">Bekor qilingan</span>
                     )}
                   </td>
-                  {isAdmin && (
-                    <td className="px-4 py-2.5 text-right">
-                      {s.status !== 'cancelled' && s.saleType !== 'pos' && (
+                  <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                    {s.status !== 'cancelled' && (
+                      <button onClick={() => setActFor(s)} title="Haydovchiga topshirish — yuklash dalolatnomasi"
+                        className="inline-flex items-center gap-1 text-xs text-gray-600 hover:text-amber-800 font-medium mr-3">
+                        <Truck className="w-3.5 h-3.5" /> Dalolatnoma
+                      </button>
+                    )}
+                    {isAdmin && s.status !== 'cancelled' && s.saleType !== 'pos' && (
                         <Link to={`/savdo/sales/${s.id}?edit=1`} title="Tahrirlash"
                           className="inline-flex items-center gap-1 text-xs text-amber-700 hover:text-amber-800 font-medium">
                           <Pencil className="w-3.5 h-3.5" /> Tahrirlash
                         </Link>
-                      )}
-                    </td>
-                  )}
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>

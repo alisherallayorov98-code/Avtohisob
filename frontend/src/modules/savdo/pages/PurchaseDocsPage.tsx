@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
+import { useSearchParams, Link } from 'react-router-dom'
 import { Plus, FileInput, Loader2, Printer, Download, Ban, Pencil, Trash2, X, PlayCircle, Wrench } from 'lucide-react'
 import toast from 'react-hot-toast'
 import savdoApi from '../lib/savdoApi'
@@ -99,6 +100,18 @@ export default function PurchaseDocsPage() {
     catch (err: any) { toast.error(err?.response?.data?.error || 'Xato yuz berdi') }
   }
 
+  // Bojxona kalkulyatoridan kelganda (?draft=<id>) yaratilgan qoralama darhol ochiladi
+  const [searchParams, setSearchParams] = useSearchParams()
+  const draftParam = searchParams.get('draft')
+  const [levyLoaded, setLevyLoaded] = useState(false)
+  useEffect(() => { if (levies.length || wageSaved != null) setLevyLoaded(true) }, [levies, wageSaved])
+  useEffect(() => {
+    if (!draftParam || (!levyLoaded && products.length === 0)) return
+    continueDraft(draftParam)
+    setSearchParams({}, { replace: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftParam, levyLoaded, products.length])
+
   const drafts = docs.filter(d => d.status === 'draft')
 
   return (
@@ -107,6 +120,7 @@ export default function PurchaseDocsPage() {
         <div>
           <h1 className="text-lg font-semibold text-gray-800">Import kirim (hujjat)</h1>
           <p className="text-sm text-gray-500">Valyuta + kurs, bojxona va qo'shimcha xarajatlar, yig'im → to'liq tannarx</p>
+          <Link to="/savdo/bojxona" className="text-xs text-amber-700 hover:underline">Avval bojxona kalkulyatorida hisoblash →</Link>
         </div>
         <button onClick={() => { if (session) setSession(null); else open('new', null, emptyForm(warehouses.length === 1 ? warehouses[0].id : '', wageStr)) }}
           className="flex items-center gap-2 px-3 py-2 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-sm font-medium">

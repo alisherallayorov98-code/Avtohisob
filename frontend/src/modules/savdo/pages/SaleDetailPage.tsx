@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useParams, Link, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Loader2, Printer, Ban, Pencil, FileText } from 'lucide-react'
+import { ArrowLeft, Loader2, Printer, Ban, Pencil, FileText, Truck, FilePlus2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import savdoApi from '../lib/savdoApi'
 import { useSavdoAdmin, useSavdoPerms } from '../lib/useSavdoAdmin'
@@ -8,7 +8,8 @@ import { formatDateTime, formatDate } from '../../../lib/utils'
 import SaleEditPanel from '../ui/SaleEditPanel'
 import RowMenu from '../ui/RowMenu'
 import ReasonDialog from '../ui/ReasonDialog'
-import { openPrint } from '../lib/docs'
+import { openPrint, fmtQty } from '../lib/docs'
+import LoadingActDialog from '../ui/LoadingActDialog'
 
 // Tannarx maydonlarini server ruxsati bo'lmagan rolga umuman YUBORMAYDI
 // (backend stripCostFields) — shuning uchun ular ixtiyoriy.
@@ -45,6 +46,8 @@ export default function SaleDetailPage() {
   const [sale, setSale] = useState<SaleDetail | null>(null)
   const [loading, setLoading] = useState(true)
   const [cancelOpen, setCancelOpen] = useState(false)
+  const [actOpen, setActOpen] = useState(false)
+  const [specBusy, setSpecBusy] = useState(false)
   const [searchParams] = useSearchParams()
   const [editing, setEditing] = useState(searchParams.get('edit') === '1')
   const isAdmin = useSavdoAdmin()
@@ -78,6 +81,20 @@ export default function SaleDetailPage() {
     return <div className="flex-1 flex items-center justify-center text-sm text-gray-400">Sotuv topilmadi</div>
   }
 
+  async function makeSpec() {
+    if (!id) return
+    setSpecBusy(true)
+    try {
+      const r = await savdoApi.post(`/sales/${id}/spec`)
+      toast.success(r.data.message || 'Spetsifikatsiya yaratildi')
+      const res = await savdoApi.get(`/sales/${id}`)
+      setSale(res.data.data)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.error || 'Xato yuz berdi')
+    } finally { setSpecBusy(false) }
+  }
+
+  const totalQty = sale.lines.reduce((a, l) => a + Number(l.quantity), 0)
   const vat = Number(sale.vatAmount ?? 0)
   const profit = Number(sale.totalAmount) - vat - Number(sale.totalCost ?? 0)
 
@@ -126,6 +143,22 @@ export default function SaleDetailPage() {
                 <Printer className="w-4 h-4" /> Chop etish
               </button>
             )}
+            {sale.status !== 'cancelled' && (
+              <button
+                onClick={() => setActOpen(true)}
+                className="flex items-center gap-2 px-3 py-2 rounded-lg border border-amber-300 text-amber-800 bg-amber-50 hover:bg-amber-100 text-sm font-medium transition-colors"
+              >
+                <Truck className="w-4 h-4" /> Haydovchiga topshirish
+              </button>
+            )}
+            {!sale.specId && sale.status !== 'cancelled' && sale.saleType !== 'pos' && sale.customer && (
+              <button
+                onClick={makeSpec} disabled={specBusy}
+                className="flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-50 text-sm font-medium transition-colors disabled:opacity-60"
+              >
+                {specBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <FilePlus2 className="w-4 h-4" />} Spetsifikatsiya yaratish
+              </button>
+            )}
             {sale.specId && (
               <button
                 onClick={() => openPrint(`/specs/${sale.specId}/print`)}
@@ -154,6 +187,8 @@ export default function SaleDetailPage() {
           </div>
         </div>
       </div>
+
+      {actOpen && <LoadingActDialog saleId={sale.id} documentNumber={sale.documentNumber} onClose={() => setActOpen(false)} />}
 
       {cancelOpen && (
         <ReasonDialog
@@ -193,6 +228,15 @@ export default function SaleDetailPage() {
               </tr>
             ))}
           </tbody>
+          <tfoot className="bg-gray-50 font-semibold">
+            <tr>
+              <td className="px-4 py-2.5">Jami</td>
+              <td className="px-4 py-2.5 text-right savdo-num">{fmtQty(totalQty)}</td>
+              <td />
+              {showCost && <td />}
+              <td className="px-4 py-2.5 text-right savdo-num">{(Number(sale.totalAmount) - vat).toLocaleString()}</td>
+            </tr>
+          </tfoot>
         </table>
       </div>
 

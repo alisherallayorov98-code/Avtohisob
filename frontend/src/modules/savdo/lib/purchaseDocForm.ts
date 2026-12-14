@@ -3,7 +3,8 @@ import { previewLanded } from './landed'
 // Import kirim formasi: tur, bo'sh holat, serverdagi hujjat/qoralamadan tiklash va jonli hisob.
 
 export type CostGroup = 'customs' | 'other'
-export type CostMode = 'total' | 'per_unit'
+// percent — tovar qiymatining foizi (masalan bojxona boji 15%): serverga so'mdagi umumiy summa bo'lib ketadi
+export type CostMode = 'total' | 'per_unit' | 'percent'
 
 export interface FormLine {
   productId: string; quantity: string; price: string
@@ -43,7 +44,7 @@ const str = (v: unknown): string => (v === null || v === undefined ? '' : String
 function costFrom(c: any): FormCost {
   return {
     label: str(c.label), amount: str(c.amount),
-    mode: c.mode === 'per_unit' ? 'per_unit' : 'total',
+    mode: c.mode === 'per_unit' ? 'per_unit' : c.mode === 'percent' ? 'percent' : 'total',
     group: c.group === 'customs' ? 'customs' : 'other',
   }
 }
@@ -83,6 +84,16 @@ export function fromDoc(d: any): FormState {
   }
 }
 
+/** Tovar qiymati so'mda (miqdor × narx × kurs) — foizli xarajat asosi. */
+export function goodsLocalOf(f: FormState): number {
+  const rate = f.currency.trim().toUpperCase() === 'UZS' ? 1 : Number(f.rate) || 0
+  return f.lines.filter(l => l.productId && Number(l.quantity) > 0)
+    .reduce((s, l) => s + Number(l.quantity) * (Number(l.price) || 0) * rate, 0)
+}
+
+/** Foizli xarajat summasi (so'm, 2 xona). */
+export const percentAmount = (pct: number, goodsLocal: number): number => Math.round(goodsLocal * pct) / 100
+
 /** Serverga yuboriladigan tana (to'ldirilgan qatorlar/xarajatlar). */
 export function toBody(f: FormState) {
   const isUzs = f.currency.trim().toUpperCase() === 'UZS'
@@ -91,9 +102,12 @@ export function toBody(f: FormState) {
     currency: f.currency.trim().toUpperCase(), exchangeRate: isUzs ? 1 : Number(f.rate),
     allocBy: f.allocBy, isOfficial: f.isOfficial, notes: f.notes.trim() || null,
     minWage: Number(f.minWage) > 0 ? Number(f.minWage) : null,
-    costs: f.costs.filter(c => c.label.trim() && Number(c.amount) > 0).map(c => ({
-      label: c.label.trim(), amount: Number(c.amount), mode: c.mode, group: c.group,
-    })),
+    costs: f.costs.filter(c => c.label.trim() && Number(c.amount) > 0).map(c => c.mode === 'percent'
+      ? {
+          label: `${c.label.trim()} (${Number(c.amount)}%)`,
+          amount: percentAmount(Number(c.amount), goodsLocalOf(f)), mode: 'total' as const, group: c.group,
+        }
+      : { label: c.label.trim(), amount: Number(c.amount), mode: c.mode, group: c.group }),
     lines: f.lines.filter(l => l.productId && Number(l.quantity) > 0).map(l => ({
       productId: l.productId, quantity: Number(l.quantity), price: Number(l.price) || 0,
       unitWeightKg: l.unitWeightKg !== '' ? Number(l.unitWeightKg) : null,
@@ -124,8 +138,10 @@ export function liveTotals(
   lines: { quantity: number; price: number; fixedExtra: number }[], rate: number,
   costs: { amount: number; mode: CostMode; group: CostGroup }[], allocBy: 'value' | 'quantity',
 ): LiveTotals {
+  const goodsBase = lines.reduce((s, l) => s + l.quantity * l.price * rate, 0)
   const sums = (g: CostGroup) => ({
-    total: costs.filter(c => c.group === g && c.mode === 'total').reduce((s, c) => s + c.amount, 0),
+    total: costs.filter(c => c.group === g && c.mode === 'total').reduce((s, c) => s + c.amount, 0)
+      + costs.filter(c => c.group === g && c.mode === 'percent').reduce((s, c) => s + percentAmount(c.amount, goodsBase), 0),
     perUnit: costs.filter(c => c.group === g && c.mode === 'per_unit').reduce((s, c) => s + c.amount, 0),
   })
   const plain = lines.map(l => ({ quantity: l.quantity, price: l.price }))

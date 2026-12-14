@@ -31,7 +31,14 @@ import { listLevies, createLevy, updateLevy, setMinimumWage } from '../controlle
 import {
   saveDraft, confirmDraft, removeDraft, printCountSheet, printCountAct,
 } from '../controllers/inventoryDocs'
-import { getPaymentTypeReport, exportPaymentTypeXlsx, getCustomerBalances } from '../controllers/reports'
+import {
+  getPaymentTypeReport, exportPaymentTypeXlsx, getCustomerBalances, getProductSalesReport, exportProductSalesXlsx,
+} from '../controllers/reports'
+import {
+  previewImportCalc, listImportCalcs, getImportCalc, createImportCalc, updateImportCalc, deleteImportCalc,
+  importCalcToDraft, exportImportCalcXlsx, printImportCalc,
+} from '../controllers/importCalcs'
+import { printLoadingAct } from '../controllers/loadingAct'
 import { listAudit } from '../controllers/audit'
 import { numberizeQty } from '../lib/qty'
 import {
@@ -41,6 +48,7 @@ import { listStock, exportStockXlsx } from '../controllers/stock'
 import { listCustomers, listCustomerOptions, createCustomer, updateCustomer } from '../controllers/customers'
 import {
   listSales, getSale, createSaleHandler, createPosSaleHandler, exportSalesXlsx, cancelSaleHandler, updateSaleHandler,
+  createSaleSpecHandler,
 } from '../controllers/sales'
 import {
   listPayments, createPayment, getCustomerDebtHandler, exportPaymentsXlsx, cancelPayment,
@@ -191,6 +199,19 @@ costCalcRouter.put('/:id', requireSavdoPermission('cost.view'), updateCostCalc)
 costCalcRouter.delete('/:id', requireSavdoPermission('cost.view'), deleteCostCalc)
 router.use('/cost-calcs', requireSavdoAuth, costCalcRouter)
 
+// ── Import bojxona kalkulyatori (boj %, utilizatsiya kg, QQS) → kirim qoralamasi ──
+const importCalcRouter = Router()
+importCalcRouter.post('/preview', requireSavdoPermission('purchases.view'), previewImportCalc)
+importCalcRouter.get('/', requireSavdoPermission('purchases.view'), listImportCalcs)
+importCalcRouter.get('/:id', requireSavdoPermission('purchases.view'), getImportCalc)
+importCalcRouter.get('/:id/print', requireSavdoPermission('purchases.view'), printImportCalc)
+importCalcRouter.get('/:id/export.xlsx', requireSavdoPermission('purchases.view'), exportImportCalcXlsx)
+importCalcRouter.post('/', requireSavdoPermission('purchases.create'), createImportCalc)
+importCalcRouter.put('/:id', requireSavdoPermission('purchases.create'), updateImportCalc)
+importCalcRouter.delete('/:id', requireSavdoPermission('purchases.create'), deleteImportCalc)
+importCalcRouter.post('/:id/to-draft', requireSavdoPermission('purchases.create'), importCalcToDraft)
+router.use('/import-calcs', requireSavdoAuth, importCalcRouter)
+
 // ── Transfers (omborlararo ko'chirish) ────────────────────────────────────────
 const transfersRouter = Router()
 transfersRouter.get('/export.xlsx', requireSavdoPermission('transfers.view'), exportTransfersXlsx)
@@ -220,6 +241,8 @@ salesRouter.get('/export.xlsx', requireSavdoPermission('sales.view'), exportSale
 salesRouter.get('/', requireSavdoPermission('sales.view'), listSales)
 salesRouter.get('/:id', requireSavdoPermission('sales.view'), getSale)
 salesRouter.get('/:id/print', requireSavdoPermission('sales.view'), printSaleInvoice)
+salesRouter.get('/:id/loading-act', requireSavdoPermission('sales.view'), printLoadingAct)
+salesRouter.post('/:id/spec', requireSavdoPermission('sales.create'), createSaleSpecHandler)
 salesRouter.post('/', requireSavdoPermission('sales.create'), createSaleHandler)
 salesRouter.post('/pos', requireSavdoPermission('sales.create'), createPosSaleHandler)
 salesRouter.put('/:id', requireSavdoAdmin, updateSaleHandler)
@@ -250,6 +273,8 @@ router.use('/payments', requireSavdoAuth, paymentsRouter)
 const reportsRouter = Router()
 reportsRouter.get('/payment-types', requireSavdoPermission('payments.view'), getPaymentTypeReport)
 reportsRouter.get('/payment-types/export.xlsx', requireSavdoPermission('payments.view'), exportPaymentTypeXlsx)
+reportsRouter.get('/products', requireSavdoPermission('sales.view'), getProductSalesReport)
+reportsRouter.get('/products/export.xlsx', requireSavdoPermission('sales.view'), exportProductSalesXlsx)
 reportsRouter.get('/customer-balances', requireSavdoPermission('payments.viewAll'), getCustomerBalances)
 router.use('/reports', requireSavdoAuth, reportsRouter)
 

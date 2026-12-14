@@ -9,7 +9,7 @@
 
 import { prisma } from '../../../lib/prisma'
 import { SavdoError } from '../lib/savdoError'
-import { computeLandedCostGrouped } from '../lib/landedCost'
+import { computeLandedCostGrouped, resolvePercentCosts } from '../lib/landedCost'
 import { nextImportDocNum } from '../lib/docSeq'
 import { writeAudit, requireReason } from '../lib/audit'
 import { parseQty, qn } from '../lib/qty'
@@ -158,6 +158,8 @@ async function validateDocInput(input: PurchaseDocInput) {
     if (pct !== null && (!Number.isFinite(pct) || pct < 0)) throw new SavdoError(`${i + 1}-qator: yig'im foizi noto'g'ri`)
     return { productId: l.productId, quantity, price, unitWeightKg: w, levyRateId: l.levyRateId || null, levyPercent: pct }
   })
+  // "%" rejimi faqat forma/qoralamada — serverga so'mga aylantirilgan holda kelishi shart (jim 'total' bo'lib qolmasin)
+  if ((input.costs || []).some(c => c.mode === 'percent')) throw new SavdoError("Foizli xarajat so'mga aylantirilmagan — sahifani yangilab qayta urinib ko'ring")
   const costs = (input.costs || [])
     .map(c => ({ label: String(c.label || '').trim().slice(0, 80), amount: Number(c.amount), mode: c.mode === 'per_unit' ? 'per_unit' : 'total', group: c.group === 'customs' ? 'customs' : 'other' }))
     .filter(c => c.label || c.amount)
@@ -483,9 +485,15 @@ export async function postDocDraft(orgId: string, docId: string, actorId: string
     allocBy: pl.allocBy === 'quantity' ? 'quantity' : 'value', minWage: pl.minWage != null ? Number(pl.minWage) : null,
     isOfficial: pl.isOfficial !== false, notes: pl.notes || null,
     // Qoralamadagi bo'sh qator/xarajatlar tashlab yuboriladi
-    costs: (pl.costs || []).filter((c: any) => String(c?.label || '').trim() && Number(c?.amount) > 0),
+    costs: [],
     lines: (pl.lines || []).filter((l: any) => l?.productId && Number(l?.quantity) > 0),
   }
+  // "Tovar qiymatidan %" xarajatlar so'mga aylantiriladi (asos — to'ldirilgan qatorlar, hujjat kursi)
+  const draftRate = String(pl.currency || '').toUpperCase() === 'UZS' ? 1 : Number(pl.exchangeRate) || 0
+  input.costs = resolvePercentCosts(
+    (pl.costs || []).filter((c: any) => String(c?.label || '').trim() && Number(c?.amount) > 0),
+    input.lines as any[], draftRate,
+  )
   try {
     const v = await validateDocInput(input)
     const number = await nextImportDocNum(orgId)

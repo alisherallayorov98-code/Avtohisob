@@ -74,7 +74,10 @@ parse/validatsiya), `expenseMath.ts` (xarajat yig'indisi/kategoriya ulushi/sof f
 `savdoSmsTemplate.ts` (shablon render + segment/narx + telefon normalizatsiyasi),
 `savdoPermissions.ts` (rol→imkoniyat matritsasi, "faqat o'ziniki" doirasi, tannarx yashirish
 — YAGONA manba, frontend imkoniyatlar ro'yxatini serverdan oladi, takrorlamaydi),
-`dashboardPeriod.ts` (dashboard sana oralig'i).
+`dashboardPeriod.ts` (dashboard sana oralig'i),
+`customsCalc.ts` (import bojxona kalkulyatori: boj/aksiz/yig'im %, QQS tanlov, utilizatsiya kg — sahifa `/savdo/bojxona`,
+frontend hisobni `/import-calcs/preview` orqali oladi, formula nusxasi YO'Q; "Kirimga o'tkazish" → import kirim qoralamasi),
+`productSalesReport.ts` (mahsulotlar bo'yicha sotuv: miqdor/summa/foyda).
 Jami 409 test, `cd backend && npm test`.
 **To'lov yozish yagona yadrosi**: `modules/ekohisob/services/paymentService.ts` (`recordEkoPayment`) —
 veb (`controllers/payments.ts`) ham, Telegram dala-boti (`services/ekoFieldBot.ts`) ham SHU

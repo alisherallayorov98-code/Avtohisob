@@ -99,3 +99,18 @@ export function computeLandedCostGrouped(
     }
   })
 }
+
+/**
+ * "Tovar qiymatidan %" rejimidagi xarajatlarni so'mdagi umumiy summaga aylantiradi (qoralamadan kirim qilishda).
+ * Asos — tovar qiymati so'mda (miqdor × narx × kurs). Boshqa rejimlar o'zgarmaydi.
+ */
+export function resolvePercentCosts<T extends { label: string; amount: number | string; mode?: string }>(
+  costs: T[], lines: { quantity: number | string; price: number | string }[], rate: number,
+): T[] {
+  const goods = lines.reduce((s, l) => s + (Number(l.quantity) || 0) * (Number(l.price) || 0), 0) * (rate > 0 ? rate : 0)
+  return costs.map(c => {
+    if (c.mode !== 'percent') return c
+    const pct = Number(c.amount) || 0
+    return { ...c, label: `${String(c.label).trim()} (${pct}%)`, amount: Math.round(goods * pct) / 100, mode: 'total' }
+  })
+}

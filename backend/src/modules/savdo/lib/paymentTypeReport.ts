@@ -18,6 +18,8 @@ export interface ReportSale {
   totalCost: number
   paymentType: string
   dueDate: Date | null
+  /** Sotuvdagi jami miqdor (barcha qatorlar yig'indisi) */
+  totalQty?: number
 }
 export interface ReportPayment { saleId: string | null; amount: number }
 
@@ -32,6 +34,7 @@ export interface ReportRow extends ReportSale {
 
 export interface ReportTotals {
   count: number
+  qty: number
   total: number
   vat: number
   net: number
@@ -68,6 +71,7 @@ export function computeTotals(rows: ReportRow[]): ReportTotals {
   const cost = sum(r => r.totalCost)
   return {
     count: rows.length,
+    qty: Math.round(rows.reduce((a, r) => a + (r.totalQty || 0), 0) * 1000) / 1000,
     total, vat, net: r2(total - vat), cost, grossProfit: r2(total - vat - cost),
     paid: sum(r => Math.min(r.paid, r.totalAmount)),
     outstanding: sum(r => r.balance),

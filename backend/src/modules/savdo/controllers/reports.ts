@@ -10,6 +10,8 @@ import { newWorkbook, styleWorksheet, sendWorkbook } from '../lib/xlsx'
 import { ownerScopeFilter, canSeeCost } from '../lib/savdoPermissions'
 import { buildPaymentTypeReport, PayType, ReportRow } from '../lib/paymentTypeReport'
 import { computeCustomerDebt } from '../lib/savdoDebtMath'
+import { qn } from '../lib/qty'
+import { aggregateByProduct } from '../lib/productSalesReport'
 
 const TYPES: PayType[] = ['cash', 'transfer', 'credit']
 const TYPE_LABEL: Record<PayType, string> = { cash: 'Naqd', transfer: 'Perechisleniya', credit: 'Qarz' }
@@ -29,6 +31,7 @@ async function loadReport(req: SavdoRequest) {
       id: true, documentNumber: true, createdAt: true, customerId: true, totalAmount: true,
       vatAmount: true, totalCost: true, paymentType: true, dueDate: true,
       customer: { select: { name: true } },
+      lines: { select: { quantity: true } },
     },
     orderBy: { createdAt: 'desc' },
   })
@@ -45,6 +48,7 @@ async function loadReport(req: SavdoRequest) {
       id: s.id, documentNumber: s.documentNumber, createdAt: s.createdAt, customerId: s.customerId,
       customerName: s.customer?.name ?? null, totalAmount: Number(s.totalAmount), vatAmount: Number(s.vatAmount),
       totalCost: Number(s.totalCost), paymentType: s.paymentType, dueDate: s.dueDate,
+      totalQty: Math.round(s.lines.reduce((a: number, l: any) => a + qn(l.quantity), 0) * 1000) / 1000,
     })),
     payments.map((p: any) => ({ saleId: p.saleId, amount: Number(p.amount) })),
   )
@@ -110,6 +114,7 @@ export async function exportPaymentTypeXlsx(req: SavdoRequest, res: Response, ne
       { header: 'Faktura', key: 'doc', width: 16 },
       { header: 'Sana', key: 'date', width: 13 },
       { header: 'Mijoz', key: 'customer', width: 24 },
+      { header: 'Miqdor', key: 'qty', width: 10 },
       { header: 'Jami', key: 'total', width: 15 },
       { header: 'QQS', key: 'vat', width: 12 },
       { header: "To'langan", key: 'paid', width: 15 },
@@ -121,14 +126,14 @@ export async function exportPaymentTypeXlsx(req: SavdoRequest, res: Response, ne
     for (const r of rows) {
       ws.addRow({
         doc: r.documentNumber, date: formatUzDate(r.createdAt), customer: r.customerName || "Ko'chadan mijoz",
-        total: r.totalAmount, vat: r.vatAmount, paid: Math.min(r.paid, r.totalAmount), balance: r.balance,
+        qty: r.totalQty ?? 0, total: r.totalAmount, vat: r.vatAmount, paid: Math.min(r.paid, r.totalAmount), balance: r.balance,
         due: r.dueDate ? formatUzDate(r.dueDate) : '', days: r.daysPast || '',
         ...(showCost ? { cost: r.totalCost } : {}),
       })
     }
     const t = report.summary[type]
     const totalRow = ws.addRow({
-      doc: 'JAMI', total: t.total, vat: t.vat, paid: t.paid, balance: t.outstanding,
+      doc: 'JAMI', qty: t.qty, total: t.total, vat: t.vat, paid: t.paid, balance: t.outstanding,
       ...(showCost ? { cost: t.cost } : {}),
     })
     totalRow.font = { bold: true }
@@ -161,5 +166,68 @@ export async function getCustomerBalances(req: SavdoRequest, res: Response, next
     const totalDebt = Math.round(rows.reduce((s: number, r: any) => s + r.debt, 0) * 100) / 100
     const totalAdvance = Math.round(rows.reduce((s: number, r: any) => s + r.advance, 0) * 100) / 100
     res.json({ success: true, data: { rows, totalDebt, totalAdvance } })
+  } catch (err) { next(err) }
+}
+
+// ── Mahsulotlar bo'yicha: nechta (miqdor) va qanchaga sotildi ─────────────────
+async function loadProductReport(req: SavdoRequest) {
+  const actor = req.savdoUser!
+  const q = req.query as Record<string, string>
+  const saleWhere: any = { orgId: actor.orgId, status: 'completed' }
+  const df = savdoDateRange(q.from, q.to)
+  if (df) saleWhere.createdAt = df
+  const scope = ownerScopeFilter(actor.role, 'sales.viewAll', 'soldById', actor.id)
+  if (scope) Object.assign(saleWhere, scope)
+  if (q.customerId) saleWhere.customerId = q.customerId
+  const lines = await (prisma as any).savdoSaleLine.findMany({
+    where: { sale: saleWhere },
+    select: {
+      saleId: true, quantity: true, lineTotal: true, lineCost: true,
+      product: { select: { id: true, name: true, sku: true, unit: true, category: true } },
+    },
+  })
+  const rows = aggregateByProduct(lines.map((l: any) => ({
+    saleId: l.saleId, productId: l.product.id, name: l.product.name, sku: l.product.sku, unit: l.product.unit,
+    category: l.product.category, quantity: qn(l.quantity), amount: Number(l.lineTotal), cost: Number(l.lineCost),
+  })))
+  return { rows, showCost: canSeeCost(actor.role) }
+}
+
+export async function getProductSalesReport(req: SavdoRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { rows, showCost } = await loadProductReport(req)
+    const out = showCost ? rows.items : rows.items.map(({ cost, profit, ...r }) => r)
+    const { cost, profit, ...restTotals } = rows.totals
+    res.json({ success: true, data: { rows: out, totals: showCost ? rows.totals : restTotals } })
+  } catch (err) { next(err) }
+}
+
+export async function exportProductSalesXlsx(req: SavdoRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { rows, showCost } = await loadProductReport(req)
+    const { wb, ws } = newWorkbook("Mahsulotlar bo'yicha")
+    ws.columns = [
+      { header: 'Mahsulot', key: 'name', width: 34 },
+      { header: 'SKU', key: 'sku', width: 14 },
+      { header: 'Kategoriya', key: 'cat', width: 16 },
+      { header: 'Miqdor', key: 'qty', width: 11 },
+      { header: 'Birlik', key: 'unit', width: 8 },
+      { header: 'Sotuvlar soni', key: 'cnt', width: 12 },
+      { header: "O'rtacha narx", key: 'avg', width: 14 },
+      { header: 'Summa (QQSsiz)', key: 'amount', width: 16 },
+      ...(showCost ? [{ header: 'Tannarx', key: 'cost', width: 15 }, { header: 'Foyda', key: 'profit', width: 15 }] : []),
+    ]
+    for (const r of rows.items) {
+      ws.addRow({
+        name: r.name, sku: r.sku, cat: r.category || '', qty: r.quantity, unit: r.unit, cnt: r.saleCount,
+        avg: r.avgPrice, amount: r.amount, ...(showCost ? { cost: r.cost, profit: r.profit } : {}),
+      })
+    }
+    ws.addRow({
+      name: 'JAMI', qty: rows.totals.quantity, amount: rows.totals.amount,
+      ...(showCost ? { cost: rows.totals.cost, profit: rows.totals.profit } : {}),
+    }).font = { bold: true }
+    styleWorksheet(ws)
+    await sendWorkbook(wb, 'mahsulotlar-boyicha-savdo.xlsx', res)
   } catch (err) { next(err) }
 }

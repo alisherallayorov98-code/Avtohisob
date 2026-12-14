@@ -96,3 +96,15 @@ describe('guruhli xarajat (bojxona / qo\'shimcha)', () => {
     expect(g.map(x => x.unitCost)).toEqual(old.map(x => x.unitCost))
   })
 })
+
+describe('resolvePercentCosts', () => {
+  const { resolvePercentCosts } = require('./landedCost')
+  it('foizli xarajat tovar qiymatidan so\'mga aylanadi, boshqalar o\'zgarmaydi', () => {
+    const out = resolvePercentCosts(
+      [{ label: 'Bojxona boji', amount: '15', mode: 'percent' }, { label: 'Transport', amount: 500, mode: 'total' }],
+      [{ quantity: '10', price: '200' }], 12800,
+    )
+    expect(out[0]).toEqual({ label: 'Bojxona boji (15%)', amount: 3_840_000, mode: 'total' })
+    expect(out[1]).toEqual({ label: 'Transport', amount: 500, mode: 'total' })
+  })
+})

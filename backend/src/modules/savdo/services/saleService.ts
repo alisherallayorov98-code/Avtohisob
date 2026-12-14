@@ -68,6 +68,8 @@ export interface CreateSaleInput {
   specId?: string | null
   paymentType?: SalePaymentType | string | null
   dueDate?: string | Date | null
+  /** Jismoniy mijozga ham spetsifikatsiya tuzilsin (yuridik mijozga baribir avtomatik) */
+  makeSpec?: boolean
 }
 
 interface PreparedLine { productId: string; qty: number; unitPrice: number | null }
@@ -266,7 +268,9 @@ export async function createSale(input: CreateSaleInput) {
   // Hujjat raqami tranzaksiyadan OLDIN (atomik, uzoq tranzaksiyani ushlab turmaydi)
   const documentNumber = await nextSaleDocNum(orgId)
   // Yuridik mijozga faktura — spetsifikatsiya hujjati avtomatik (spetsifikatsiyadan kelgan sotuvdan tashqari)
-  const autoSpecNumber = (input.saleType || 'invoice') === 'invoice' && !input.specId && isLegalCustomer(customer)
+  if (input.makeSpec && !customer) throw new SavdoError('Spetsifikatsiya uchun mijozni tanlang')
+  const autoSpecNumber = (input.saleType || 'invoice') === 'invoice' && !input.specId
+    && (isLegalCustomer(customer) || (input.makeSpec && customer))
     ? await nextSpecDocNum(orgId) : null
 
   return prisma.$transaction(async (tx: any) => {
@@ -540,4 +544,31 @@ export async function backfillAutoSpecs(orgId: string, actorId: string | null): 
     created++
   }
   return created
+}
+
+/**
+ * Mavjud faktura-sotuvdan spetsifikatsiya yaratadi (sotuv paytida tuzilmagan bo'lsa).
+ * Mijoz shart; bekor qilingan, kassa (POS) yoki faol spetsifikatsiyasi bor sotuvga — yo'q.
+ */
+export async function createSpecForSale(orgId: string, saleId: string, actorId: string | null) {
+  const sale = await (prisma as any).savdoSale.findUnique({ where: { id: saleId } })
+  if (!sale || sale.orgId !== orgId) throw new SavdoError('Sotuv topilmadi', 404)
+  if (sale.status === 'cancelled') throw new SavdoError('Bekor qilingan sotuv')
+  if (sale.saleType === 'pos') throw new SavdoError('Kassa (POS) sotuviga spetsifikatsiya tuzilmaydi')
+  if (!sale.customerId) throw new SavdoError('Spetsifikatsiya uchun sotuvda mijoz bo\'lishi kerak — avval sotuvni tahrirlab mijozni tanlang')
+  if (sale.specId) {
+    const sp = await (prisma as any).savdoSpec.findUnique({ where: { id: sale.specId }, select: { status: true } })
+    if (sp && sp.status !== 'cancelled') throw new SavdoError('Bu sotuvda spetsifikatsiya allaqachon bor', 409)
+  }
+  const customer = await (prisma as any).savdoCustomer.findUnique({ where: { id: sale.customerId } })
+  const number = await nextSpecDocNum(orgId)
+  return prisma.$transaction(async (tx: any) => {
+    const specId = await writeAutoSpec(tx, {
+      orgId, number, saleId, documentNumber: sale.documentNumber, warehouseId: sale.warehouseId, customer,
+      paymentType: sale.paymentType, dueDate: sale.dueDate, vatRate: sale.vatRate != null ? Number(sale.vatRate) : null,
+      actorId,
+    })
+    await tx.savdoSale.update({ where: { id: saleId }, data: { specId } })
+    return { specId, number }
+  })
 }

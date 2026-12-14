@@ -3,7 +3,7 @@ import { formatUzDate } from '../../../lib/dateFormat'
 import { prisma } from '../../../lib/prisma'
 import { SavdoRequest } from '../middleware/savdoAuth'
 import { ensureSavdoActor } from '../lib/savdoActor'
-import { createSale, cancelSale, updateSale, CreateSaleLineInput } from '../services/saleService'
+import { createSale, cancelSale, updateSale, createSpecForSale, CreateSaleLineInput } from '../services/saleService'
 import { requireReason } from '../lib/audit'
 import { SavdoError } from '../lib/savdoError'
 import { paginate, paginatedResponse } from '../../../types'
@@ -37,6 +37,7 @@ export async function exportSalesXlsx(req: SavdoRequest, res: Response, next: Ne
       include: {
         customer: { select: { name: true } },
         warehouse: { select: { name: true } },
+        lines: { select: { quantity: true } },
       },
       orderBy: { createdAt: 'desc' },
     })
@@ -49,6 +50,7 @@ export async function exportSalesXlsx(req: SavdoRequest, res: Response, next: Ne
       { header: 'Ombor', key: 'warehouse', width: 18 },
       { header: 'Turi', key: 'type', width: 10 },
       { header: "To'lov turi", key: 'ptype', width: 14 },
+      { header: 'Miqdor', key: 'qty', width: 10 },
       { header: 'Summa', key: 'total', width: 14 },
       { header: 'QQS', key: 'vat', width: 12 },
       // Tannarx/foyda ustunlari faqat ularni ko'rish huquqi bo'lganlarga
@@ -65,6 +67,7 @@ export async function exportSalesXlsx(req: SavdoRequest, res: Response, next: Ne
         customer: s.customer?.name || '', warehouse: s.warehouse.name,
         type: s.saleType === 'pos' ? 'Kassa' : 'Faktura',
         ptype: s.paymentType === 'cash' ? 'Naqd' : s.paymentType === 'transfer' ? 'Perechisleniya' : 'Qarz',
+        qty: Math.round(s.lines.reduce((a: number, l: any) => a + Number(l.quantity), 0) * 1000) / 1000,
         total, vat: Number(s.vatAmount || 0),
         ...(showCost ? { cost, profit: total - cost - Number(s.vatAmount || 0) } : {}),
       })
@@ -139,7 +142,7 @@ export async function getSale(req: SavdoRequest, res: Response, next: NextFuncti
 export async function createSaleHandler(req: SavdoRequest, res: Response, next: NextFunction): Promise<void> {
   try {
     const actor = req.savdoUser!
-    const { warehouseId, customerId, lines, notes, vatRate, paymentType, dueDate } = req.body
+    const { warehouseId, customerId, lines, notes, vatRate, paymentType, dueDate, makeSpec } = req.body
 
     if (!warehouseId) {
       res.status(400).json({ success: false, error: 'warehouseId talab qilinadi' })
@@ -162,6 +165,7 @@ export async function createSaleHandler(req: SavdoRequest, res: Response, next: 
       soldById,
       notes: notes || null,
       vatRate: vatRate !== undefined && vatRate !== '' ? Number(vatRate) : null,
+      makeSpec: makeSpec === true,
       lines: normalizeSaleLines(lines),
     })
 
@@ -270,6 +274,25 @@ export async function updateSaleHandler(req: SavdoRequest, res: Response, next: 
       res.status(err.statusCode).json({ success: false, error: err.message })
       return
     }
+    next(err)
+  }
+}
+
+/** Mavjud sotuvdan spetsifikatsiya yaratish (sotuv paytida tuzilmagan bo'lsa). */
+export async function createSaleSpecHandler(req: SavdoRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const actor = req.savdoUser!
+    // "Faqat o'ziniki" doirasidagi xodim begona sotuvga tega olmaydi
+    const scope = ownerScopeFilter(actor.role, 'sales.viewAll', 'soldById', actor.id)
+    if (scope) {
+      const own = await (prisma as any).savdoSale.findFirst({ where: { id: req.params.id, orgId: actor.orgId, soldById: actor.id }, select: { id: true } })
+      if (!own) { res.status(404).json({ success: false, error: 'Sotuv topilmadi' }); return }
+    }
+    const actorId = await ensureSavdoActor(actor)
+    const r = await createSpecForSale(actor.orgId, req.params.id, actorId)
+    res.status(201).json({ success: true, data: r, message: `Spetsifikatsiya ${r.number} yaratildi` })
+  } catch (err) {
+    if (err instanceof SavdoError) { res.status(err.statusCode).json({ success: false, error: err.message }); return }
     next(err)
   }
 }
