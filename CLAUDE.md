@@ -83,7 +83,12 @@ Kassa kitobi: smena kutilgan qoldig'i = ochilish + naqd sotuv + naqd qarz tushum
 (`kassaSmena.computeKassaExpected`; to'lov/xarajat `kassaSmenaId` bilan bog'lanadi). Qo'lda narx: ro'yxat narxidan
 past — `sales.priceOverride` kerak, tannarxdan past — tasdiq (409 `BELOW_COST`) + audit; mijoz `creditLimit` (409 `CREDIT_LIMIT`).
 To'lov/ko'chirish/xarajat bekor qilish — sabab majburiy + audit.
-Jami 1926 test (butun backend), `cd backend && npm test`.
+`installmentMath.ts` (RASSROCHKA: ustama faqat boshlang'ich to'lovdan keyingi qoldiqqa, oylik grafik — qoldiq oxirgi oyga,
+to'lovlar eng eski oydan yopiladi, penya YO'Q; grafik SAQLANMAYDI — `paymentType='credit'` + `SavdoSale.installment*` maydonlaridan
+quriladi, `dueDate` = oxirgi oy; boshlang'ich to'lov `down:<saleId>` guruhi; sahifa `/savdo/rassrochka`, controller `installments.ts`),
+`savdoReconciliation.ts` (mijoz akt-sverka: debet/kredit/qoldiq, controller `customerReconciliation.ts`, `payments.viewAll`).
+Menyudan olingan (sahifa/route qolgan): Zakazlar (`/savdo/orders`), Smena tarixi (Kassa sahifasidagi tugma orqali).
+Jami 1941 test (butun backend), `cd backend && npm test`.
 **To'lov yozish yagona yadrosi**: `modules/ekohisob/services/paymentService.ts` (`recordEkoPayment`) —
 veb (`controllers/payments.ts`) ham, Telegram dala-boti (`services/ekoFieldBot.ts`) ham SHU
 funksiyani chaqiradi. Ichida: FIFO taqsimot, bitta tranzaksiya, talon yopish, kvitansiya,

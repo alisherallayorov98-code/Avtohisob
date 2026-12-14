@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Plus, Wallet, Loader2, Download, Ban } from 'lucide-react'
 import toast from 'react-hot-toast'
 import savdoApi from '../lib/savdoApi'
@@ -87,6 +88,16 @@ export default function PaymentsPage() {
     fetchPayments()
     savdoApi.get('/customers/options').then(res => setCustomers(res.data.data ?? [])).catch(() => {})
   }, [fetchPayments])
+
+  // Rassrochka sahifasidan "To'lov qabul qilish" — forma mijoz/sotuv/summa bilan ochiladi
+  const [params, setParams] = useSearchParams()
+  useEffect(() => {
+    const c = params.get('customerId')
+    if (!c) return
+    setShowForm(true); setCustomerId(c); setSaleId(params.get('saleId') || ''); setAmount(params.get('amount') || ''); setMethod('cash')
+    setParams({}, { replace: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
     if (!customerId) { setDebtInfo(null); setSaleId(''); return }

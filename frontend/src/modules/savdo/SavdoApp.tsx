@@ -3,7 +3,7 @@ import { Routes, Route, NavLink, useNavigate, Navigate } from 'react-router-dom'
 import {
   ShoppingCart, LayoutDashboard, LogOut, Menu, X, ChevronLeft,
   Warehouse, Package, Truck, PackagePlus, Boxes, Users, Receipt, Wallet, Store, ClipboardCheck,
-  Settings as SettingsIcon, UserCog, ArrowLeftRight, Banknote, MessageSquare, History, Lock, FileInput, FileText, Calculator, Landmark, BarChart3, ShieldCheck, ClipboardList,
+  Settings as SettingsIcon, UserCog, ArrowLeftRight, Banknote, MessageSquare, Lock, FileInput, FileText, Calculator, Landmark, BarChart3, ShieldCheck, CalendarClock,
 } from 'lucide-react'
 import { useSavdoAuthStore } from './stores/savdoAuthStore'
 import { useAuthStore } from '../../stores/authStore'
@@ -29,6 +29,7 @@ import SmsPage from './pages/SmsPage'
 import PurchaseDocsPage from './pages/PurchaseDocsPage'
 import SpecsPage from './pages/SpecsPage'
 import OrdersPage from './pages/OrdersPage'
+import InstallmentsPage from './pages/InstallmentsPage'
 import CostingPage from './pages/CostingPage'
 import ImportCalcPage from './pages/ImportCalcPage'
 import ReportsPage from './pages/ReportsPage'
@@ -43,12 +44,11 @@ import './ui/tokens.css'
 const navItemsAll = [
   { to: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, cap: 'dashboard.view' },
   { to: 'kassa', label: 'Kassa', icon: Store, cap: 'kassa.use' },
-  { to: 'kassa-tarix', label: 'Smena tarixi', icon: History, cap: 'kassa.history' },
-  { to: 'orders', label: 'Zakazlar', icon: ClipboardList, cap: 'sales.view' },
   { to: 'sales', label: 'Savdo', icon: Receipt, cap: 'sales.view' },
   { to: 'specs', label: 'Spetsifikatsiya', icon: FileText, cap: 'sales.view' },
   { to: 'reports', label: 'Hisobotlar', icon: BarChart3, cap: 'payments.view' },
   { to: 'payments', label: 'To\'lov / Qarz', icon: Wallet, cap: 'payments.view' },
+  { to: 'rassrochka', label: 'Rassrochka', icon: CalendarClock, cap: 'payments.view' },
   { to: 'sms', label: 'SMS eslatma', icon: MessageSquare, cap: 'sms.manage' },
   { to: 'products', label: 'Mahsulotlar', icon: Package, cap: 'products.view' },
   { to: 'warehouses', label: 'Omborlar', icon: Warehouse, cap: 'warehouses.view' },
@@ -254,6 +254,7 @@ export default function SavdoApp() {
             <Route path="customers" element={guard('customers.view', <CustomersPage />)} />
             <Route path="sales" element={guard('sales.view', <SalesPage />)} />
             <Route path="sales/:id" element={guard('sales.view', <SaleDetailPage />)} />
+            <Route path="rassrochka" element={guard('payments.view', <InstallmentsPage />)} />
             <Route path="payments" element={guard('payments.view', <PaymentsPage />)} />
             <Route path="kassa" element={guard('kassa.use', <KassaPage />)} />
           </Routes>

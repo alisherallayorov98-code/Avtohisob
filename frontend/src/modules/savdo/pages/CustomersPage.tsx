@@ -1,9 +1,11 @@
 import { useState, useEffect, useCallback } from 'react'
-import { Plus, Users, Loader2, Search } from 'lucide-react'
+import { Plus, Users, Loader2, Search, Scale } from 'lucide-react'
 import toast from 'react-hot-toast'
 import savdoApi from '../lib/savdoApi'
 import Pager from '../ui/Pager'
 import { EntityDialog, EditButton } from '../ui/EntityDialog'
+import ReconciliationDialog from '../ui/ReconciliationDialog'
+import { useSavdoPerms } from '../lib/useSavdoAdmin'
 
 interface Customer {
   id: string
@@ -17,6 +19,8 @@ interface Customer {
 }
 
 export default function CustomersPage() {
+  const canRecon = useSavdoPerms()('payments.viewAll')
+  const [reconFor, setReconFor] = useState<{ id: string; name: string } | null>(null)
   const [customers, setCustomers] = useState<Customer[]>([])
   const [loading, setLoading] = useState(false)
   const [search, setSearch] = useState('')
@@ -40,6 +44,7 @@ export default function CustomersPage() {
 
   return (
     <div className="flex-1 overflow-y-auto p-6">
+      {reconFor && <ReconciliationDialog customer={reconFor} onClose={() => setReconFor(null)} />}
       <div className="flex items-center justify-between mb-5 gap-3 flex-wrap">
         <div>
           <h1 className="text-lg font-semibold text-gray-800">Mijozlar</h1>
@@ -96,7 +101,14 @@ export default function CustomersPage() {
                     </span>
                   </td>
                   <td className="px-4 py-2.5 text-gray-500">{c.isLegal ? (c.stir || 'Yuridik') : '—'}</td>
-                  <td className="px-4 py-2.5 text-right"><EditButton entity="customer" row={c as any} onSaved={fetchCustomers} /></td>
+                  <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                    {canRecon && (
+                      <button title="Akt-sverka" onClick={() => setReconFor({ id: c.id, name: c.name })} className="text-gray-400 hover:text-amber-700 mr-2 align-middle">
+                        <Scale className="w-4 h-4" />
+                      </button>
+                    )}
+                    <EditButton entity="customer" row={c as any} onSaved={fetchCustomers} />
+                  </td>
                 </tr>
               ))}
             </tbody>

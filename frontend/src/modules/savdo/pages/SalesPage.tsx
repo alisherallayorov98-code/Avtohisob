@@ -47,6 +47,10 @@ export default function SalesPage() {
   const [vatOn, setVatOn] = useState(false)
   const [paymentType, setPaymentType] = useState<'cash' | 'transfer' | 'credit'>('cash')
   const [dueDate, setDueDate] = useState('')
+  // Rassrochka — "Qarzga" turining kengaytmasi (server: paymentType='credit' + installment)
+  const [instOn, setInstOn] = useState(false)
+  const EMPTY_INST = { months: '6', downPayment: '', downMethod: 'cash', markupPct: '', firstDue: '' }
+  const [inst, setInst] = useState(EMPTY_INST)
   const [typeTouched, setTypeTouched] = useState(false)
   const [vatRate, setVatRate] = useState('12')
   const [page, setPage] = useState(1)
@@ -108,7 +112,7 @@ export default function SalesPage() {
 
   // Standart tur: mijoz yo'q — naqd; mijoz tanlansa — qarz (foydalanuvchi o'zi tanlamagan bo'lsa)
   useEffect(() => {
-    if (!customerId) setPaymentType('cash')
+    if (!customerId) { setPaymentType('cash'); setInstOn(false) }
     else if (!typeTouched) setPaymentType('credit')
   }, [customerId, typeTouched])
 
@@ -130,6 +134,7 @@ export default function SalesPage() {
     if (paymentType !== 'cash' && !customerId) { toast.error('Perechisleniya yoki qarzga sotish uchun mijozni tanlang'); return }
     const validLines = lines.filter(l => l.productId && Number(l.quantity) > 0)
     if (validLines.length === 0) { toast.error('Kamida bitta qator to\'ldiring'); return }
+    if (instOn && !(Number(inst.months) >= 1)) { toast.error('Rassrochka oylar sonini kiriting'); return }
 
     setSaving(true)
     // Server tannarxdan past narx (BELOW_COST) yoki qarz limiti (CREDIT_LIMIT) uchun tasdiq so'rasa —
@@ -143,7 +148,11 @@ export default function SalesPage() {
         customerId: customerId || null,
         vatRate: vatOn ? Number(vatRate) : null,
         paymentType,
-        dueDate: paymentType === 'cash' ? null : dueDate || null,
+        dueDate: paymentType === 'cash' || instOn ? null : dueDate || null,
+        installment: instOn ? {
+          months: Number(inst.months), downPayment: Number(inst.downPayment) || 0, downMethod: inst.downMethod,
+          markupPct: Number(inst.markupPct) || 0, firstDue: inst.firstDue || null,
+        } : null,
         makeSpec: Boolean(customerId) && (makeSpec || selectedLegal),
         lines: validLines.map(l => ({
           productId: l.productId,
@@ -151,8 +160,9 @@ export default function SalesPage() {
           unitPrice: l.unitPrice ? Number(l.unitPrice) : null,
         })),
       })
-      toast.success(res.data.message || 'Faktura yaratildi')
+      toast.success(instOn ? "Rassrochka rasmiylashtirildi — grafik \"Rassrochka\" bo'limida" : res.data.message || 'Faktura yaratildi')
       setCustomerId(''); setLines([{ ...EMPTY_LINE }]); setShowForm(false); setTypeTouched(false); setPaymentType('cash'); setDueDate(''); setMakeSpec(false)
+      setInstOn(false); setInst(EMPTY_INST)
       fetchSales()
       // Darhol haydovchiga topshirish dalolatnomasini taklif qilish (tez yo'lga chiqarish uchun)
       if (res.data.data?.id) setActFor(res.data.data)
@@ -255,16 +265,57 @@ export default function SalesPage() {
           <div className="space-y-2">
             <label className="block text-xs font-medium text-gray-600">To'lov turi</label>
             <div className="flex gap-2 flex-wrap">
-              {([['cash', 'Naqd'], ['transfer', 'Perechisleniya'], ['credit', 'Qarzga']] as const).map(([v, l]) => (
-                <button key={v} type="button" onClick={() => { setPaymentType(v); setTypeTouched(true) }}
-                  className={`px-3 py-1.5 rounded-lg border text-sm font-medium ${paymentType === v ? 'bg-amber-700 border-amber-700 text-white' : 'border-gray-300 text-gray-600 hover:bg-gray-50'}`}>{l}</button>
-              ))}
-              {paymentType !== 'cash' && (
+              {([['cash', 'Naqd'], ['transfer', 'Perechisleniya'], ['credit', 'Qarzga'], ['installment', 'Rassrochka']] as const).map(([v, l]) => {
+                const active = v === 'installment' ? instOn : !instOn && paymentType === v
+                return (
+                  <button key={v} type="button" onClick={() => {
+                    setTypeTouched(true)
+                    if (v === 'installment') { setPaymentType('credit'); setInstOn(true) } else { setPaymentType(v); setInstOn(false) }
+                  }}
+                    className={`px-3 py-1.5 rounded-lg border text-sm font-medium ${active ? 'bg-amber-700 border-amber-700 text-white' : 'border-gray-300 text-gray-600 hover:bg-gray-50'}`}>{l}</button>
+                )
+              })}
+              {paymentType !== 'cash' && !instOn && (
                 <input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} title="To'lov muddati"
                   className="px-3 py-1.5 border border-gray-300 rounded-lg text-sm" />
               )}
             </div>
-            {paymentType !== 'cash' && !customerId && <p className="text-xs text-red-600">Perechisleniya yoki qarzga sotish uchun mijozni tanlang</p>}
+            {paymentType !== 'cash' && !customerId && <p className="text-xs text-red-600">Perechisleniya, qarz yoki rassrochka uchun mijozni tanlang</p>}
+            {instOn && (
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-3 bg-amber-50/60 border border-amber-200 rounded-lg p-3">
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">Muddat, oy</label>
+                  <input type="number" min="1" max="60" step="1" value={inst.months} onChange={e => setInst(v => ({ ...v, months: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">Boshlang'ich to'lov</label>
+                  <input type="number" min="0" step="any" value={inst.downPayment} onChange={e => setInst(v => ({ ...v, downPayment: e.target.value }))}
+                    placeholder="0" className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">Qanday to'landi</label>
+                  <select value={inst.downMethod} onChange={e => setInst(v => ({ ...v, downMethod: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm">
+                    <option value="cash">Naqd (kassaga)</option><option value="card">Karta</option><option value="bank">Bank</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">Ustama, % (ixtiyoriy)</label>
+                  <input type="number" min="0" max="100" step="any" value={inst.markupPct} onChange={e => setInst(v => ({ ...v, markupPct: e.target.value }))}
+                    placeholder="0" className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">1-to'lov sanasi</label>
+                  <input type="date" value={inst.firstDue} onChange={e => setInst(v => ({ ...v, firstDue: e.target.value }))}
+                    title="Bo'sh qoldirilsa — sotuvdan 1 oy keyin" className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" />
+                </div>
+                <p className="col-span-full text-xs text-gray-500">
+                  Ustama faqat boshlang'ich to'lovdan keyingi qoldiqqa qo'shiladi. Qolgan summa oylarga teng bo'linadi;
+                  to'lovlar eng eski oydan boshlab yopiladi. Penya hisoblanmaydi.
+                </p>
+              </div>
+            )}
           </div>
 
           <div className="flex items-center gap-3">
@@ -323,7 +374,7 @@ export default function SalesPage() {
                   <td className="px-4 py-2.5 text-gray-500">{s.warehouse.name}</td>
                   <td className="px-4 py-2.5 text-right savdo-num text-gray-600">{fmtQty(s.lines.reduce((a, l) => a + Number(l.quantity), 0))}</td>
                   <td className="px-4 py-2.5 text-right savdo-num font-medium">{Number(s.totalAmount).toLocaleString()}</td>
-                  <td className="px-4 py-2.5 text-xs text-gray-500">{s.paymentType === 'cash' ? 'Naqd' : s.paymentType === 'transfer' ? 'Perechisleniya' : 'Qarz'}</td>
+                  <td className="px-4 py-2.5 text-xs text-gray-500">{s.paymentType === 'cash' ? 'Naqd' : s.paymentType === 'transfer' ? 'Perechisleniya' : (s as any).installmentMonths ? `Rassrochka ${(s as any).installmentMonths} oy` : 'Qarz'}</td>
                   <td className="px-4 py-2.5">
                     {s.status === 'cancelled' && (
                       <span className="text-xs px-2 py-0.5 rounded-full bg-red-50 text-red-700 font-medium">Bekor qilingan</span>

@@ -142,7 +142,7 @@ export async function getSale(req: SavdoRequest, res: Response, next: NextFuncti
 export async function createSaleHandler(req: SavdoRequest, res: Response, next: NextFunction): Promise<void> {
   try {
     const actor = req.savdoUser!
-    const { warehouseId, customerId, lines, notes, vatRate, paymentType, dueDate, makeSpec, allowBelowCost, allowOverLimit } = req.body
+    const { warehouseId, customerId, lines, notes, vatRate, paymentType, dueDate, makeSpec, allowBelowCost, allowOverLimit, installment } = req.body
 
     if (!warehouseId) {
       res.status(400).json({ success: false, error: 'warehouseId talab qilinadi' })
@@ -167,6 +167,7 @@ export async function createSaleHandler(req: SavdoRequest, res: Response, next: 
       vatRate: vatRate !== undefined && vatRate !== '' ? Number(vatRate) : null,
       makeSpec: makeSpec === true,
       actorRole: actor.role, allowBelowCost: allowBelowCost === true, allowOverLimit: allowOverLimit === true,
+      installment: installment && typeof installment === 'object' ? installment : null,
       lines: normalizeSaleLines(lines),
     })
 

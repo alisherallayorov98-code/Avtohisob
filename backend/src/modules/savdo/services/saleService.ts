@@ -24,6 +24,7 @@ import { applyVat, normalizeVatRate } from '../lib/vatMath'
 import { writeAudit, requireReason } from '../lib/audit'
 import { can } from '../lib/savdoPermissions'
 import { computeCustomerDebt } from '../lib/savdoDebtMath'
+import { computeInstallmentTotals, buildSchedule, addMonths, uzDay } from '../lib/installmentMath'
 
 // To'lov turi: cash — naqd (darhol to'langan), transfer — perechisleniya (bank o'tkazmasi,
 // pul keyin/oldin keladi, bank to'lovi sifatida yoziladi), credit — qarzga (muddat bilan).
@@ -78,7 +79,70 @@ export interface CreateSaleInput {
   allowBelowCost?: boolean
   /** Foydalanuvchi qarz limitidan oshishni tasdiqladi (faqat priceOverride huquqi bilan) */
   allowOverLimit?: boolean
+  /** Rassrochka shartlari (faqat paymentType='credit' faktura) */
+  installment?: InstallmentInput | null
 }
+
+export interface InstallmentInput {
+  months: number | string
+  downPayment?: number | string | null
+  markupPct?: number | string | null
+  /** Birinchi oylik to'lov sanasi 'YYYY-MM-DD' (bo'sh — sotuvdan 1 oy keyin) */
+  firstDue?: string | null
+  /** Boshlang'ich to'lov usuli */
+  downMethod?: 'cash' | 'card' | 'bank' | string | null
+}
+
+interface ParsedInstallment { months: number; downPayment: number; markupPct: number; firstDue: string | null; downMethod: 'cash' | 'card' | 'bank' }
+
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/
+/** 'YYYY-MM-DD' (O'zbekiston kuni) → shu kun boshidagi Date */
+const dayToDate = (day: string): Date => new Date(`${day}T00:00:00+05:00`)
+
+function parseInstallment(raw: InstallmentInput | null | undefined, paymentType: string, saleType: string | undefined): ParsedInstallment | null {
+  if (!raw || raw.months === undefined || raw.months === null || raw.months === '') return null
+  if (saleType === 'pos') throw new SavdoError('Kassa (POS) sotuvi rassrochkaga berilmaydi')
+  if (paymentType !== 'credit') throw new SavdoError("Rassrochka faqat \"Qarzga\" to'lov turida beriladi")
+  const firstDue = raw.firstDue ? String(raw.firstDue).slice(0, 10) : null
+  if (firstDue && !DAY_RE.test(firstDue)) throw new SavdoError("Birinchi to'lov sanasi noto'g'ri")
+  const m = String(raw.downMethod || 'cash')
+  if (!['cash', 'card', 'bank'].includes(m)) throw new SavdoError("Boshlang'ich to'lov usuli: cash | card | bank")
+  return {
+    months: Number(raw.months),
+    downPayment: Number(raw.downPayment || 0),
+    markupPct: Number(raw.markupPct || 0),
+    firstDue,
+    downMethod: m as ParsedInstallment['downMethod'],
+  }
+}
+
+/**
+ * Rassrochka: tovar jamiga ustama qo'shiladi, grafikdan oxirgi oy sanasi qarz muddati (dueDate)
+ * bo'ladi — mavjud qarz hisobotlari muddati o'tishni faqat butun muddat tugagach ko'radi,
+ * oyma-oy kechikish esa /installments sahifasida.
+ */
+function resolveInstallment(goodsTotal: number, inst: ParsedInstallment, saleCreatedAt: Date) {
+  let t
+  try { t = computeInstallmentTotals(goodsTotal, inst) } catch (e: any) { throw new SavdoError(e.message) }
+  const saleDay = uzDay(saleCreatedAt)
+  const firstDue = inst.firstDue ?? addMonths(saleDay, 1)
+  if (firstDue <= saleDay) throw new SavdoError("Birinchi oylik to'lov sanasi sotuv kunidan keyin bo'lishi kerak")
+  const schedule = buildSchedule({ saleDay, firstDue, total: t.total, downPayment: inst.downPayment, months: inst.months })
+  return {
+    total: t.total,
+    dueDate: dayToDate(schedule[schedule.length - 1].dueDate),
+    data: {
+      installmentMonths: inst.months,
+      installmentDown: inst.downPayment,
+      installmentMarkupPct: inst.markupPct,
+      installmentMarkup: t.markup,
+      installmentFirstDue: dayToDate(firstDue),
+    },
+  }
+}
+
+/** Rassrochka boshlang'ich to'lovi shu groupId bilan (kassa daftarida qarz tushumi sifatida hisoblanadi). */
+export const downPayGroup = (saleId: string): string => `down:${saleId}`
 
 /** Qo'lda narx nazorati: kim pasaytira oladi, tannarxdan past bo'lsa tasdiq. */
 export interface PriceGuard { role: string | null | undefined; allowBelowCost: boolean }
@@ -307,6 +371,10 @@ export async function createSale(input: CreateSaleInput) {
     ? 'cash'
     : resolvePaymentType(input.paymentType, Boolean(input.customerId), input.customerId ? 'credit' : 'cash')
   const dueDate = paymentType === 'cash' ? null : parseDue(input.dueDate)
+  const inst = parseInstallment(input.installment, paymentType, input.saleType)
+  const downSmena = inst && inst.downPayment > 0 && inst.downMethod === 'cash'
+    ? await (prisma as any).savdoKassaSmena.findFirst({ where: { orgId, warehouseId, status: 'open' }, select: { id: true } })
+    : null
   // Naqd faktura ham omborning ochiq kassa smenasiga tushadi (aks holda smena kutilgan
   // qoldig'i naqd fakturani hisobga olmasdi va kassa "ortiqcha" ko'rinardi)
   let kassaSmenaId: string | null = input.kassaSmenaId || null
@@ -345,8 +413,12 @@ export async function createSale(input: CreateSaleInput) {
     })
 
     const { subtotal, totalCost, overrides } = await applyLines(tx, sale.id, warehouseId, prepared, productMap, customer, guard)
-    const { vatAmount, total } = applyVat(subtotal, vatRate)
-    assertCreditLimit(customer, limit, debtBefore, total, input)
+    const { vatAmount, total: goodsTotal } = applyVat(subtotal, vatRate)
+    const instRes = inst ? resolveInstallment(goodsTotal, inst, sale.createdAt) : null
+    const total = instRes ? instRes.total : goodsTotal
+    const effDue = instRes ? instRes.dueDate : dueDate
+    // Rassrochkada boshlang'ich to'lov darhol olinadi — limitga faqat qolgan qism ta'sir qiladi
+    assertCreditLimit(customer, limit, debtBefore, total - (inst?.downPayment ?? 0), input)
     if (overrides.length > 0) {
       await writeAudit(tx, {
         orgId, entity: 'sale', entityId: sale.id, entityLabel: documentNumber, action: 'price',
@@ -358,15 +430,28 @@ export async function createSale(input: CreateSaleInput) {
     const autoSpecId = autoSpecNumber
       ? await writeAutoSpec(tx, {
         orgId, number: autoSpecNumber, saleId: sale.id, documentNumber, warehouseId, customer,
-        paymentType, dueDate, vatRate, actorId: input.soldById || null,
+        paymentType, dueDate: effDue, vatRate, actorId: input.soldById || null,
       })
       : null
 
     const updatedSale = await tx.savdoSale.update({
       where: { id: sale.id },
-      data: { totalAmount: total, totalCost, vatRate, vatAmount, ...(autoSpecId && { specId: autoSpecId }) },
+      data: {
+        totalAmount: total, totalCost, vatRate, vatAmount, ...(autoSpecId && { specId: autoSpecId }),
+        ...(instRes && { ...instRes.data, dueDate: instRes.dueDate }),
+      },
       include: SALE_INCLUDE,
     })
+
+    if (inst && inst.downPayment > 0 && input.customerId) {
+      await tx.savdoPayment.create({
+        data: {
+          orgId, customerId: input.customerId, saleId: sale.id, amount: inst.downPayment,
+          method: inst.downMethod, groupId: downPayGroup(sale.id), kassaSmenaId: downSmena?.id ?? null,
+          receivedById: input.soldById || input.customerId, note: "Rassrochka boshlang'ich to'lovi",
+        },
+      })
+    }
 
     // Naqd sotuv + mijoz: to'lov SHU tranzaksiyada yoziladi (sotuv "completed" bo'lib,
     // to'lov yozish keyin muvaffaqiyatsiz bo'lib qolmasin). Mijozsiz naqd — to'lov yozuvi yo'q,
@@ -512,6 +597,15 @@ export async function updateSale(input: UpdateSaleInput) {
   const prepared = validateLines(srcLines)
   const productMap = await loadProducts(orgId, prepared, input.lines !== undefined)
   const paymentType = resolvePaymentType(input.paymentType, Boolean(customerId), sale.paymentType)
+  const saleInst: ParsedInstallment | null = sale.installmentMonths
+    ? {
+      months: sale.installmentMonths, downPayment: Number(sale.installmentDown ?? 0),
+      markupPct: Number(sale.installmentMarkupPct ?? 0),
+      firstDue: sale.installmentFirstDue ? uzDay(sale.installmentFirstDue) : null, downMethod: 'cash',
+    }
+    : null
+  if (saleInst && paymentType !== 'credit') throw new SavdoError("Rassrochka sotuvining to'lov turini o'zgartirib bo'lmaydi — bekor qilib qayta kiriting")
+  if (saleInst && customerId !== sale.customerId) throw new SavdoError("Rassrochka sotuvining mijozini o'zgartirib bo'lmaydi — bekor qilib qayta kiriting")
   const dueDate = paymentType === 'cash' ? null
     : input.dueDate !== undefined ? parseDue(input.dueDate) : sale.dueDate
   const linkedSpec = sale.specId
@@ -528,7 +622,11 @@ export async function updateSale(input: UpdateSaleInput) {
     const guard: PriceGuard | null = input.lines !== undefined && input.actorRole !== undefined
       ? { role: input.actorRole, allowBelowCost: Boolean(input.allowBelowCost) } : null
     const { subtotal, totalCost, overrides } = await applyLines(tx, saleId, sale.warehouseId, prepared, productMap, customer, guard)
-    const { vatAmount, total } = applyVat(subtotal, vatRate)
+    const { vatAmount, total: goodsTotal } = applyVat(subtotal, vatRate)
+    // Rassrochka: saqlangan shartlar (oylar, boshlang'ich to'lov, ustama %, sana) yangi jamiga qayta qo'llanadi
+    const instRes = saleInst ? resolveInstallment(goodsTotal, saleInst, sale.createdAt) : null
+    const total = instRes ? instRes.total : goodsTotal
+    const effDue = instRes ? instRes.dueDate : dueDate
     if (overrides.some(o => o.price < o.cost)) {
       await writeAudit(tx, {
         orgId, entity: 'sale', entityId: saleId, entityLabel: sale.documentNumber, action: 'price',
@@ -568,19 +666,20 @@ export async function updateSale(input: UpdateSaleInput) {
     // Bog'langan spetsifikatsiyani sotuvga moslash (yoki yuridik mijozga o'tgan bo'lsa yaratish)
     let specId: string | null = sale.specId
     if (specActive) {
-      if (customerId) await syncSpecFromSale(tx, linkedSpec.id, saleId, { customerId, vatRate, paymentType, dueDate })
+      if (customerId) await syncSpecFromSale(tx, linkedSpec.id, saleId, { customerId, vatRate, paymentType, dueDate: effDue })
       else if (linkedSpec.autoFromSale) await tx.savdoSpec.update({ where: { id: linkedSpec.id }, data: { status: 'cancelled' } })
     } else if (autoSpecNumber) {
       specId = await writeAutoSpec(tx, {
         orgId, number: autoSpecNumber, saleId, documentNumber: sale.documentNumber, warehouseId: sale.warehouseId,
-        customer, paymentType, dueDate, vatRate, actorId: input.actorId ?? null,
+        customer, paymentType, dueDate: effDue, vatRate, actorId: input.actorId ?? null,
       })
     }
 
     const updated = await tx.savdoSale.update({
       where: { id: saleId },
       data: {
-        specId, customerId, paymentType, dueDate, kassaSmenaId, totalAmount: total, totalCost, vatRate, vatAmount,
+        specId, customerId, paymentType, dueDate: effDue, kassaSmenaId, totalAmount: total, totalCost, vatRate, vatAmount,
+        ...(instRes && { installmentMarkup: instRes.data.installmentMarkup }),
         ...(input.notes !== undefined && { notes: input.notes || null }),
       },
       include: SALE_INCLUDE,

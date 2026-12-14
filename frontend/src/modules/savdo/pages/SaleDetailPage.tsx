@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useParams, Link, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Loader2, Printer, Ban, Pencil, FileText, Truck, FilePlus2 } from 'lucide-react'
+import { ArrowLeft, Loader2, Printer, Ban, Pencil, FileText, Truck, FilePlus2, CalendarClock } from 'lucide-react'
 import toast from 'react-hot-toast'
 import savdoApi from '../lib/savdoApi'
 import { useSavdoAdmin, useSavdoPerms } from '../lib/useSavdoAdmin'
@@ -10,6 +10,7 @@ import RowMenu from '../ui/RowMenu'
 import ReasonDialog from '../ui/ReasonDialog'
 import { openPrint, fmtQty } from '../lib/docs'
 import LoadingActDialog from '../ui/LoadingActDialog'
+import InstallmentDialog from '../ui/InstallmentDialog'
 
 // Tannarx maydonlarini server ruxsati bo'lmagan rolga umuman YUBORMAYDI
 // (backend stripCostFields) — shuning uchun ular ixtiyoriy.
@@ -32,6 +33,7 @@ interface SaleDetail {
   saleType?: string
   specId?: string | null
   paymentType?: string
+  installmentMonths?: number | null
   dueDate?: string | null
   createdAt: string
   notes: string | null
@@ -47,6 +49,7 @@ export default function SaleDetailPage() {
   const [loading, setLoading] = useState(true)
   const [cancelOpen, setCancelOpen] = useState(false)
   const [actOpen, setActOpen] = useState(false)
+  const [instOpen, setInstOpen] = useState(false)
   const [specBusy, setSpecBusy] = useState(false)
   const [searchParams] = useSearchParams()
   const [editing, setEditing] = useState(searchParams.get('edit') === '1')
@@ -130,7 +133,7 @@ export default function SaleDetailPage() {
             <p className="text-sm text-gray-500">
               {formatDateTime(sale.createdAt)} · {sale.warehouse.name}
               {sale.customer && ` · ${sale.customer.name}`}
-              {' · '}{sale.paymentType === 'cash' ? 'Naqd' : sale.paymentType === 'transfer' ? 'Perechisleniya' : 'Qarzga'}
+              {' · '}{sale.paymentType === 'cash' ? 'Naqd' : sale.paymentType === 'transfer' ? 'Perechisleniya' : sale.installmentMonths ? `Rassrochka ${sale.installmentMonths} oy` : 'Qarzga'}
               {sale.dueDate && sale.paymentType !== 'cash' && ` (muddat ${formatDate(sale.dueDate)})`}
             </p>
           </div>
@@ -143,6 +146,12 @@ export default function SaleDetailPage() {
                 <Printer className="w-4 h-4" /> Chop etish
               </button>
             )}
+            {sale.status !== 'cancelled' && sale.installmentMonths ? (
+              <button onClick={() => setInstOpen(true)}
+                className="flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 text-sm font-medium transition-colors">
+                <CalendarClock className="w-4 h-4" /> Rassrochka grafigi
+              </button>
+            ) : null}
             {sale.status !== 'cancelled' && (
               <button
                 onClick={() => setActOpen(true)}
@@ -188,6 +197,7 @@ export default function SaleDetailPage() {
         </div>
       </div>
 
+      {instOpen && <InstallmentDialog saleId={sale.id} onClose={() => setInstOpen(false)} />}
       {actOpen && <LoadingActDialog saleId={sale.id} documentNumber={sale.documentNumber} onClose={() => setActOpen(false)} />}
 
       {cancelOpen && (

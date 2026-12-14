@@ -3307,7 +3307,14 @@ model SavdoSale {
   vatAmount      Decimal   @default(0) @db.Decimal(14, 2) // totalAmount ichidagi QQS (daromad emas)
   specId         String?
   paymentType    String    @default("credit") // cash (naqd) | transfer (perechisleniya) | credit (qarz)
-  dueDate        DateTime? // qarz/perechisleniya to'lov muddati
+  dueDate        DateTime? // qarz/perechisleniya to'lov muddati (rassrochkada — oxirgi oy sanasi)
+  // Rassrochka (paymentType='credit' + installmentMonths>0). Grafik saqlanmaydi — lib/installmentMath.ts
+  // shu maydonlardan quradi. totalAmount = tovar jami + installmentMarkup (ustama QQSdan tashqarida).
+  installmentMonths    Int?
+  installmentDown      Decimal?  @db.Decimal(14, 2)
+  installmentMarkupPct Decimal?  @db.Decimal(5, 2)
+  installmentMarkup    Decimal   @default(0) @db.Decimal(14, 2)
+  installmentFirstDue  DateTime?
   kassaSmenaId   String?
   soldById       String?
   notes          String?
@@ -3326,6 +3333,7 @@ model SavdoSale {
   @@index([customerId])
   @@index([createdAt])
   @@index([orgId, paymentType])
+  @@index([orgId, installmentMonths])
   @@map("savdo_sales")
 }
 

@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
-import { Loader2, ShoppingCart, Trash2, Lock, Unlock, Printer } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Loader2, ShoppingCart, Trash2, Lock, Unlock, Printer, History } from 'lucide-react'
+import { useSavdoPerms } from '../lib/useSavdoAdmin'
 import toast from 'react-hot-toast'
 import savdoApi from '../lib/savdoApi'
 import SearchSelect from '../ui/SearchSelect'
@@ -18,6 +20,7 @@ interface Smena {
 interface CartLine { productId: string; name: string; unitPrice: number; quantity: number }
 
 export default function KassaPage() {
+  const canHistory = useSavdoPerms()('kassa.history')
   const [warehouses, setWarehouses] = useState<Option[]>([])
   const [products, setProducts] = useState<Product[]>([])
   const [customers, setCustomers] = useState<Customer[]>([])
@@ -179,11 +182,19 @@ export default function KassaPage() {
           <h1 className="text-lg font-semibold text-gray-800">Kassa</h1>
           <p className="text-sm text-gray-500">Tezkor sotish — smena ochilgach faollashadi</p>
         </div>
+        <div className="flex items-center gap-2">
+        {/* Smena tarixi alohida menyu emas — shu yerdan ochiladi */}
+        {canHistory && (
+          <Link to="/savdo/kassa-tarix" className="inline-flex items-center gap-1.5 px-3 py-2 text-sm rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50">
+            <History className="w-4 h-4" /> Smena tarixi
+          </Link>
+        )}
         {warehouses.length > 1 && (
           <select value={warehouseId} onChange={e => setWarehouseId(e.target.value)} className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-600">
             {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
           </select>
         )}
+        </div>
       </div>
 
       {!smena ? (

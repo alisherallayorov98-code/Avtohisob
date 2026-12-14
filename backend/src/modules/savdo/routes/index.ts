@@ -24,6 +24,8 @@ import {
   listOrders, getOrderHandler, createOrderHandler, updateOrderHandler, orderActionHandler, printPickList,
 } from '../controllers/orders'
 import { getCosting, applyCostingPrices } from '../controllers/costing'
+import { listInstallments, getInstallment, printInstallment, exportInstallmentsXlsx } from '../controllers/installments'
+import { getReconciliation, printReconciliation, exportReconciliationXlsx } from '../controllers/customerReconciliation'
 import { listLevies, createLevy, updateLevy, setMinimumWage } from '../controllers/levies'
 import {
   saveDraft, confirmDraft, removeDraft, printCountSheet, printCountAct,
@@ -224,6 +226,10 @@ customersRouter.get('/options', requireSavdoPermission('customers.view'), listCu
 customersRouter.get('/', requireSavdoPermission('customers.view'), listCustomers)
 customersRouter.post('/', requireSavdoPermission('customers.manage'), createCustomer)
 customersRouter.put('/:id', requireSavdoPermission('customers.manage'), updateCustomer)
+// Akt-sverka — mijozning BARCHA sotuv/to'lovlari ko'rinadi, shuning uchun payments.viewAll
+customersRouter.get('/:id/reconciliation', requireSavdoPermission('payments.viewAll'), getReconciliation)
+customersRouter.get('/:id/reconciliation/print', requireSavdoPermission('payments.viewAll'), printReconciliation)
+customersRouter.get('/:id/reconciliation/export.xlsx', requireSavdoPermission('payments.viewAll'), exportReconciliationXlsx)
 router.use('/customers', requireSavdoAuth, customersRouter)
 
 // ── Sales (savdo/faktura) ────────────────────────────────────────────────────
@@ -240,6 +246,14 @@ salesRouter.post('/pos', requireSavdoPermission('sales.create'), createPosSaleHa
 salesRouter.put('/:id', requireSavdoAdmin, updateSaleHandler)
 salesRouter.post('/:id/cancel', requireSavdoAdmin, cancelSaleHandler)
 router.use('/sales', requireSavdoAuth, salesRouter)
+
+// ── Rassrochka (bo'lib to'lash) shartnomalari ────────────────────────────────
+const installmentsRouter = Router()
+installmentsRouter.get('/export.xlsx', requireSavdoPermission('payments.view'), exportInstallmentsXlsx)
+installmentsRouter.get('/', requireSavdoPermission('payments.view'), listInstallments)
+installmentsRouter.get('/:id', requireSavdoPermission('payments.view'), getInstallment)
+installmentsRouter.get('/:id/print', requireSavdoPermission('payments.view'), printInstallment)
+router.use('/installments', requireSavdoAuth, installmentsRouter)
 
 // ── Kassa smena (POS) ─────────────────────────────────────────────────────────
 const kassaSmenaRouter = Router()
