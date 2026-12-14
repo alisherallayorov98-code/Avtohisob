@@ -24,6 +24,9 @@ import {
   listOrders, getOrderHandler, createOrderHandler, updateOrderHandler, orderActionHandler, printPickList,
 } from '../controllers/orders'
 import { getCosting, applyCostingPrices } from '../controllers/costing'
+import {
+  listCostCalcs, getCostCalc, createCostCalc, updateCostCalc, deleteCostCalc,
+} from '../controllers/costCalcs'
 import { listLevies, createLevy, updateLevy, setMinimumWage } from '../controllers/levies'
 import {
   saveDraft, confirmDraft, removeDraft, printCountSheet, printCountAct,
@@ -178,6 +181,15 @@ const costingRouter = Router()
 costingRouter.get('/', requireSavdoPermission('cost.view'), getCosting)
 costingRouter.post('/apply', requireSavdoPermission('products.manage'), applyCostingPrices)
 router.use('/costing', requireSavdoAuth, costingRouter)
+
+// Tannarx kalkulyatori — taxminiy hisob-kitob, omborga ta'sir qilmaydi
+const costCalcRouter = Router()
+costCalcRouter.get('/', requireSavdoPermission('cost.view'), listCostCalcs)
+costCalcRouter.get('/:id', requireSavdoPermission('cost.view'), getCostCalc)
+costCalcRouter.post('/', requireSavdoPermission('cost.view'), createCostCalc)
+costCalcRouter.put('/:id', requireSavdoPermission('cost.view'), updateCostCalc)
+costCalcRouter.delete('/:id', requireSavdoPermission('cost.view'), deleteCostCalc)
+router.use('/cost-calcs', requireSavdoAuth, costCalcRouter)
 
 // ── Transfers (omborlararo ko'chirish) ────────────────────────────────────────
 const transfersRouter = Router()

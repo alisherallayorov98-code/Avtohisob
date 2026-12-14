@@ -3701,6 +3701,27 @@ model SavdoLevyRate {
   @@map("savdo_levy_rates")
 }
 
+// ── Tannarx kalkulyatori (taxminiy import tannarxi) ─────────────────────────
+// Omborga TA'SIR QILMAYDI — faqat hisob-kitob qoralamasi. Kirish (tovar qatorlari,
+// xarajatlar, valyuta kurslari) `input` JSON'da; hisob lib/costCalc.ts'da.
+// totalCost/totalQty — ro'yxatda ko'rsatish uchun saqlash paytidagi natija.
+model SavdoCostCalc {
+  id            String   @id @default(uuid())
+  orgId         String
+  name          String
+  notes         String?
+  input         Json
+  totalCost     Decimal  @default(0) @db.Decimal(18, 2)
+  totalQty      Decimal  @default(0) @db.Decimal(14, 3)
+  createdById   String?
+  createdByName String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([orgId, updatedAt])
+  @@map("savdo_cost_calcs")
+}
+
 // ── Audit jurnali ────────────────────────────────────────────────────────────
 // Saqlangan hujjatni tahrirlash/bekor qilish: kim, qachon, NIMA SABABDAN, avval → keyin.
 // Yozuvlar o'zgartirilmaydi va o'chirilmaydi.
