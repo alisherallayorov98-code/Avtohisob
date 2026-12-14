@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { X, Loader2, Printer, Wallet } from 'lucide-react'
+import { X, Loader2, Printer, Wallet, Pencil } from 'lucide-react'
 import toast from 'react-hot-toast'
 import savdoApi from '../lib/savdoApi'
 import { openPrint, fmtMoney } from '../lib/docs'
+import { useSavdoPerms } from '../lib/useSavdoAdmin'
+import ConvertInstallmentDialog from './ConvertInstallmentDialog'
 import { formatDate } from '../../../lib/utils'
 
 // Rassrochka shartnomasi: to'lov grafigi (oyma-oy holat) va to'lovlar tarixi.
@@ -32,13 +34,16 @@ export default function InstallmentDialog({ saleId, onClose }: { saleId: string;
   const [d, setD] = useState<Detail | null>(null)
   const [loading, setLoading] = useState(true)
   const navigate = useNavigate()
+  const canEdit = useSavdoPerms()('sales.priceOverride')
+  const [editOpen, setEditOpen] = useState(false)
 
-  useEffect(() => {
+  function load() {
     savdoApi.get(`/installments/${saleId}`)
       .then(r => setD(r.data.data))
       .catch(() => toast.error('Rassrochkani yuklab bo\'lmadi'))
       .finally(() => setLoading(false))
-  }, [saleId])
+  }
+  useEffect(load, [saleId])
 
   function takePayment() {
     if (!d?.next) return
@@ -49,6 +54,19 @@ export default function InstallmentDialog({ saleId, onClose }: { saleId: string;
 
   return (
     <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={onClose}>
+      {editOpen && d && (
+        // Ichki oyna fonini bosish tashqi grafik oynasini yopmasin
+        <div onClick={e => e.stopPropagation()}>
+        <ConvertInstallmentDialog
+          target={{
+            id: d.id, documentNumber: d.documentNumber, customerName: d.customer.name, createdAt: d.createdAt,
+            terms: { months: d.months, downPayment: d.downPayment, markupPct: d.markupPct, firstDue: d.rows.find(r => r.no === 1)?.dueDate ?? null },
+          }}
+          onClose={() => setEditOpen(false)}
+          onDone={() => { setEditOpen(false); setLoading(true); load() }}
+        />
+        </div>
+      )}
       <div onClick={e => e.stopPropagation()} className="bg-white rounded-xl shadow-xl w-full max-w-3xl max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
           <div>
@@ -85,6 +103,11 @@ export default function InstallmentDialog({ saleId, onClose }: { saleId: string;
                 <button onClick={() => openPrint(`/installments/${d.id}/print`)} className="inline-flex items-center gap-1.5 px-3 py-2 text-sm rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50">
                   <Printer className="w-4 h-4" /> Grafikni chop etish
                 </button>
+                {canEdit && (
+                  <button onClick={() => setEditOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-2 text-sm rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50">
+                    <Pencil className="w-4 h-4" /> Shartlarni tuzatish
+                  </button>
+                )}
                 {d.closed && <span className="px-3 py-2 text-sm rounded-lg bg-green-50 text-green-700 font-medium">To'liq yopilgan</span>}
               </div>
               <table className="w-full text-sm mb-5">

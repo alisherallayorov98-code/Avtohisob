@@ -12,6 +12,9 @@ import { printPage, sellerRows } from '../lib/printLayout'
 import { newWorkbook, styleWorksheet, sendWorkbook } from '../lib/xlsx'
 import { qn } from '../lib/qty'
 import { esc, amountInWords } from './receiptPrint'
+import { ensureSavdoActor } from '../lib/savdoActor'
+import { SavdoError } from '../lib/savdoError'
+import { convertSaleToInstallment } from '../services/installmentService'
 
 type InstFilter = 'active' | 'overdue' | 'closed' | 'all'
 
@@ -225,4 +228,59 @@ export async function exportInstallmentsXlsx(req: SavdoRequest, res: Response, n
     styleWorksheet(ws)
     await sendWorkbook(wb, 'rassrochka.xlsx', res)
   } catch (err) { next(err) }
+}
+
+/**
+ * Rassrochkaga o'tkazish uchun nomzodlar: mijozli, bekor qilinmagan, rassrochka bo'lmagan
+ * qarz/perechisleniya sotuvlari, qoldig'i bor (to'liq to'langanlari ko'rsatilmaydi).
+ */
+export async function listInstallmentCandidates(req: SavdoRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const actor = req.savdoUser!
+    const search = String((req.query as any).search || '').trim()
+    const sales = await (prisma as any).savdoSale.findMany({
+      where: {
+        orgId: actor.orgId, status: 'completed', installmentMonths: null, customerId: { not: null },
+        saleType: { not: 'pos' }, paymentType: { in: ['credit', 'transfer'] },
+        ...(search && {
+          OR: [
+            { documentNumber: { contains: search, mode: 'insensitive' } },
+            { customer: { name: { contains: search, mode: 'insensitive' } } },
+            { customer: { phone: { contains: search } } },
+          ],
+        }),
+      },
+      select: {
+        id: true, documentNumber: true, createdAt: true, totalAmount: true, paymentType: true, dueDate: true,
+        customer: { select: { id: true, name: true, phone: true } },
+        payments: { where: { cancelled: false }, select: { amount: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 300,
+    })
+    const rows = sales.map((s: any) => {
+      const paid = Math.round(s.payments.reduce((a: number, p: any) => a + Number(p.amount), 0) * 100) / 100
+      return {
+        id: s.id, documentNumber: s.documentNumber, createdAt: s.createdAt, customer: s.customer, paymentType: s.paymentType,
+        dueDate: s.dueDate, total: Number(s.totalAmount), paid, balance: Math.round((Number(s.totalAmount) - paid) * 100) / 100,
+      }
+    }).filter((r: any) => r.balance > 0)
+    res.json({ success: true, data: rows })
+  } catch (err) { next(err) }
+}
+
+export async function convertToInstallmentHandler(req: SavdoRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const actor = req.savdoUser!
+    const actorId = await ensureSavdoActor(actor)
+    const b = req.body || {}
+    const result = await convertSaleToInstallment({
+      orgId: actor.orgId, saleId: req.params.id, actorId, reason: b.reason ?? null,
+      terms: { months: b.months, downPayment: b.downPayment, markupPct: b.markupPct, firstDue: b.firstDue },
+    })
+    res.json({ success: true, data: result, message: "Sotuv rassrochkaga o'tkazildi" })
+  } catch (err: any) {
+    if (err instanceof SavdoError) { res.status(err.statusCode).json({ success: false, error: err.message, code: err.code }); return }
+    next(err)
+  }
 }

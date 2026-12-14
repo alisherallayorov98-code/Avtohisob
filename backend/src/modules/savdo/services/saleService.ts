@@ -93,13 +93,13 @@ export interface InstallmentInput {
   downMethod?: 'cash' | 'card' | 'bank' | string | null
 }
 
-interface ParsedInstallment { months: number; downPayment: number; markupPct: number; firstDue: string | null; downMethod: 'cash' | 'card' | 'bank' }
+export interface ParsedInstallment { months: number; downPayment: number; markupPct: number; firstDue: string | null; downMethod: 'cash' | 'card' | 'bank' }
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/
 /** 'YYYY-MM-DD' (O'zbekiston kuni) → shu kun boshidagi Date */
 const dayToDate = (day: string): Date => new Date(`${day}T00:00:00+05:00`)
 
-function parseInstallment(raw: InstallmentInput | null | undefined, paymentType: string, saleType: string | undefined): ParsedInstallment | null {
+export function parseInstallment(raw: InstallmentInput | null | undefined, paymentType: string, saleType: string | undefined): ParsedInstallment | null {
   if (!raw || raw.months === undefined || raw.months === null || raw.months === '') return null
   if (saleType === 'pos') throw new SavdoError('Kassa (POS) sotuvi rassrochkaga berilmaydi')
   if (paymentType !== 'credit') throw new SavdoError("Rassrochka faqat \"Qarzga\" to'lov turida beriladi")
@@ -121,7 +121,7 @@ function parseInstallment(raw: InstallmentInput | null | undefined, paymentType:
  * bo'ladi — mavjud qarz hisobotlari muddati o'tishni faqat butun muddat tugagach ko'radi,
  * oyma-oy kechikish esa /installments sahifasida.
  */
-function resolveInstallment(goodsTotal: number, inst: ParsedInstallment, saleCreatedAt: Date) {
+export function resolveInstallment(goodsTotal: number, inst: ParsedInstallment, saleCreatedAt: Date) {
   let t
   try { t = computeInstallmentTotals(goodsTotal, inst) } catch (e: any) { throw new SavdoError(e.message) }
   const saleDay = uzDay(saleCreatedAt)

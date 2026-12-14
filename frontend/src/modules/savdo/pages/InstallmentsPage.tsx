@@ -5,6 +5,8 @@ import savdoApi from '../lib/savdoApi'
 import { downloadFile, fmtMoney } from '../lib/docs'
 import { formatDate } from '../../../lib/utils'
 import InstallmentDialog from '../ui/InstallmentDialog'
+import ConvertInstallmentDialog from '../ui/ConvertInstallmentDialog'
+import { useSavdoPerms } from '../lib/useSavdoAdmin'
 
 // Rassrochka (bo'lib to'lash) shartnomalari: faol / muddati o'tgan / yopilgan.
 // Sotuv "Rassrochka" to'lov turi bilan yaratiladi; to'lov "To'lov / Qarz" orqali qabul qilinadi.
@@ -29,6 +31,8 @@ export default function InstallmentsPage() {
   const [summary, setSummary] = useState<Summary | null>(null)
   const [loading, setLoading] = useState(false)
   const [openId, setOpenId] = useState('')
+  const [convertOpen, setConvertOpen] = useState(false)
+  const canConvert = useSavdoPerms()('sales.priceOverride')
 
   useEffect(() => { const t = setTimeout(() => setQ(search.trim()), 350); return () => clearTimeout(t) }, [search])
 
@@ -44,15 +48,27 @@ export default function InstallmentsPage() {
   return (
     <div className="flex-1 overflow-y-auto p-6">
       {openId && <InstallmentDialog saleId={openId} onClose={() => { setOpenId(''); load() }} />}
+      {convertOpen && (
+        <ConvertInstallmentDialog onClose={() => setConvertOpen(false)}
+          onDone={id => { setConvertOpen(false); load(); setOpenId(id) }} />
+      )}
       <div className="flex items-center justify-between mb-5 gap-3 flex-wrap">
         <div>
           <h1 className="text-lg font-semibold text-gray-800">Rassrochka</h1>
           <p className="text-sm text-gray-500">Bo'lib to'lashga sotilganlar — oyma-oy grafik va kechikishlar</p>
         </div>
+        <div className="flex gap-2">
+        {canConvert && (
+          <button onClick={() => setConvertOpen(true)} title="Ilgari rassrochkaga sotilgan, lekin tizimga qarz deb kiritilgan sotuvlar"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-sm rounded-lg bg-amber-700 hover:bg-amber-800 text-white font-medium">
+            <CalendarClock className="w-4 h-4" /> Eski sotuvni o'tkazish
+          </button>
+        )}
         <button onClick={() => downloadFile('/installments/export.xlsx', 'rassrochka.xlsx', { status: filter, ...(q && { search: q }) })}
           className="inline-flex items-center gap-1.5 px-3 py-2 text-sm rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50">
           <Download className="w-4 h-4" /> Excel
         </button>
+        </div>
       </div>
 
       {summary && (

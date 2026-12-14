@@ -11,6 +11,7 @@ import ReasonDialog from '../ui/ReasonDialog'
 import { openPrint, fmtQty } from '../lib/docs'
 import LoadingActDialog from '../ui/LoadingActDialog'
 import InstallmentDialog from '../ui/InstallmentDialog'
+import ConvertInstallmentDialog from '../ui/ConvertInstallmentDialog'
 
 // Tannarx maydonlarini server ruxsati bo'lmagan rolga umuman YUBORMAYDI
 // (backend stripCostFields) — shuning uchun ular ixtiyoriy.
@@ -54,7 +55,10 @@ export default function SaleDetailPage() {
   const [searchParams] = useSearchParams()
   const [editing, setEditing] = useState(searchParams.get('edit') === '1')
   const isAdmin = useSavdoAdmin()
-  const showCost = useSavdoPerms()('cost.view')
+  const perms = useSavdoPerms()
+  const showCost = perms('cost.view')
+  const canConvert = perms('sales.priceOverride')
+  const [convertOpen, setConvertOpen] = useState(false)
 
   useEffect(() => {
     if (!id) return
@@ -152,6 +156,13 @@ export default function SaleDetailPage() {
                 <CalendarClock className="w-4 h-4" /> Rassrochka grafigi
               </button>
             ) : null}
+            {canConvert && sale.status !== 'cancelled' && !sale.installmentMonths && sale.saleType !== 'pos' && sale.customer
+              && (sale.paymentType === 'credit' || sale.paymentType === 'transfer') && (
+              <button onClick={() => setConvertOpen(true)} title="Ilgari rassrochkaga sotilgan, lekin qarz deb kiritilgan bo'lsa"
+                className="flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 text-sm font-medium transition-colors">
+                <CalendarClock className="w-4 h-4" /> Rassrochkaga o'tkazish
+              </button>
+            )}
             {sale.status !== 'cancelled' && (
               <button
                 onClick={() => setActOpen(true)}
@@ -197,6 +208,18 @@ export default function SaleDetailPage() {
         </div>
       </div>
 
+      {convertOpen && (
+        <ConvertInstallmentDialog
+          target={{ id: sale.id, documentNumber: sale.documentNumber, customerName: sale.customer?.name || '', createdAt: sale.createdAt }}
+          onClose={() => setConvertOpen(false)}
+          onDone={async () => {
+            setConvertOpen(false)
+            const res = await savdoApi.get(`/sales/${sale.id}`)
+            setSale(res.data.data)
+            setInstOpen(true)
+          }}
+        />
+      )}
       {instOpen && <InstallmentDialog saleId={sale.id} onClose={() => setInstOpen(false)} />}
       {actOpen && <LoadingActDialog saleId={sale.id} documentNumber={sale.documentNumber} onClose={() => setActOpen(false)} />}
 

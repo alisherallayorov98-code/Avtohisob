@@ -24,7 +24,9 @@ import {
   listOrders, getOrderHandler, createOrderHandler, updateOrderHandler, orderActionHandler, printPickList,
 } from '../controllers/orders'
 import { getCosting, applyCostingPrices } from '../controllers/costing'
-import { listInstallments, getInstallment, printInstallment, exportInstallmentsXlsx } from '../controllers/installments'
+import {
+  listInstallments, getInstallment, printInstallment, exportInstallmentsXlsx, listInstallmentCandidates, convertToInstallmentHandler,
+} from '../controllers/installments'
 import { getReconciliation, printReconciliation, exportReconciliationXlsx } from '../controllers/customerReconciliation'
 import { listLevies, createLevy, updateLevy, setMinimumWage } from '../controllers/levies'
 import {
@@ -251,6 +253,10 @@ router.use('/sales', requireSavdoAuth, salesRouter)
 const installmentsRouter = Router()
 installmentsRouter.get('/export.xlsx', requireSavdoPermission('payments.view'), exportInstallmentsXlsx)
 installmentsRouter.get('/', requireSavdoPermission('payments.view'), listInstallments)
+// Eski qarz sotuvini rassrochkaga o'tkazish / shartlarni o'zgartirish — jami (ustama) o'zgarishi mumkin,
+// shuning uchun narx nazorati huquqi (menejer/admin) + audit
+installmentsRouter.get('/candidates', requireSavdoPermission('sales.priceOverride'), listInstallmentCandidates)
+installmentsRouter.post('/convert/:id', requireSavdoPermission('sales.priceOverride'), convertToInstallmentHandler)
 installmentsRouter.get('/:id', requireSavdoPermission('payments.view'), getInstallment)
 installmentsRouter.get('/:id/print', requireSavdoPermission('payments.view'), printInstallment)
 router.use('/installments', requireSavdoAuth, installmentsRouter)

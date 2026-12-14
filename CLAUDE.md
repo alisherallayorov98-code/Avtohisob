@@ -86,6 +86,8 @@ To'lov/ko'chirish/xarajat bekor qilish — sabab majburiy + audit.
 `installmentMath.ts` (RASSROCHKA: ustama faqat boshlang'ich to'lovdan keyingi qoldiqqa, oylik grafik — qoldiq oxirgi oyga,
 to'lovlar eng eski oydan yopiladi, penya YO'Q; grafik SAQLANMAYDI — `paymentType='credit'` + `SavdoSale.installment*` maydonlaridan
 quriladi, `dueDate` = oxirgi oy; boshlang'ich to'lov `down:<saleId>` guruhi; sahifa `/savdo/rassrochka`, controller `installments.ts`),
+Eski qarz sotuvini rassrochkaga o'tkazish/shartni tuzatish — `services/installmentService.ts` (to'lov YARATMAYDI,
+mavjud to'lovlar grafikni summa bo'yicha yopadi; `sales.priceOverride` + audit).
 `savdoReconciliation.ts` (mijoz akt-sverka: debet/kredit/qoldiq, controller `customerReconciliation.ts`, `payments.viewAll`).
 Menyudan olingan (sahifa/route qolgan): Zakazlar (`/savdo/orders`), Smena tarixi (Kassa sahifasidagi tugma orqali).
 Jami 1941 test (butun backend), `cd backend && npm test`.
