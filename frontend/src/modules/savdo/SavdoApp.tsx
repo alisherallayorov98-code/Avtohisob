@@ -3,7 +3,7 @@ import { Routes, Route, NavLink, useNavigate, Navigate } from 'react-router-dom'
 import {
   ShoppingCart, LayoutDashboard, LogOut, Menu, X, ChevronLeft,
   Warehouse, Package, Truck, PackagePlus, Boxes, Users, Receipt, Wallet, Store, ClipboardCheck,
-  Settings as SettingsIcon, UserCog, ArrowLeftRight, Banknote, MessageSquare, History, Lock, FileInput, FileText, Calculator, Landmark, BarChart3, ShieldCheck, ClipboardList, Sigma,
+  Settings as SettingsIcon, UserCog, ArrowLeftRight, Banknote, MessageSquare, History, Lock, FileInput, FileText, Calculator, Landmark, BarChart3, ShieldCheck, ClipboardList,
 } from 'lucide-react'
 import { useSavdoAuthStore } from './stores/savdoAuthStore'
 import { useAuthStore } from '../../stores/authStore'
@@ -30,7 +30,6 @@ import PurchaseDocsPage from './pages/PurchaseDocsPage'
 import SpecsPage from './pages/SpecsPage'
 import OrdersPage from './pages/OrdersPage'
 import CostingPage from './pages/CostingPage'
-import CostCalcPage from './pages/CostCalcPage'
 import ImportCalcPage from './pages/ImportCalcPage'
 import ReportsPage from './pages/ReportsPage'
 import AuditPage from './pages/AuditPage'
@@ -57,7 +56,6 @@ const navItemsAll = [
   { to: 'purchase-docs', label: 'Import kirim', icon: FileInput, cap: 'purchases.view' },
   { to: 'bojxona', label: 'Bojxona kalkulyatori', icon: Landmark, cap: 'purchases.view' },
   { to: 'costing', label: 'Tannarx / narx', icon: Calculator, cap: 'cost.view' },
-  { to: 'kalkulyator', label: 'Tannarx kalkulyatori', icon: Sigma, cap: 'cost.view' },
   { to: 'kochirish', label: 'Ko\'chirish', icon: ArrowLeftRight, cap: 'transfers.view' },
   { to: 'stock', label: 'Qoldiq', icon: Boxes, cap: 'stock.view' },
   { to: 'inventarizatsiya', label: 'Inventarizatsiya', icon: ClipboardCheck, cap: 'inventory.view' },
@@ -240,7 +238,7 @@ export default function SavdoApp() {
             <Route path="specs" element={guard('sales.view', <SpecsPage />)} />
             <Route path="orders" element={guard('sales.view', <OrdersPage />)} />
             <Route path="costing" element={guard('cost.view', <CostingPage />)} />
-            <Route path="kalkulyator" element={guard('cost.view', <CostCalcPage />)} />
+            <Route path="kalkulyator" element={<Navigate to="/savdo/bojxona" replace />} />
             <Route path="bojxona" element={guard('purchases.view', <ImportCalcPage />)} />
             <Route path="kochirish" element={guard('transfers.view', <TransfersPage />)} />
             <Route path="xarajatlar" element={guard('expenses.view', <ExpensesPage />)} />

@@ -3715,6 +3715,8 @@ model SavdoLevyRate {
 // Omborga TA'SIR QILMAYDI — faqat hisob-kitob qoralamasi. Kirish (tovar qatorlari,
 // xarajatlar, valyuta kurslari) `input` JSON'da; hisob lib/costCalc.ts'da.
 // totalCost/totalQty — ro'yxatda ko'rsatish uchun saqlash paytidagi natija.
+// ESKI: "Tannarx kalkulyatori" 2026-12-14 olib tashlandi (bojxona kalkulyatori o'rnini bosdi).
+// Jadval saqlangan hisoblar uchun ATAYLAB qoldirildi — DROP qilinmasin.
 model SavdoCostCalc {
   id            String   @id @default(uuid())
   orgId         String

@@ -83,7 +83,7 @@ Kassa kitobi: smena kutilgan qoldig'i = ochilish + naqd sotuv + naqd qarz tushum
 (`kassaSmena.computeKassaExpected`; to'lov/xarajat `kassaSmenaId` bilan bog'lanadi). Qo'lda narx: ro'yxat narxidan
 past — `sales.priceOverride` kerak, tannarxdan past — tasdiq (409 `BELOW_COST`) + audit; mijoz `creditLimit` (409 `CREDIT_LIMIT`).
 To'lov/ko'chirish/xarajat bekor qilish — sabab majburiy + audit.
-Jami 1934 test (butun backend), `cd backend && npm test`.
+Jami 1926 test (butun backend), `cd backend && npm test`.
 **To'lov yozish yagona yadrosi**: `modules/ekohisob/services/paymentService.ts` (`recordEkoPayment`) —
 veb (`controllers/payments.ts`) ham, Telegram dala-boti (`services/ekoFieldBot.ts`) ham SHU
 funksiyani chaqiradi. Ichida: FIFO taqsimot, bitta tranzaksiya, talon yopish, kvitansiya,
