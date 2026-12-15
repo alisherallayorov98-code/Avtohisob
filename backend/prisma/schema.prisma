@@ -4077,8 +4077,12 @@ model BuxSettings {
   deliveryCostPerKm Decimal  @default(1) @db.Decimal(12, 2)
   soliqApiUrl       String?
   soliqApiKey       String?
+  elexTokenHash     String? // ELEX kengaytmasi ulash kodi (sha256)
+  elexLastSyncAt    DateTime?
+  elexSyncCount     Int      @default(0)
   updatedAt         DateTime @updatedAt
 
+  @@index([elexTokenHash])
   @@map("bux_settings")
 }
 
@@ -4135,6 +4139,9 @@ model BuxInvoice {
   buyerTin       String
   buyerName      String
   buyerAddress   String? // fakturadagi xaridor manzili — tushirish manzili taklifi
+  buyerOblastCode String? // ELEX/Roaming: xaridor viloyati (SOATO)
+  buyerRayonCode  String? // ELEX/Roaming: xaridor tumani (SOATO)
+  elexDocumentId  String? // ELEX hujjat ID (kengaytma orqali kelgan)
   contractNumber String?
   contractDate   String?
   quantity       Decimal   @db.Decimal(14, 3)

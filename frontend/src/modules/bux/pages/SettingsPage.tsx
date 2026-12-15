@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { Settings, Building2, MapPin, KeyRound, HardDriveDownload, CheckCircle2, XCircle, Upload, Save, Loader2 } from 'lucide-react'
+import { Settings, Building2, MapPin, KeyRound, HardDriveDownload, CheckCircle2, XCircle, Upload, Save, Loader2, PlugZap, Copy, Download, Unplug } from 'lucide-react'
 import buxApi, { errMsg } from '../lib/buxApi'
 import { Card, PageHeader, Button, Input, Field, Modal, Spinner } from '../ui/kit'
 import AddressPicker, { Address } from '../ui/AddressPicker'
+import { fmtDateTime } from '../lib/format'
 
 interface S { companyName: string | null; companyTin: string | null; loadingOblast: string; loadingRayon: string; loadingAddress: string | null; deliveryCostPerKm: number; soliqApiUrl: string | null; hasSoliqKey: boolean; soliqUsable: boolean }
 
@@ -98,8 +99,65 @@ export default function SettingsPage() {
         </div>
       </Section>
 
+      <ElexConnect />
       <DesktopImport />
     </div>
+  )
+}
+
+function ElexConnect() {
+  const qc = useQueryClient()
+  const { data } = useQuery<{ connected: boolean; lastSyncAt: string | null; syncCount: number; invoices: number }>({
+    queryKey: ['bux', 'elex-status'], queryFn: async () => (await buxApi.get('/elex/status')).data.data, refetchInterval: 30000,
+  })
+  const [code, setCode] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  async function create() {
+    if (data?.connected && !confirm("Yangi kod olinsa, eski kod darhol ishlamay qoladi. Davom etasizmi?")) return
+    setBusy(true)
+    try { setCode((await buxApi.post('/elex/token')).data.data.code); qc.invalidateQueries({ queryKey: ['bux', 'elex-status'] }) }
+    catch (err) { toast.error(errMsg(err)) } finally { setBusy(false) }
+  }
+  async function revoke() {
+    if (!confirm("ELEX ulanishini uzasizmi? Kengaytma faktura yubora olmay qoladi.")) return
+    try { await buxApi.delete('/elex/token'); setCode(null); toast.success('Ulanish uzildi'); qc.invalidateQueries({ queryKey: ['bux', 'elex-status'] }) }
+    catch (err) { toast.error(errMsg(err)) }
+  }
+
+  return (
+    <Section icon={<PlugZap className="w-5 h-5" />} title="ELEX ulanishi" text="Brauzer kengaytmasi ELEX'da (docs.1uz.uz) chiqgan hisob-fakturalarni o'zi shu yerga olib keladi. ELEX paroli va imzo kerak emas.">
+      <div className="flex flex-wrap items-center gap-3 mb-4">
+        {data?.connected
+          ? <span className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 bg-emerald-50 ring-1 ring-emerald-200 rounded-lg px-2.5 h-7"><CheckCircle2 className="w-4 h-4" /> Ulangan</span>
+          : <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 bg-slate-100 rounded-lg px-2.5 h-7">Ulanmagan</span>}
+        {data?.lastSyncAt && <span className="text-sm text-slate-500">Oxirgi olish: <b className="text-slate-700">{fmtDateTime(data.lastSyncAt)}</b></span>}
+        {!!data?.invoices && <span className="text-sm text-slate-500">ELEX'dan kelgan: <b className="text-slate-700">{data.invoices}</b> ta faktura</span>}
+      </div>
+
+      <ol className="text-sm text-slate-600 space-y-2.5 mb-4 list-decimal pl-5 leading-relaxed">
+        <li>Kengaytmani yuklab oling va ZIP'ni papkaga oching:{' '}
+          <a href="/downloads/AutoHisob-ELEX.zip" className="inline-flex items-center gap-1 text-indigo-600 hover:underline font-medium"><Download className="w-3.5 h-3.5" />AutoHisob-ELEX.zip</a>
+        </li>
+        <li>Chrome'da <code className="px-1 py-0.5 rounded bg-slate-100 text-xs">chrome://extensions</code> → “Режим разработчика” → “Загрузить распакованное” → shu papka.</li>
+        <li>Pastdagi tugma bilan ulash kodini oling va kengaytma oynasiga qo'ying.</li>
+        <li>ELEX'da «Чиқувчи» sahifasini oching — yangi fakturalar o'zi keladi.</li>
+      </ol>
+
+      {code && (
+        <div className="mb-4 rounded-xl bg-indigo-50 ring-1 ring-indigo-200 p-4 bux-pop">
+          <p className="text-sm font-medium text-indigo-900 mb-2">Ulash kodi (faqat hozir ko'rsatiladi):</p>
+          <div className="flex gap-2">
+            <Input readOnly value={code} className="font-mono text-xs" onFocus={e => e.currentTarget.select()} />
+            <Button icon={<Copy className="w-4 h-4" />} onClick={() => { navigator.clipboard.writeText(code); toast.success('Nusxalandi') }}>Nusxalash</Button>
+          </div>
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="primary" loading={busy} icon={<PlugZap className="w-4 h-4" />} onClick={create}>{data?.connected ? 'Yangi ulash kodi' : 'Ulash kodini olish'}</Button>
+        {data?.connected && <Button variant="danger" icon={<Unplug className="w-4 h-4" />} onClick={revoke}>Ulanishni uzish</Button>}
+      </div>
+    </Section>
   )
 }
 

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: Segoe UI, system-ui, sans-serif; width: 320px; margin: 0; color: #0f172a; background: #f8fafc; }
+  header { padding: 16px; background: linear-gradient(135deg, #4f46e5, #7c3aed); color: #fff; }
+  header b { font-size: 15px; display: block; }
+  header span { font-size: 12px; opacity: .85; }
+  main { padding: 14px 16px 16px; }
+  .card { background: #fff; border-radius: 12px; padding: 12px; box-shadow: 0 0 0 1px #e2e8f0; margin-bottom: 10px; font-size: 12.5px; color: #334155; line-height: 1.5; }
+  .ok { color: #047857; font-weight: 600; } .err { color: #be123c; font-weight: 600; } .muted { color: #64748b; }
+  input { width: 100%; height: 34px; border-radius: 9px; border: 1px solid #cbd5e1; padding: 0 10px; font: 12px Consolas, monospace; margin: 6px 0; }
+  button { width: 100%; height: 36px; border-radius: 10px; border: 0; font-weight: 600; cursor: pointer; font-size: 13px; }
+  .primary { background: #4f46e5; color: #fff; } .primary:hover { background: #4338ca; }
+  .ghost { background: transparent; color: #64748b; height: 28px; font-weight: 500; margin-top: 4px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+  <header><b>AutoHisob — ELEX</b><span>Hisob-fakturalar Buxgalteriyaga o'zi tushadi</span></header>
+  <main>
+    <div id="connect" class="hidden">
+      <div class="card">AutoHisob → Buxgalteriya → <b>Sozlamalar → ELEX ulanishi</b> bo'limidan ulash kodini oling va shu yerga qo'ying.
+        <input id="code" placeholder="bxe_..." autocomplete="off">
+        <button class="primary" id="save">Ulash</button>
+        <div id="connErr" class="err" style="margin-top:6px"></div>
+      </div>
+    </div>
+    <div id="ready" class="hidden">
+      <div class="card"><span class="ok">● Ulangan</span> <span id="company" class="muted"></span></div>
+      <div class="card" id="last">Hali sinxronlanmagan. ELEX'da «Чиқувчи» sahifasini oching.</div>
+      <button class="primary" id="sync">Hozir olish (oxirgi 100 ta)</button>
+      <button class="ghost" id="logout">Ulash kodini almashtirish</button>
+    </div>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>

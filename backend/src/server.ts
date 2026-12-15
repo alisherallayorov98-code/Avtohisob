@@ -16,6 +16,7 @@ import { startCareScheduler } from './services/careScheduler'
 import ekoHisobRoutes from './modules/ekohisob/routes/index'
 import savdoRoutes from './modules/savdo/routes/index'
 import buxRoutes from './modules/bux/routes/index'
+import buxConnectorRoutes from './modules/bux/routes/connector'
 import authRoutes from './routes/auth'
 import vehicleRoutes from './routes/vehicles'
 import sparePartRoutes from './routes/spareParts'
@@ -120,6 +121,8 @@ const isProduction = process.env.NODE_ENV === 'production'
 app.set('trust proxy', 'loopback')
 
 app.use(helmet())
+// Buxgalteriya ELEX kengaytmasi — chrome-extension:// manbasi, o'z CORS'i va limiteri bilan (umumiy CORS'dan OLDIN)
+app.use('/api/bux/connector', buxConnectorRoutes)
 app.use(cors({
   origin: (origin, callback) => {
     // No-origin = same-origin (nginx proxy) yoki server-side — JWT bilan himoyalangan.

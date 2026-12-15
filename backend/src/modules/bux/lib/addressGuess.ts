@@ -25,7 +25,7 @@ export function normalizeUz(s: string): string {
 }
 
 const SUFFIX = /\b(viloyati|tumani|shahri|shahar|respublikasi|tuman|viloyat)\b/g
-const stem = (name: string) => normalizeUz(name).replace(SUFFIX, '').replace(/\s+/g, ' ').trim()
+export const stem = (name: string) => normalizeUz(name).replace(SUFFIX, '').replace(/\s+/g, ' ').trim()
 
 export interface GuessedRegion { oblastCode: string; rayonCode: string; matched: 'district' | 'region' | 'default' }
 

@@ -17,7 +17,7 @@ export async function loadSettings(orgId: string) {
 export async function getSettings(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
   try {
     const s = await loadSettings(req.buxUser!.orgId)
-    const { soliqApiKey, ...rest } = s
+    const { soliqApiKey, elexTokenHash: _e, ...rest } = s as any
     res.json({ success: true, data: { ...rest, deliveryCostPerKm: num(s.deliveryCostPerKm), hasSoliqKey: Boolean(soliqApiKey), soliqUsable: soliqConfigured(s) } })
   } catch (err) { next(err) }
 }

@@ -13,6 +13,7 @@ import { listInvoices, uploadInvoices, createInvoice, updateInvoice, setPackagin
 import {
   planEttn, generateEttn, listBatches, getBatch, downloadBatch, cancelBatch, getReport, exportReportXlsx, getDashboard,
 } from '../controllers/ettn'
+import { elexStatus, createElexToken, revokeElexToken } from '../controllers/elex'
 
 const router = Router()
 
@@ -73,6 +74,9 @@ router.get('/settings', view, getSettings)
 router.put('/settings', settingsPerm, saveSettings)
 router.post('/settings/soliq-test', settingsPerm, testSoliqHandler)
 router.post('/settings/import-desktop', settingsPerm, jsonUpload.single('file'), importDesktop)
+router.get('/elex/status', view, elexStatus)
+router.post('/elex/token', settingsPerm, createElexToken)
+router.delete('/elex/token', settingsPerm, revokeElexToken)
 
 // ── Xodimlar ──
 router.get('/users', usersPerm, listUsers)

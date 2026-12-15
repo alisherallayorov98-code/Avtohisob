@@ -146,7 +146,7 @@ export default function InvoicesPage() {
                     {manage && <td onClick={e => e.stopPropagation()}><input type="checkbox" className="rounded accent-indigo-600" checked={selected.has(r.id)} onChange={() => toggle(r.id)} /></td>}
                     <td>
                       <p className="font-medium text-slate-900">№ {r.invoiceNumber}</p>
-                      <p className="text-xs text-slate-500">{fmtDay(r.invoiceDate)}{r.source === 'manual' ? ' · qo\'lda' : r.source === 'import' ? ' · import' : ''}</p>
+                      <p className="text-xs text-slate-500">{fmtDay(r.invoiceDate)}{r.source === 'manual' ? ' · qo\'lda' : r.source === 'import' ? ' · import' : r.source === 'elex' ? ' · ELEX' : ''}</p>
                     </td>
                     <td className="max-w-[280px]">
                       <p className="text-slate-800 truncate">{r.buyerName || '—'}</p>

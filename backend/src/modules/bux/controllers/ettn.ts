@@ -86,7 +86,12 @@ export async function planEttn(req: BuxRequest, res: Response, next: NextFunctio
       if (saved) { suggested[inv.id] = { address: saved, source: 'saved', exact: true }; continue }
       const sq = soliqByTin.get(inv.buyerTin)
       if (sq) { suggested[inv.id] = { address: sq, source: 'soliq', exact: Boolean(sq.rayonCode && sq.rayonCode !== '1') }; continue }
-      const g = guessRegion(inv.buyerAddress, settings.loadingOblast || '1726')
+      // ELEX'dan kelgan faktura — viloyat/tuman rasmiy ma'lumotdan
+      if (inv.buyerOblastCode && inv.buyerRayonCode) {
+        suggested[inv.id] = { address: { addressText: inv.buyerAddress || '', oblastCode: inv.buyerOblastCode, rayonCode: inv.buyerRayonCode }, source: 'invoice', exact: true }
+        continue
+      }
+      const g = guessRegion(inv.buyerAddress, inv.buyerOblastCode || settings.loadingOblast || '1726')
       suggested[inv.id] = inv.buyerAddress
         ? { address: { addressText: inv.buyerAddress, oblastCode: g.oblastCode, rayonCode: g.rayonCode }, source: 'invoice', exact: g.matched === 'district' }
         : { address: { addressText: '', oblastCode: g.oblastCode, rayonCode: '' }, source: 'none', exact: false }
