@@ -11,7 +11,7 @@ import { useBuxCan } from '../BuxApp'
 type Src = 'soliq' | 'elex' | 'manual' | 'ettn' | 'invoice' | 'import'
 interface CAddress extends Address { verified?: boolean; src?: Src }
 interface Details { legalAddress?: string; director?: string; accountant?: string; phone?: string; account?: string; mfo?: string; vatCode?: string }
-type Issue = 'none' | 'bad-code' | 'no-district' | 'guess'
+type Issue = 'none' | 'bad-code' | 'no-district' | 'no-street' | 'no-house' | 'guess'
 interface Customer {
   id: string; tin: string; name: string; addresses: CAddress[]; source: string; details: Details
   addressOk: boolean; addressIssue: Issue | null; invoiceCount: number; lastInvoiceDate: string | null
@@ -23,6 +23,8 @@ const ISSUE: Record<Issue, string> = {
   none: "Manzil yo'q",
   'bad-code': "Viloyat/tuman kodi noto'g'ri",
   'no-district': 'Tuman aniqlanmagan',
+  'no-street': "Ko'cha yo'q",
+  'no-house': "Uy raqami yo'q",
   guess: 'Faktura matnidan taxmin',
 }
 const SRC: Record<Src, string> = { soliq: 'Soliq bazasi', elex: 'ELEX fakturasi', manual: "Qo'lda tasdiqlangan", ettn: 'ETTN’da ishlatilgan', invoice: 'Faktura matni', import: 'Import' }
@@ -133,7 +135,7 @@ export default function CustomersPage() {
                         </div>
                         {a ? (
                           <p className="text-slate-600 flex items-start gap-1.5"><MapPin className="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0" />
-                            <span className="min-w-0"><span className="text-slate-800">{a.addressText}</span> <span className="text-xs text-slate-400">· {place(a) || '—'}</span></span>
+                            <span className="min-w-0"><span className="text-slate-800">{a.street ? [a.street, a.house].filter(Boolean).join(', ') : a.addressText}</span> <span className="text-xs text-slate-400">· {place(a) || '—'}</span></span>
                           </p>
                         ) : c.details?.legalAddress ? <p className="text-xs text-slate-400 truncate">Fakturada: {c.details.legalAddress}</p> : null}
                         {c.addresses.length > 1 && <p className="text-xs text-slate-400 pl-5">yana {c.addresses.length - 1} ta manzil</p>}
@@ -218,7 +220,7 @@ function CustomerModal({ customer, readOnly, onClose }: { customer: Partial<Cust
 
         <div className="mt-6">
           <p className="text-sm font-semibold text-slate-800 mb-1 flex items-center gap-1.5"><MapPin className="w-4 h-4 text-slate-400" /> Tushirish manzillari</p>
-          <p className="text-xs text-slate-500 mb-3">Birinchisi ETTN'da standart. O'zgartirsangiz — tasdiqlangan hisoblanadi.</p>
+          <p className="text-xs text-slate-500 mb-3">Elektron TTY uchun 4 ta maydon majburiy: viloyat, tuman, ko'cha, uy. Birinchisi ETTN'da standart; o'zgartirsangiz — tasdiqlangan hisoblanadi.</p>
           <div className="space-y-3">
             {addresses.map((a, i) => (
               <div key={i} className="p-3 rounded-xl ring-1 ring-slate-200 bg-slate-50/50">

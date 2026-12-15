@@ -121,6 +121,13 @@ describe('ettnRows', () => {
     expect(r.rows[0][17]).toBe(40) // Toshkent sh → Toshkent v
     expect(r.textCols).toEqual([6, 7])
   })
+  it('manzil ustunlari — "Ko\'cha, uy" aniq bitta vergul bilan (ELEX ikkiga bo\'ladi)', () => {
+    const r = buildEttnRows([alloc({ address: { oblastCode: '1727', rayonCode: '10', addressText: 'Toshkent viloyati, Chirchiq shahri, Navoiy, ko`chasi 12' } })], { ...settings, loadingAddress: 'Ингичка, 2-уй' })
+    expect(r.rows[0][13]).toBe('Ингичка, 2')
+    expect(r.rows[0][16]).toBe('Navoiy ko`chasi, 12')
+    const r2 = buildEttnRows([alloc({ address: { oblastCode: '1727', rayonCode: '10', addressText: 'x', street: 'Rustaveli, ko`chasi', house: '7' } })], settings)
+    expect(r2.rows[0][16]).toBe('Rustaveli ko`chasi, 7')
+  })
   it('bir faktura ikki reys — raqamlar ketma-ket', () => {
     const r = buildEttnRows([alloc({ quantity: 10 }), alloc({ quantity: 15 })], settings)
     expect(r.ttnNumbers).toEqual(['15-1', '15-2'])

@@ -5,6 +5,7 @@
 // Faktura matnidan taxmin qilingan manzil — "tekshirish kerak", toki Soliq yoki foydalanuvchi tasdiqlamaguncha.
 
 import soato from './soato.json'
+import { resolveStreetHouse } from './streetHouse'
 
 type Soato = { code: string; districts?: { code: string }[] }[]
 const SOATO = soato as Soato
@@ -15,6 +16,9 @@ export interface CustomerAddress {
   addressText: string
   oblastCode: string
   rayonCode: string
+  /** Elektron TTY majburiy maydonlari (yo'q bo'lsa addressText'dan ajratiladi) */
+  street?: string
+  house?: string
   /** false — taxmin (tekshirish kerak); true yoki yo'q (eski yozuv) — tasdiqlangan */
   verified?: boolean
   src?: AddressSource
@@ -31,13 +35,15 @@ export interface CustomerDetails {
   vatCode?: string
 }
 
-export type AddressIssue = 'none' | 'bad-code' | 'no-district' | 'guess'
+export type AddressIssue = 'none' | 'bad-code' | 'no-district' | 'no-street' | 'no-house' | 'guess'
 export interface AddressStatus { ok: boolean; issue: AddressIssue | null }
 
 export const ISSUE_LABEL: Record<AddressIssue, string> = {
   none: "Manzil yo'q",
   'bad-code': "Viloyat/tuman kodi noto'g'ri",
   'no-district': 'Tuman aniqlanmagan',
+  'no-street': "Ko'cha yo'q",
+  'no-house': "Uy raqami yo'q",
   guess: 'Faktura matnidan taxmin',
 }
 
@@ -49,9 +55,12 @@ export function isValidSoato(oblastCode: unknown, rayonCode: unknown): boolean {
 /** Asosiy (birinchi) manzil bo'yicha holat */
 export function addressStatus(addresses: unknown): AddressStatus {
   const a = Array.isArray(addresses) ? (addresses[0] as CustomerAddress | undefined) : undefined
-  if (!a || !String(a.addressText || '').trim()) return { ok: false, issue: 'none' }
+  if (!a || !(String(a.addressText || '').trim() || String(a.street || '').trim())) return { ok: false, issue: 'none' }
   if (!String(a.rayonCode || '').trim()) return { ok: false, issue: 'no-district' }
   if (!isValidSoato(a.oblastCode, a.rayonCode)) return { ok: false, issue: 'bad-code' }
+  const sh = resolveStreetHouse(a)
+  if (!sh.street) return { ok: false, issue: 'no-street' }
+  if (!sh.house) return { ok: false, issue: 'no-house' }
   if (a.verified === false) return { ok: false, issue: 'guess' }
   return { ok: true, issue: null }
 }
@@ -78,7 +87,7 @@ export function mergeDetails(old: unknown, incoming: unknown): CustomerDetails {
  * - ikkalasi ham taxmin — faqat ro'yxat bo'sh bo'lsa qo'shiladi.
  */
 export function applySuggestedAddress(list: CustomerAddress[], incoming: CustomerAddress): CustomerAddress[] | null {
-  if (!incoming.addressText.trim()) return null
+  if (!incoming.addressText.trim() && !String(incoming.street || '').trim()) return null
   if (addressStatus(list).ok) return null
   const incomingOk = addressStatus([incoming]).ok
   if (incomingOk) {

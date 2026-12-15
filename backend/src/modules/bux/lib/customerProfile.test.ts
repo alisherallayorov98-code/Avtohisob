@@ -17,7 +17,11 @@ describe('customerProfile — manzil holati', () => {
     expect(addressStatus([{ ...ok, rayonCode: '999' }]).issue).toBe('bad-code')
     expect(addressStatus([guess]).issue).toBe('guess')
     // eski yozuv (verified maydoni yo'q) — kod to'g'ri bo'lsa aniq
-    expect(addressStatus([{ addressText: 'x', oblastCode: '1733', rayonCode: '2' }]).ok).toBe(true)
+    expect(addressStatus([{ addressText: 'Navoiy ko`chasi, 5', oblastCode: '1733', rayonCode: '2' }]).ok).toBe(true)
+    // elektron TTY: ko'cha va uy majburiy
+    expect(addressStatus([{ ...ok, addressText: "Rustaveli ko'chasi" }]).issue).toBe('no-house')
+    expect(addressStatus([{ ...ok, street: 'Rustaveli', house: '' }]).issue).toBe('no-house')
+    expect(addressStatus([{ ...ok, addressText: '', street: 'Rustaveli', house: '4' }]).ok).toBe(true)
   })
 })
 

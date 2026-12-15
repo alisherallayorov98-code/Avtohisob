@@ -15,7 +15,8 @@ import { searchCompanyByTin, soliqConfigured } from '../lib/soliqApi'
 import { loadSettings } from './settings'
 import { serializeInvoice } from './invoices'
 import { serializeVehicle } from './vehicles'
-import { upsertCustomer, cleanAddresses } from './customers'
+import { upsertCustomer, cleanAddresses, presentAddresses } from './customers'
+import { resolveStreetHouse } from '../lib/streetHouse'
 import { addressStatus, isValidSoato } from '../lib/customerProfile'
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000
@@ -115,7 +116,7 @@ export async function planEttn(req: BuxRequest, res: Response, next: NextFunctio
         await upsertCustomer(orgId, tin, info.name, addr, 'soliq', info.director ? { director: info.director } : null).catch(() => null)
       }))
     }
-    const suggested: Record<string, { address: { addressText: string; oblastCode: string; rayonCode: string }; source: 'saved' | 'soliq' | 'invoice' | 'none'; exact: boolean }> = {}
+    const suggested: Record<string, { address: { addressText: string; oblastCode: string; rayonCode: string; street?: string; house?: string }; source: 'saved' | 'soliq' | 'invoice' | 'none'; exact: boolean }> = {}
     for (const inv of invoices) {
       const savedList = savedByTin.get(inv.buyerTin) || []
       const sq = soliqByTin.get(inv.buyerTin)
@@ -131,6 +132,12 @@ export async function planEttn(req: BuxRequest, res: Response, next: NextFunctio
         ? { address: { addressText: inv.buyerAddress, oblastCode: g.oblastCode, rayonCode: g.rayonCode }, source: 'invoice', exact: g.matched === 'district' }
         : { address: { addressText: '', oblastCode: g.oblastCode, rayonCode: '' }, source: 'none', exact: false }
     }
+    // Elektron TTY: ko'cha va uy alohida maydon — taklifda ajratib beriladi; uy topilmasa "aniq" emas
+    for (const s of Object.values(suggested)) {
+      const sh = resolveStreetHouse(s.address)
+      s.address = { ...s.address, ...sh }
+      if (!sh.street || !sh.house) s.exact = false
+    }
     res.json({
       success: true,
       data: {
@@ -142,10 +149,10 @@ export async function planEttn(req: BuxRequest, res: Response, next: NextFunctio
         allocations,
         remaining: remainingInvoices,
         vehicles: vehicles.map((v: any) => ({ ...v, available: isAvailable(v, today), tripsToday: tripsOn[today]?.[v.id] || 0 })),
-        addresses: Object.fromEntries(customers.map((c: any) => [c.tin, c.addresses || []])),
+        addresses: Object.fromEntries(customers.map((c: any) => [c.tin, presentAddresses(c.addresses)])),
         suggested,
         soliqEnabled: soliqConfigured(settings),
-        loading: { oblastCode: settings.loadingOblast, rayonCode: settings.loadingRayon, addressText: settings.loadingAddress },
+        loading: { oblastCode: settings.loadingOblast, rayonCode: settings.loadingRayon, addressText: settings.loadingAddress, ...resolveStreetHouse({ addressText: settings.loadingAddress }) },
       },
     })
   } catch (err) { if (!handleBuxError(err, res)) next(err) }
@@ -186,13 +193,20 @@ export async function generateEttn(req: BuxRequest, res: Response, next: NextFun
         vehicle: { plateNumber: v.plateNumber, trailerPlate: v.trailerPlate, driverPinfl: v.driverPinfl, ownerType: v.ownerType },
         quantity: r3(num(a.quantity)),
         packaging: pkgOf(a.packaging),
-        address: { oblastCode: a.address?.oblastCode || '1726', rayonCode: a.address?.rayonCode || '1', addressText: String(a.address?.addressText || '').slice(0, 300) },
+        address: { oblastCode: a.address?.oblastCode || '1726', rayonCode: a.address?.rayonCode || '1', addressText: String(a.address?.addressText || '').slice(0, 300), ...resolveStreetHouse(a.address) },
         ttnDate: ttnDates[inv.id].date,
       }
     })
 
     const errors = validateAllocations(list)
-    for (const a of list) if (!a.address.addressText) errors.push(`Faktura № ${a.invoice.invoiceNumber}: tushirish manzili kiritilmagan`)
+    for (const a of list) {
+      const n = `Faktura № ${a.invoice.invoiceNumber}`
+      if (!a.address.street && !a.address.addressText) errors.push(`${n}: tushirish manzili kiritilmagan`)
+      else if (!a.address.street) errors.push(`${n}: tushirish manzilida ko'cha kiritilmagan`)
+      else if (!a.address.house) errors.push(`${n}: tushirish manzilida uy raqami kiritilmagan`)
+    }
+    { const ld = resolveStreetHouse({ addressText: settings.loadingAddress })
+      if (!ld.street || !ld.house) errors.push("Yuklash manzilida ko'cha va uy raqami kerak — Sozlamalar bo'limida kiriting") }
     for (const inv of invoices) if (ttnDates[inv.id].error) errors.push(`Faktura № ${inv.invoiceNumber}: ${ttnDates[inv.id].error}`)
     const sums = new Map<string, number>()
     for (const a of list) sums.set(a.invoice.id, r3((sums.get(a.invoice.id) || 0) + a.quantity))

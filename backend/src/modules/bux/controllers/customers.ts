@@ -10,6 +10,7 @@ import { BuxRequest } from '../middleware/buxAuth'
 import { BuxError, handleBuxError, digitsOnly } from '../lib/buxCommon'
 import { searchCompanyByTin, soliqConfigured } from '../lib/soliqApi'
 import { guessRegion } from '../lib/addressGuess'
+import { resolveStreetHouse, formatStreetHouse } from '../lib/streetHouse'
 import {
   CustomerAddress, CustomerDetails, AddressSource, addressStatus, applySuggestedAddress, mergeDetails, isValidSoato,
 } from '../lib/customerProfile'
@@ -24,18 +25,26 @@ export function cleanAddresses(list: unknown): CustomerAddress[] {
   const seen = new Set<string>()
   const out: CustomerAddress[] = []
   for (const a of list as any[]) {
-    const addressText = String(a?.addressText || '').trim().slice(0, 300)
+    const street = String(a?.street || '').replace(/[,;]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 150)
+    const house = String(a?.house || '').replace(/[,;]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30)
+    const addressText = (String(a?.addressText || '').trim() || formatStreetHouse({ street, house })).slice(0, 300)
     if (!addressText) continue
     const item: CustomerAddress = { addressText, oblastCode: String(a?.oblastCode || '1726'), rayonCode: String(a?.rayonCode || '1') }
+    if (street || house) { item.street = street; item.house = house }
     // Tuman berilmagan bo'lsa standart '1' qo'yiladi — bu taxmin, tekshirish kerak
     if (a?.verified === false || !a?.rayonCode) item.verified = false
     else if (a?.verified === true) item.verified = true
     if (SOURCES.includes(a?.src)) item.src = a.src
-    const k = `${item.addressText}|${item.oblastCode}|${item.rayonCode}`
+    const k = `${item.addressText}|${item.oblastCode}|${item.rayonCode}|${street}|${house}`
     if (seen.has(k)) continue
     seen.add(k); out.push(item)
   }
   return out.slice(0, 50)
+}
+
+/** Mijozga yuborishda: har bir manzilga ko'cha/uy (saqlanmagan bo'lsa matndan ajratilgan) */
+export function presentAddresses(list: unknown): CustomerAddress[] {
+  return cleanAddresses(list).map(a => ({ ...a, ...resolveStreetHouse(a) }))
 }
 
 const AUTO_SOURCES: AddressSource[] = ['soliq', 'elex', 'invoice']
@@ -148,7 +157,7 @@ export async function listCustomers(req: BuxRequest, res: Response, next: NextFu
     const all = rows.map((c: any) => {
       const st = addressStatus(c.addresses)
       const s = byTin.get(c.tin)
-      return { ...c, details: c.details || {}, addressOk: st.ok, addressIssue: st.issue, invoiceCount: s?._count?._all || 0, lastInvoiceDate: s?._max?.invoiceDate || null }
+      return { ...c, addresses: presentAddresses(c.addresses), details: c.details || {}, addressOk: st.ok, addressIssue: st.issue, invoiceCount: s?._count?._all || 0, lastInvoiceDate: s?._max?.invoiceDate || null }
     })
     const counts = { all: all.length, ok: all.filter((c: any) => c.addressOk).length, check: all.filter((c: any) => !c.addressOk).length }
     const data = want === 'ok' ? all.filter((c: any) => c.addressOk) : want === 'check' ? all.filter((c: any) => !c.addressOk) : all

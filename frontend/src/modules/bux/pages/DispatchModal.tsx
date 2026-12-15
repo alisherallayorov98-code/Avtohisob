@@ -72,7 +72,7 @@ export default function DispatchModal({ invoiceIds, onClose }: { invoiceIds: str
         const next = { ...prev }
         for (const inv of p.invoices) if (!next[inv.id]) {
           const sug = p.suggested?.[inv.id]?.address
-          next[inv.id] = sug ? { oblastCode: sug.oblastCode, rayonCode: sug.rayonCode, addressText: sug.addressText } : emptyAddress()
+          next[inv.id] = sug ? { oblastCode: sug.oblastCode, rayonCode: sug.rayonCode, addressText: sug.addressText, street: sug.street || '', house: sug.house || '' } : emptyAddress()
         }
         return next
       })
@@ -105,8 +105,10 @@ export default function DispatchModal({ invoiceIds, onClose }: { invoiceIds: str
     for (const inv of plan!.invoices) {
       const a = addr[inv.id]
       if (!rows.some(r => r.invoiceId === inv.id)) continue
-      if (!a?.addressText?.trim()) local.push(`№ ${inv.invoiceNumber}: tushirish manzilini kiriting`)
+      if (!a?.street?.trim() && !a?.house?.trim()) local.push(`№ ${inv.invoiceNumber}: tushirish manzilini kiriting (ko'cha va uy)`)
       else if (!a.rayonCode) local.push(`№ ${inv.invoiceNumber}: tumanni tanlang`)
+      else if (!a.street?.trim()) local.push(`№ ${inv.invoiceNumber}: ko'chani kiriting`)
+      else if (!a.house?.trim()) local.push(`№ ${inv.invoiceNumber}: uy raqamini kiriting`)
     }
     for (const r of rows) if (!r.vehicleId) local.push('Mashinasi tanlanmagan reys bor')
     for (const inv of plan!.invoices) { const e = plan!.ttnDates[inv.id]?.error; if (e && rows.some(r => r.invoiceId === inv.id)) local.push(`№ ${inv.invoiceNumber}: ${e}`) }
@@ -290,11 +292,12 @@ export default function DispatchModal({ invoiceIds, onClose }: { invoiceIds: str
                       <span className="text-[13px] font-medium text-slate-700 inline-flex flex-wrap items-center gap-1.5"><MapPin className="w-4 h-4 text-indigo-500" /> Tushirish manzili
                         {sug && <Badge className={SOURCE_BADGE[sug.source].cls}>{SOURCE_BADGE[sug.source].label}</Badge>}
                         {cur && !cur.rayonCode && <span className="text-xs font-normal text-amber-600">— tumanni tanlang (keyingi safar o'zi chiqadi)</span>}
+                        {cur && cur.rayonCode && (!cur.street?.trim() || !cur.house?.trim()) && <span className="text-xs font-normal text-amber-600">— elektron TTY uchun {!cur.street?.trim() ? "ko'cha" : 'uy raqami'} majburiy</span>}
                       </span>
                       {saved.length > 1 && (
                         <Select className="h-8 w-auto max-w-xs text-xs" value="" onChange={e => { const s = saved[Number(e.target.value)]; if (s) setAddr(a => ({ ...a, [inv.id]: { ...s } })) }}>
                           <option value="">Saqlangan manzillar ({saved.length})</option>
-                          {saved.map((s, i) => <option key={i} value={i}>{s.addressText}</option>)}
+                          {saved.map((s, i) => <option key={i} value={i}>{s.street ? [s.street, s.house].filter(Boolean).join(', ') : s.addressText}</option>)}
                         </Select>
                       )}
                     </div>

@@ -4,6 +4,7 @@
 // Shablon sarlavhalari elexTemplate.json'da (asl ELEX-import-template.oz.xlsx'dan ko'chirilgan).
 
 import template from './elexTemplate.json'
+import { resolveStreetHouse, formatStreetHouse } from './streetHouse'
 import soato from './soato.json'
 import { effectivePackaging, Packaging } from './cargoType'
 
@@ -20,7 +21,7 @@ export interface EttnInvoice {
   items: EttnItem[]
 }
 export interface EttnVehicle { plateNumber: string; trailerPlate?: string | null; driverPinfl?: string | null; ownerType?: string | null }
-export interface UnloadingAddress { oblastCode?: string | null; rayonCode?: string | null; addressText?: string | null }
+export interface UnloadingAddress { oblastCode?: string | null; rayonCode?: string | null; addressText?: string | null; street?: string | null; house?: string | null }
 export interface EttnAllocation { invoice: EttnInvoice; vehicle: EttnVehicle; quantity: number; packaging: Packaging; address: UnloadingAddress; /** TTY sanasi 'YYYY-MM-DD' (yo'q bo'lsa faktura sanasi) */ ttnDate?: string | null }
 export interface EttnSettings { loadingOblast?: string | null; loadingRayon?: string | null; loadingAddress?: string | null; deliveryCostPerKm?: number | null }
 
@@ -174,10 +175,11 @@ export function buildEttnRows(list: EttnAllocation[], settings: EttnSettings): E
         set('trailer', normalizePlate(a.vehicle.trailerPlate))
         set('loadRegion', regionName(loadOblast))
         set('loadDistrict', districtName(loadOblast, settings.loadingRayon))
-        set('loadAddr', settings.loadingAddress || '')
+        // "Кўча, уй" — ELEX vergul bo'yicha ikkiga bo'ladi (elektron TTY: ko'cha va uy alohida majburiy maydon)
+        set('loadAddr', formatStreetHouse(resolveStreetHouse({ addressText: settings.loadingAddress })))
         set('unloadRegion', regionName(unloadOblast))
         set('unloadDistrict', districtName(unloadOblast, a.address.rayonCode))
-        set('unloadAddr', a.address.addressText || '')
+        set('unloadAddr', formatStreetHouse(resolveStreetHouse(a.address)))
         set('distance', oblastDistance(loadOblast, unloadOblast))
         set('pricePerKm', thirdParty ? costPerKm : 0)
       }

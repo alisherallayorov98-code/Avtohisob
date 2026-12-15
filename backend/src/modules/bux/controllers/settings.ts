@@ -1,6 +1,7 @@
 // Buxgalteriya — tashkilot sozlamalari (yuklash manzili, Soliq API) va desktop AvtoETTN'dan import.
 
 import { Response, NextFunction } from 'express'
+import { resolveStreetHouse } from '../lib/streetHouse'
 import { prisma } from '../../../lib/prisma'
 import { BuxRequest } from '../middleware/buxAuth'
 import { testSoliq, soliqConfigured, resolveSoliq } from '../lib/soliqApi'
@@ -18,7 +19,7 @@ export async function getSettings(req: BuxRequest, res: Response, next: NextFunc
   try {
     const s = await loadSettings(req.buxUser!.orgId)
     const { soliqApiKey, elexTokenHash: _e, ...rest } = s as any
-    res.json({ success: true, data: { ...rest, deliveryCostPerKm: num(s.deliveryCostPerKm), hasSoliqKey: Boolean(soliqApiKey), soliqUsable: soliqConfigured(s), soliqSource: soliqConfigured(s) ? resolveSoliq(s).source : 'none' } })
+    res.json({ success: true, data: { ...rest, deliveryCostPerKm: num(s.deliveryCostPerKm), hasSoliqKey: Boolean(soliqApiKey), soliqUsable: soliqConfigured(s), soliqSource: soliqConfigured(s) ? resolveSoliq(s).source : 'none', loading: resolveStreetHouse({ addressText: s.loadingAddress }) } })
   } catch (err) { next(err) }
 }
 

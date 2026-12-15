@@ -7,7 +7,7 @@ import { Card, PageHeader, Button, Input, Field, Modal, Spinner } from '../ui/ki
 import AddressPicker, { Address } from '../ui/AddressPicker'
 import { fmtDateTime } from '../lib/format'
 
-interface S { companyName: string | null; companyTin: string | null; loadingOblast: string; loadingRayon: string; loadingAddress: string | null; deliveryCostPerKm: number; ttnBackdateDays: number; soliqApiUrl: string | null; hasSoliqKey: boolean; soliqUsable: boolean; soliqSource?: 'org' | 'env' | 'none' }
+interface S { companyName: string | null; companyTin: string | null; loadingOblast: string; loadingRayon: string; loadingAddress: string | null; deliveryCostPerKm: number; ttnBackdateDays: number; soliqApiUrl: string | null; hasSoliqKey: boolean; soliqUsable: boolean; soliqSource?: 'org' | 'env' | 'none'; loading?: { street: string; house: string } }
 
 function Section({ icon, title, text, children }: { icon: React.ReactNode; title: string; text: string; children: React.ReactNode }) {
   return (
@@ -37,7 +37,7 @@ export default function SettingsPage() {
   useEffect(() => {
     if (!data) return
     setF({ companyName: data.companyName || '', companyTin: data.companyTin || '', deliveryCostPerKm: String(data.deliveryCostPerKm ?? 1), ttnBackdateDays: String(data.ttnBackdateDays ?? 5), soliqApiUrl: data.soliqApiUrl || '', soliqApiKey: '' })
-    setLoading({ oblastCode: data.loadingOblast || '1726', rayonCode: data.loadingRayon || '', addressText: data.loadingAddress || '' })
+    setLoading({ oblastCode: data.loadingOblast || '1726', rayonCode: data.loadingRayon || '', addressText: data.loadingAddress || '', street: data.loading?.street || '', house: data.loading?.house || '' })
   }, [data])
 
   async function save() {
