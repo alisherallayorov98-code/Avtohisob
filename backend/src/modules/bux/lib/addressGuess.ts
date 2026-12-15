@@ -16,6 +16,9 @@ const CYR: Record<string, string> = {
 export function normalizeUz(s: string): string {
   return String(s || '').toLowerCase()
     .split('').map(ch => (ch in CYR ? CYR[ch] : ch)).join('')
+    // Soliq API turkcha lotin harflari bilan yozadi ("Xiva şahar"): ş/ç → sh/ch, qolgan diakritika olib tashlanadi
+    .replace(/ş/g, 'sh').replace(/ç/g, 'ch').replace(/ı/g, 'i')
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
     .replace(/[`ʻʼ‘’´]/g, "'")
     .replace(/o'|g'/g, m => m[0]) // o'/g' → o/g (yozuvdagi farqlar ko'p)
     .replace(/'/g, '')

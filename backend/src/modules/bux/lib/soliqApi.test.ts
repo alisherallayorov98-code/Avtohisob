@@ -42,6 +42,12 @@ describe('soliqApi — soliq.uz javobi (type=full)', () => {
     expect(r!.oblastCode).toBe('1718')
     expect(r!.rayonCode).not.toBe('1')
   })
+  it('turkcha lotin ("Xiva şahar") — shahar kodi, tuman emas', () => {
+    const city = parseSoliqFull({ company: { name: 'X' }, companyBillingAddress: { region: { name_uz_latn: 'Xorazm viloyati' }, district: { name_uz_latn: 'Xiva şahar' } } }, '300000002')
+    expect([city!.oblastCode, city!.rayonCode]).toEqual(['1733', '2'])
+    const tuman = parseSoliqFull({ company: { name: 'X' }, companyBillingAddress: { region: { name_uz_latn: 'Xorazm viloyati' }, district: { name_uz_latn: 'Xiva tumanı' } } }, '300000003')
+    expect([tuman!.oblastCode, tuman!.rayonCode]).toEqual(['1733', '16'])
+  })
   it('boshqa shakl — null (umumiy o\'quvchiga qoladi)', () => {
     expect(parseSoliqFull({ name: 'X' }, '1')).toBeNull()
     expect(parseSoliqFull({ company: {} }, '1')).toBeNull()

@@ -3,7 +3,7 @@
 // xaridor viloyati/tumani nomi bilan keladi, ular SOATO kodiga (ELEX TTN shabloni) moslanadi.
 
 import soato from './soato.json'
-import { stem } from './addressGuess'
+import { stem, normalizeUz } from './addressGuess'
 import { detectPackaging } from './cargoType'
 
 type Soato = { name: string; code: string; districts?: { name: string; code: string }[] }[]
@@ -29,7 +29,7 @@ export function mapRegion(regionName: unknown, districtName: unknown, districtCo
   const region = rs ? SOATO.find(r => stem(r.name) === rs) : undefined
   if (!region) return { oblastCode: null, rayonCode: null }
   const ds = stem(str(districtName))
-  const isCity = /shahri|shahar|шаҳри|шахри|шаҳар/i.test(str(districtName))
+  const isCity = /\b(shahri|shahar|sh)\b/.test(normalizeUz(str(districtName)))
   const cands = (region.districts || []).filter(d => ds && stem(d.name) === ds)
   const d = cands.find(c => /shahri/i.test(c.name) === isCity) || cands[0]
     || (districtCode !== undefined && districtCode !== null ? (region.districts || []).find(x => x.code === str(districtCode)) : undefined)
