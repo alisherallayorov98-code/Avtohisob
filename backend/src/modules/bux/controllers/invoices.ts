@@ -85,7 +85,10 @@ export async function uploadInvoices(req: BuxRequest, res: Response, next: NextF
     const files = ((req as any).files as Express.Multer.File[] | undefined) || []
     if (!files.length) throw new BuxError('PDF yoki ZIP fayllarni tanlang')
     const pdfs: { name: string; buf: Buffer }[] = []
-    const failed: { fileName: string; reason: string }[] = []
+    const failed: { fileName: string; reason: string; partial?: any; pdf?: string }[] = []
+    // O'qilmagan PDF'ning o'zi ham qaytariladi — foydalanuvchi bir bosishda ochib ko'radi (jami 30 MB gacha)
+    let pdfBudget = 30 * 1024 * 1024
+    const attach = (buf: Buffer) => { if (buf.length > pdfBudget) return undefined; pdfBudget -= buf.length; return buf.toString('base64') }
     for (const f of files) {
       const name = Buffer.from(f.originalname, 'latin1').toString('utf8')
       try { await collectPdfs(name, f.buffer, pdfs) } catch { failed.push({ fileName: name, reason: "ZIP arxivni ochib bo'lmadi" }) }
@@ -95,10 +98,18 @@ export async function uploadInvoices(req: BuxRequest, res: Response, next: NextF
     const parsed: any[] = []
     for (const p of pdfs) {
       try {
-        const inv = parseInvoiceText(await pdfText(p.buf))
-        if (!inv.invoiceNumber || !inv.buyerTin) { failed.push({ fileName: p.name, reason: 'Hisob-faktura emas yoki matni o\'qilmadi (skaner bo\'lishi mumkin)' }); continue }
+        const text = await pdfText(p.buf)
+        const inv = parseInvoiceText(text)
+        if (!inv.invoiceNumber || !inv.buyerTin) {
+          const reason = text.replace(/\s+/g, '').length < 40
+            ? "PDF ichida matn yo'q — skaner qilingan rasm"
+            : !inv.invoiceNumber ? 'Faktura raqami va sanasi topilmadi — hisob-faktura emas bo\'lishi mumkin'
+            : 'Xaridor STIR topilmadi'
+          failed.push({ fileName: p.name, reason, partial: inv, pdf: attach(p.buf) })
+          continue
+        }
         parsed.push({ ...inv, fileName: p.name })
-      } catch { failed.push({ fileName: p.name, reason: "PDF faylni o'qib bo'lmadi" }) }
+      } catch { failed.push({ fileName: p.name, reason: "PDF fayl buzilgan yoki parol bilan himoyalangan", pdf: attach(p.buf) }) }
     }
 
     const existing = await (prisma as any).buxInvoice.findMany({

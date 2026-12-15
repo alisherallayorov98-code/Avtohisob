@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import {
   FileText, UploadCloud, Plus, Search, Sparkles, CheckCircle2, Clock, MoreHorizontal, Pencil, Trash2, RotateCcw, Check,
-  FileWarning, Copy, X, Loader2,
+  FileWarning, Copy, X, Loader2, ExternalLink, PenLine,
 } from 'lucide-react'
 import buxApi, { errMsg } from '../lib/buxApi'
 import { fmtDay, tons, money, PACKAGING } from '../lib/format'
@@ -19,7 +19,8 @@ interface Invoice {
   fileName: string | null; tripCount: number; groups: { packaging: string; quantity: number }[]; items: any[]; packaging: string | null
 }
 interface ListRes { data: Invoice[]; total: number; summary: { pending: number; written: number; pendingTons: number; writtenTons: number } }
-interface UploadRes { added: any[]; pending: any[]; written: any[]; duplicates: number; failed: { fileName: string; reason: string }[] }
+interface FailedFile { fileName: string; reason: string; partial?: any; pdf?: string }
+interface UploadRes { added: any[]; pending: any[]; written: any[]; duplicates: number; failed: FailedFile[] }
 
 export default function InvoicesPage() {
   const qc = useQueryClient()
@@ -38,6 +39,7 @@ export default function InvoicesPage() {
   const [menu, setMenu] = useState<string | null>(null)
   const [del, setDel] = useState<string[] | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const lastFiles = useRef<File[]>([])
 
   useEffect(() => { const t = setTimeout(() => setDebounced(q.trim()), 300); return () => clearTimeout(t) }, [q])
   useEffect(() => { if (params.get('upload') === '1') { setParams({}, { replace: true }); setTimeout(() => fileRef.current?.click(), 50) } }, []) // eslint-disable-line
@@ -59,6 +61,7 @@ export default function InvoicesPage() {
     const fd = new FormData()
     list.forEach(f => fd.append('files', f))
     setUploading({ count: list.length })
+    lastFiles.current = list
     try {
       const res = await buxApi.post('/invoices/upload', fd, { timeout: 600000 })
       setResult(res.data.data)
@@ -206,7 +209,7 @@ export default function InvoicesPage() {
           </div>
         </Modal>
       )}
-      {result && <UploadResult r={result} onClose={() => setResult(null)} />}
+      {result && <UploadResult r={result} files={lastFiles.current} onClose={() => setResult(null)} />}
       {dispatchIds && <DispatchModal invoiceIds={dispatchIds} onClose={() => { setDispatchIds(null); setSelected(new Set()) }} />}
       {form && <InvoiceFormModal invoice={form.invoice} onClose={() => setForm(null)} />}
       <Confirm open={!!del} danger title="Fakturalarni o'chirish" confirmText="O'chirish" onClose={() => setDel(null)} onConfirm={doDelete}
@@ -223,18 +226,75 @@ function MenuItem({ icon, children, onClick, danger }: { icon: React.ReactNode; 
   )
 }
 
-function UploadResult({ r, onClose }: { r: UploadRes; onClose: () => void }) {
+/** O'qilmagan PDF'ni yangi oynada ochish: server qaytargan nusxa yoki (to'g'ridan-to'g'ri yuklangan bo'lsa) foydalanuvchi fayli */
+function openFailedPdf(f: FailedFile, files: File[]) {
+  let blob: Blob | null = null
+  if (f.pdf) {
+    const bin = atob(f.pdf)
+    const bytes = new Uint8Array(bin.length)
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+    blob = new Blob([bytes], { type: 'application/pdf' })
+  } else {
+    const local = files.find(x => x.name === f.fileName)
+    if (local) blob = local
+  }
+  if (!blob) { toast.error("Bu fayl ZIP ichida va juda katta — ZIP'dan o'zingiz oching"); return }
+  const url = URL.createObjectURL(blob)
+  window.open(url, '_blank', 'noopener')
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
+
+function UploadResult({ r, files, onClose }: { r: UploadRes; files: File[]; onClose: () => void }) {
   const old = [...r.pending.map(x => ({ ...x, st: 'pending' })), ...r.written.map(x => ({ ...x, st: 'written' }))]
+  const [manual, setManual] = useState<FailedFile | null>(null)
+  const [done, setDone] = useState<Set<string>>(new Set())
+  const canOpen = (f: FailedFile) => Boolean(f.pdf) || files.some(x => x.name === f.fileName)
   return (
     <Modal open onClose={onClose} size="lg" title="Yuklash natijasi" footer={<Button variant="primary" onClick={onClose}>Tayyor</Button>}>
       <div className="grid grid-cols-3 gap-3 mb-5">
         <div className="rounded-2xl bg-emerald-50 ring-1 ring-emerald-100 p-4"><p className="text-2xl font-semibold text-emerald-700 tabular-nums">{r.added.length}</p><p className="text-xs text-emerald-700/80 mt-1">yangi qo'shildi</p></div>
         <div className="rounded-2xl bg-slate-50 ring-1 ring-slate-200 p-4"><p className="text-2xl font-semibold text-slate-700 tabular-nums">{old.length + r.duplicates}</p><p className="text-xs text-slate-500 mt-1">avval yuklangan / takror</p></div>
-        <div className={cx('rounded-2xl ring-1 p-4', r.failed.length ? 'bg-rose-50 ring-rose-100' : 'bg-slate-50 ring-slate-200')}><p className={cx('text-2xl font-semibold tabular-nums', r.failed.length ? 'text-rose-700' : 'text-slate-400')}>{r.failed.length}</p><p className="text-xs text-slate-500 mt-1">o'qilmadi</p></div>
+        <div className={cx('rounded-2xl ring-1 p-4', r.failed.length ? 'bg-rose-50 ring-rose-100' : 'bg-slate-50 ring-slate-200')}><p className={cx('text-2xl font-semibold tabular-nums', r.failed.length ? 'text-rose-700' : 'text-slate-400')}>{r.failed.length - done.size}</p><p className="text-xs text-slate-500 mt-1">o'qilmadi</p></div>
       </div>
+
+      {r.failed.length > 0 && (
+        <div className="mb-5">
+          <p className="text-sm font-medium text-slate-800 flex items-center gap-2 mb-1"><FileWarning className="w-4 h-4 text-rose-500" />O'qilmagan fayllar <span className="text-slate-400">({r.failed.length})</span></p>
+          <p className="text-xs text-slate-500 mb-2">Fayl nomini bosing — PDF yangi oynada ochiladi. Kerak bo'lsa “Qo'lda kiritish” bilan qo'shing.</p>
+          <div className="rounded-xl ring-1 ring-rose-200 divide-y divide-rose-100 max-h-72 overflow-y-auto bux-scroll">
+            {r.failed.map((f, i) => {
+              const isDone = done.has(f.fileName)
+              return (
+                <div key={i} className={cx('flex items-center gap-3 px-3 py-2.5 text-sm', isDone ? 'bg-emerald-50/50' : 'hover:bg-rose-50/40')}>
+                  <button onClick={() => openFailedPdf(f, files)} disabled={!canOpen(f)} title={canOpen(f) ? "PDF'ni ochish" : undefined}
+                    className="min-w-0 flex-1 text-left group disabled:cursor-default">
+                    <p className={cx('font-medium truncate', canOpen(f) ? 'text-indigo-700 group-hover:underline' : 'text-slate-800')}>
+                      {canOpen(f) && <ExternalLink className="w-3.5 h-3.5 inline mr-1.5 -mt-0.5" />}{f.fileName}
+                    </p>
+                    <p className="text-xs text-slate-500 truncate">
+                      {f.reason}{f.partial?.invoiceNumber ? ` · № ${f.partial.invoiceNumber}` : ''}{f.partial?.buyerName ? ` · ${f.partial.buyerName}` : ''}
+                    </p>
+                  </button>
+                  {isDone
+                    ? <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 shrink-0"><CheckCircle2 className="w-4 h-4" /> Qo'shildi</span>
+                    : <Button size="sm" icon={<PenLine className="w-3.5 h-3.5" />} onClick={() => setManual(f)}>Qo'lda kiritish</Button>}
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
       {r.added.length > 0 && <Section title="Yangi fakturalar" icon={<CheckCircle2 className="w-4 h-4 text-emerald-500" />} rows={r.added.map(a => ({ k: a.id, a: `№ ${a.invoiceNumber} · ${fmtDay(a.invoiceDate)}`, b: a.buyerName, c: `${tons(a.quantity)} t` }))} />}
       {old.length > 0 && <Section title="Avval yuklangan" icon={<Copy className="w-4 h-4 text-slate-400" />} rows={old.map((a, i) => ({ k: String(i), a: `№ ${a.invoiceNumber} · ${fmtDay(a.invoiceDate)}`, b: a.buyerName, c: a.st === 'written' ? 'TTN yozilgan' : 'kutilmoqda' }))} />}
-      {r.failed.length > 0 && <Section title="O'qilmagan fayllar" icon={<FileWarning className="w-4 h-4 text-rose-500" />} rows={r.failed.map((f, i) => ({ k: String(i), a: f.fileName, b: f.reason, c: '' }))} />}
+
+      {manual && (
+        <InvoiceFormModal
+          prefill={{ ...(manual.partial || {}), fileName: manual.fileName, items: (manual.partial?.items || []).map((it: any) => ({ ...it, packaging: it.packaging === 'unknown' ? null : it.packaging })) }}
+          onOpenPdf={canOpen(manual) ? () => openFailedPdf(manual, files) : undefined}
+          onSaved={() => setDone(d => new Set(d).add(manual.fileName))}
+          onClose={() => setManual(null)} />
+      )}
     </Modal>
   )
 }

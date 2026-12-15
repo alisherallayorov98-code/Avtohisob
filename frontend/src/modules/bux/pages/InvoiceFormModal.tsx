@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { Plus, Trash2, Search } from 'lucide-react'
+import { Plus, Trash2, Search, ExternalLink } from 'lucide-react'
 import buxApi, { errMsg } from '../lib/buxApi'
 import { uzToday, tons } from '../lib/format'
 import { Modal, Button, Field, Input, Select } from '../ui/kit'
@@ -9,8 +9,15 @@ import { Modal, Button, Field, Input, Select } from '../ui/kit'
 interface Item { productName: string; productMxik: string; unitName: string; quantity: string; price: string; packaging: string }
 const blankItem = (): Item => ({ productName: 'Sement', productMxik: '02523002001236004', unitName: 'tonna', quantity: '', price: '', packaging: '' })
 
-export default function InvoiceFormModal({ invoice, onClose }: { invoice?: any; onClose: () => void }) {
+/**
+ * invoice — tahrirlash; prefill — o'qilmagan PDF'dan qisman ajratilgan ma'lumot (yangi faktura sifatida saqlanadi),
+ * onOpenPdf — shu PDF'ni yonida ochib ko'rish.
+ */
+export default function InvoiceFormModal({ invoice: editing, prefill, onClose, onSaved, onOpenPdf }: {
+  invoice?: any; prefill?: any; onClose: () => void; onSaved?: () => void; onOpenPdf?: () => void
+}) {
   const qc = useQueryClient()
+  const invoice = editing || prefill
   const [f, setF] = useState({
     invoiceNumber: invoice?.invoiceNumber || '', invoiceDate: invoice?.invoiceDate || uzToday(),
     buyerTin: invoice?.buyerTin || '', buyerName: invoice?.buyerName || '',
@@ -43,17 +50,21 @@ export default function InvoiceFormModal({ invoice, onClose }: { invoice?: any; 
     setSaving(true)
     try {
       const body = { ...f, items: items.map(it => ({ ...it, quantity: Number(it.quantity) || 0, price: Number(it.price) || 0, packaging: it.packaging || null })) }
-      if (invoice) await buxApi.put(`/invoices/${invoice.id}`, body)
+      if (editing) await buxApi.put(`/invoices/${editing.id}`, body)
       else await buxApi.post('/invoices', body)
-      toast.success(invoice ? 'Faktura yangilandi' : "Faktura qo'shildi")
+      toast.success(editing ? 'Faktura yangilandi' : "Faktura qo'shildi")
       qc.invalidateQueries({ queryKey: ['bux'] })
+      onSaved?.()
       onClose()
     } catch (err) { toast.error(errMsg(err)) } finally { setSaving(false) }
   }
 
   return (
-    <Modal open onClose={onClose} size="xl" title={invoice ? `Faktura № ${invoice.invoiceNumber}` : "Fakturani qo'lda kiritish"}
-      subtitle="PDF bo'lmagan yoki tuzatish kerak bo'lgan fakturalar uchun"
+    <Modal open onClose={onClose} size="xl" title={editing ? `Faktura № ${editing.invoiceNumber}` : "Fakturani qo'lda kiritish"}
+      subtitle={prefill?.fileName
+        ? <span className="inline-flex flex-wrap items-center gap-2">{prefill.fileName} — o'qilgan qismi to'ldirildi, qolganini PDF'dan ko'chiring
+            {onOpenPdf && <button onClick={onOpenPdf} className="inline-flex items-center gap-1 text-indigo-600 hover:underline"><ExternalLink className="w-3.5 h-3.5" /> PDF'ni ochish</button>}</span>
+        : "PDF bo'lmagan yoki tuzatish kerak bo'lgan fakturalar uchun"}
       footer={<><Button variant="ghost" onClick={onClose}>Bekor qilish</Button><Button variant="primary" loading={saving} onClick={save}>Saqlash</Button></>}>
       <div className="grid sm:grid-cols-4 gap-4">
         <Field label="Faktura raqami"><Input value={f.invoiceNumber} onChange={e => set('invoiceNumber', e.target.value)} placeholder="123" /></Field>
