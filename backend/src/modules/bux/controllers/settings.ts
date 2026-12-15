@@ -3,7 +3,7 @@
 import { Response, NextFunction } from 'express'
 import { prisma } from '../../../lib/prisma'
 import { BuxRequest } from '../middleware/buxAuth'
-import { testSoliq, soliqConfigured } from '../lib/soliqApi'
+import { testSoliq, soliqConfigured, resolveSoliq } from '../lib/soliqApi'
 import { classifyInvoices } from '../lib/invoiceDedupe'
 import { digitsOnly, num, uzToday, DAY_RE } from '../lib/buxCommon'
 
@@ -18,7 +18,7 @@ export async function getSettings(req: BuxRequest, res: Response, next: NextFunc
   try {
     const s = await loadSettings(req.buxUser!.orgId)
     const { soliqApiKey, elexTokenHash: _e, ...rest } = s as any
-    res.json({ success: true, data: { ...rest, deliveryCostPerKm: num(s.deliveryCostPerKm), hasSoliqKey: Boolean(soliqApiKey), soliqUsable: soliqConfigured(s) } })
+    res.json({ success: true, data: { ...rest, deliveryCostPerKm: num(s.deliveryCostPerKm), hasSoliqKey: Boolean(soliqApiKey), soliqUsable: soliqConfigured(s), soliqSource: soliqConfigured(s) ? resolveSoliq(s).source : 'none' } })
   } catch (err) { next(err) }
 }
 
@@ -86,7 +86,7 @@ export async function importDesktop(req: BuxRequest, res: Response, next: NextFu
     if (ps.loadingOblast && (!cur.loadingAddress)) { setData.loadingOblast = String(ps.loadingOblast); setData.loadingRayon = String(ps.loadingRayon || '1') }
     if (ps.deliveryCostPerKm && num(cur.deliveryCostPerKm) === 1) setData.deliveryCostPerKm = num(ps.deliveryCostPerKm)
     // Desktop'dagi namuna manzil (my-api.soliq.local, example.com) ishlamaydi — ko'chirilmaydi
-    if (!cur.soliqApiUrl && ps.soliqApiUrl && soliqConfigured({ soliqApiUrl: ps.soliqApiUrl, soliqApiKey: ps.soliqApiKey })) {
+    if (!cur.soliqApiUrl && ps.soliqApiUrl && ps.soliqApiKey && soliqConfigured({ soliqApiUrl: ps.soliqApiUrl, soliqApiKey: ps.soliqApiKey })) {
       setData.soliqApiUrl = clip(ps.soliqApiUrl, 500)
       if (!cur.soliqApiKey) setData.soliqApiKey = clip(ps.soliqApiKey, 500)
     }

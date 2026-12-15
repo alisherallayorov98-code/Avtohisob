@@ -7,7 +7,7 @@ import { Card, PageHeader, Button, Input, Field, Modal, Spinner } from '../ui/ki
 import AddressPicker, { Address } from '../ui/AddressPicker'
 import { fmtDateTime } from '../lib/format'
 
-interface S { companyName: string | null; companyTin: string | null; loadingOblast: string; loadingRayon: string; loadingAddress: string | null; deliveryCostPerKm: number; ttnBackdateDays: number; soliqApiUrl: string | null; hasSoliqKey: boolean; soliqUsable: boolean }
+interface S { companyName: string | null; companyTin: string | null; loadingOblast: string; loadingRayon: string; loadingAddress: string | null; deliveryCostPerKm: number; ttnBackdateDays: number; soliqApiUrl: string | null; hasSoliqKey: boolean; soliqUsable: boolean; soliqSource?: 'org' | 'env' | 'none' }
 
 function Section({ icon, title, text, children }: { icon: React.ReactNode; title: string; text: string; children: React.ReactNode }) {
   return (
@@ -79,26 +79,50 @@ export default function SettingsPage() {
 
       <Section icon={<KeyRound className="w-5 h-5" />} title="Soliq API" text="STIR bo'yicha mijoz nomi va manzilini avtomatik topish uchun (ixtiyoriy).">
         <div className="grid gap-4">
-          {data?.soliqApiUrl && !data.soliqUsable && (
-            <div className="rounded-xl bg-amber-50 ring-1 ring-amber-200 p-3 text-sm text-amber-800">
-              Saqlangan manzil haqiqiy server emas (desktop dasturdagi namuna) — Soliq qidiruvi o'chiq. Manzillar fakturadan va saqlangan mijozlardan olinadi.
+          {data?.soliqSource === 'env' ? (
+            <div className="rounded-xl bg-emerald-50 ring-1 ring-emerald-200 p-3 text-sm text-emerald-800 flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0" /> Server orqali ulangan (umumiy Soliq API). Pastda STIR bilan tekshirib ko'ring.
+            </div>
+          ) : data?.soliqSource === 'org' ? (
+            <div className="rounded-xl bg-emerald-50 ring-1 ring-emerald-200 p-3 text-sm text-emerald-800 flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0" /> Korxonaning o'z kaliti bilan ulangan.
+            </div>
+          ) : (
+            <div className="rounded-xl bg-slate-50 ring-1 ring-slate-200 p-3 text-sm text-slate-600">
+              Ulanmagan. Umumiy kalit server <code className="text-xs">.env</code> faylida (<code className="text-xs">SOLIQ_API_URL</code>, <code className="text-xs">SOLIQ_API_KEY</code>) kiritiladi. Hozircha manzillar fakturadan va saqlangan mijozlardan olinadi.
             </div>
           )}
-          <Field label="API manzili"><Input value={f.soliqApiUrl} onChange={e => setF({ ...f, soliqApiUrl: e.target.value })} placeholder="https://…" /></Field>
-          <Field label="API kalit" hint={data?.hasSoliqKey ? "Kalit saqlangan. Yangisini kiritsangiz almashtiriladi." : 'Kalit kiritilmagan'}>
-            <Input type="password" value={f.soliqApiKey} onChange={e => setF({ ...f, soliqApiKey: e.target.value })} placeholder={data?.hasSoliqKey ? '••••••••••••' : ''} autoComplete="new-password" />
-          </Field>
-          <div className="flex flex-wrap items-end gap-2 p-3 rounded-xl bg-slate-50 ring-1 ring-slate-200">
-            <Field label="Tekshirish (STIR)" className="w-48"><Input value={testTin} onChange={e => setTestTin(e.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="9 xonali" /></Field>
-            <Button loading={testing} disabled={testTin.length !== 9} onClick={test}>Ulanishni tekshirish</Button>
+
+          <div className="p-3 rounded-xl bg-slate-50 ring-1 ring-slate-200">
+            <div className="flex flex-wrap items-end gap-2">
+              <Field label="Tekshirish (STIR yoki JShShIR)" className="w-56"><Input value={testTin} onChange={e => setTestTin(e.target.value.replace(/\D/g, '').slice(0, 14))} placeholder="9 yoki 14 xonali" /></Field>
+              <Button loading={testing} disabled={testTin.length !== 9 && testTin.length !== 14} onClick={test}>Ulanishni tekshirish</Button>
+            </div>
             {testRes && (
-              <p className={`text-sm flex items-center gap-1.5 pb-2 ${testRes.ok ? 'text-emerald-600' : 'text-rose-600'}`}>
-                {testRes.ok ? <CheckCircle2 className="w-4 h-4" /> : <XCircle className="w-4 h-4" />}
-                {testRes.ok ? 'Ulandi' : 'Ulanmadi'}{testRes.status ? ` (HTTP ${testRes.status})` : ''}{testRes.error ? ` — ${testRes.error}` : testRes.preview ? ` — ${String(testRes.preview).slice(0, 80)}` : ''}
-              </p>
+              <div className={`mt-3 rounded-lg p-3 text-sm ring-1 ${testRes.ok ? 'bg-emerald-50 ring-emerald-200 text-emerald-800' : 'bg-rose-50 ring-rose-200 text-rose-800'}`}>
+                <p className="font-medium flex items-center gap-1.5">
+                  {testRes.ok ? <CheckCircle2 className="w-4 h-4" /> : <XCircle className="w-4 h-4" />}
+                  {testRes.ok ? 'Ishlayapti' : 'Ishlamadi'}{testRes.status ? ` · HTTP ${testRes.status}` : ''}{testRes.source ? ` · manba: ${testRes.source}` : ''}
+                </p>
+                {testRes.company && <p className="mt-1"><b>{testRes.company.name}</b>{testRes.company.address ? ` — ${testRes.company.address}` : ' — manzil kelmadi'}</p>}
+                {(testRes.error || testRes.hint) && <p className="mt-1">{testRes.error || testRes.hint}</p>}
+                {testRes.preview && !testRes.ok && (
+                  <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-all text-[11px] bg-white/70 rounded p-2 text-slate-700">{testRes.preview}</pre>
+                )}
+              </div>
             )}
           </div>
-          <p className="text-xs text-slate-500">Saqlangandan keyin tekshiring — test saqlangan sozlamalar bilan bajariladi.</p>
+
+          <details className="group">
+            <summary className="cursor-pointer text-sm text-slate-600 hover:text-slate-900 select-none">Korxonaning o'z kaliti (ixtiyoriy — umumiy kalit o'rniga)</summary>
+            <div className="grid gap-4 mt-3">
+              <Field label="API manzili"><Input value={f.soliqApiUrl} onChange={e => setF({ ...f, soliqApiUrl: e.target.value })} placeholder="https://…/{tin}" /></Field>
+              <Field label="API kalit" hint={data?.hasSoliqKey ? "Kalit saqlangan. Yangisini kiritsangiz almashtiriladi." : 'Kalit kiritilmagan'}>
+                <Input type="password" value={f.soliqApiKey} onChange={e => setF({ ...f, soliqApiKey: e.target.value })} placeholder={data?.hasSoliqKey ? '••••••••••••' : ''} autoComplete="new-password" />
+              </Field>
+              <div><Button variant="primary" icon={<Save className="w-4 h-4" />} loading={saving} onClick={save}>Saqlash</Button></div>
+            </div>
+          </details>
         </div>
       </Section>
 

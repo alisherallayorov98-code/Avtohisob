@@ -1,6 +1,7 @@
 // Buxgalteriya — Soliq API: STIR/JShShIR bo'yicha kompaniya nomi va manzili.
-// AvtoETTN soliq-api.js porti. URL va kalit tashkilot sozlamasida (bux_settings) —
-// kalit bo'lmasa so'rov yuborilmaydi. Javob formatlari turlicha — keng tanlov bilan o'qiladi.
+// Manba: tashkilot sozlamasi (bux_settings: URL + kalit), u bo'sh bo'lsa — server .env'dagi umumiy kalit
+// (SOLIQ_API_URL, SOLIQ_API_KEY, ixtiyoriy SOLIQ_API_KEY_HEADER — kalit yuboriladigan sarlavha nomi).
+// Javob formatlari turlicha — keng tanlov bilan o'qiladi.
 
 export interface CompanyInfo { tin: string; name: string; address: string | null; oblastCode: string; rayonCode: string }
 
@@ -35,9 +36,23 @@ function buildUrl(template: string, tin: string): string {
   return url
 }
 
-function headers(key: string): Record<string, string> {
-  const h: Record<string, string> = { Accept: 'application/json', Authorization: `Bearer ${key}` }
-  if (key.length <= 20) h['X-Api-Key'] = key
+type SoliqCfg = { soliqApiUrl?: string | null; soliqApiKey?: string | null }
+interface Resolved { url: string; key: string; header: string | null; source: 'org' | 'env' | 'none' }
+
+/** Qaysi URL/kalit ishlatiladi: tashkilotniki (ikkalasi ham bo'lsa) yoki server .env'dagi umumiy */
+export function resolveSoliq(s: SoliqCfg | null): Resolved {
+  if (s?.soliqApiUrl && s?.soliqApiKey && !isPlaceholderUrl(String(s.soliqApiUrl)) && !String(s.soliqApiKey).startsWith('demo-')) return { url: String(s.soliqApiUrl).trim(), key: String(s.soliqApiKey).trim(), header: null, source: 'org' }
+  const envUrl = (process.env.SOLIQ_API_URL || '').trim()
+  if (envUrl) return { url: envUrl, key: (process.env.SOLIQ_API_KEY || '').trim(), header: (process.env.SOLIQ_API_KEY_HEADER || '').trim() || null, source: 'env' }
+  return { url: String(s?.soliqApiUrl || '').trim(), key: String(s?.soliqApiKey || '').trim(), header: null, source: 'none' }
+}
+
+function headers(r: Resolved): Record<string, string> {
+  const h: Record<string, string> = { Accept: 'application/json' }
+  if (!r.key) return h // kalitsiz ochiq API
+  if (r.header) { h[r.header] = r.header.toLowerCase() === 'authorization' && !/\s/.test(r.key) ? `Bearer ${r.key}` : r.key; return h }
+  h.Authorization = `Bearer ${r.key}`
+  if (r.key.length <= 20) h['X-Api-Key'] = r.key
   return h
 }
 
@@ -49,16 +64,20 @@ export function isPlaceholderUrl(url: string): boolean {
   } catch { return true }
 }
 
-export function soliqConfigured(s: { soliqApiUrl?: string | null; soliqApiKey?: string | null } | null): boolean {
-  return Boolean(s?.soliqApiUrl && s?.soliqApiKey && !String(s.soliqApiKey).startsWith('demo-') && !isPlaceholderUrl(String(s.soliqApiUrl)))
+export function soliqConfigured(s: SoliqCfg | null): boolean {
+  const r = resolveSoliq(s)
+  if (r.source === 'none' || !r.url || isPlaceholderUrl(r.url)) return false
+  if (r.source === 'org') return !r.key.startsWith('demo-')
+  return true // .env: kalitsiz ochiq API ham bo'lishi mumkin
 }
 
-export async function searchCompanyByTin(tinRaw: string, s: { soliqApiUrl?: string | null; soliqApiKey?: string | null } | null): Promise<CompanyInfo | null> {
+export async function searchCompanyByTin(tinRaw: string, s: SoliqCfg | null): Promise<CompanyInfo | null> {
   const tin = String(tinRaw || '').replace(/\D/g, '')
   if (!/^\d{9}$|^\d{14}$/.test(tin)) throw new Error("STIR 9 ta yoki JShShIR 14 ta raqam bo'lishi kerak")
   if (!soliqConfigured(s)) return null
   try {
-    const r = await fetch(buildUrl(s!.soliqApiUrl!, tin), { headers: headers(String(s!.soliqApiKey).trim()), signal: AbortSignal.timeout(10000) })
+    const cfg = resolveSoliq(s)
+    const r = await fetch(buildUrl(cfg.url, tin), { headers: headers(cfg), signal: AbortSignal.timeout(10000) })
     if (!r.ok) return null
     const data = unwrap(await r.json().catch(() => null))
     if (!data || typeof data !== 'object') return null
@@ -77,15 +96,22 @@ export async function searchCompanyByTin(tinRaw: string, s: { soliqApiUrl?: stri
 }
 
 /** Sozlamani sinash — holat kodi va javobning boshini qaytaradi (kalit ko'rsatilmaydi) */
-export async function testSoliq(tinRaw: string, s: { soliqApiUrl?: string | null; soliqApiKey?: string | null }) {
+export async function testSoliq(tinRaw: string, s: SoliqCfg) {
   const tin = String(tinRaw || '').replace(/\D/g, '') || '123456789'
-  if (!s.soliqApiUrl) return { ok: false, error: 'API manzili kiritilmagan' }
-  if (isPlaceholderUrl(s.soliqApiUrl)) return { ok: false, error: "Bu namuna manzil (haqiqiy server emas) — Soliq/Didox'dan olingan haqiqiy API manzilini kiriting" }
+  const cfg = resolveSoliq(s)
+  const source = cfg.source === 'env' ? 'server (.env)' : 'sozlama'
+  if (!cfg.url) return { ok: false, source, error: "API manzili yo'q — server .env'da SOLIQ_API_URL yoki sozlamada kiriting" }
+  if (isPlaceholderUrl(cfg.url)) return { ok: false, source, error: "Bu namuna manzil (haqiqiy server emas) — haqiqiy API manzilini kiriting" }
   try {
-    const r = await fetch(buildUrl(s.soliqApiUrl, tin), { headers: headers(String(s.soliqApiKey || '').trim()), signal: AbortSignal.timeout(8000) })
+    const r = await fetch(buildUrl(cfg.url, tin), { headers: headers(cfg), signal: AbortSignal.timeout(8000) })
     const text = await r.text()
-    return { ok: r.ok, status: r.status, preview: text.slice(0, 600) }
+    let company: CompanyInfo | null = null
+    if (r.ok) company = await searchCompanyByTin(tin, s).catch(() => null)
+    const hint = r.status === 401 || r.status === 403 ? "Kalit noto'g'ri yoki ruxsat yo'q (kalit sarlavhasi boshqacha bo'lishi mumkin — SOLIQ_API_KEY_HEADER)"
+      : r.status === 404 ? "Manzil yoki STIR topilmadi — URL'da {tin} joyini tekshiring"
+      : r.ok && !company ? "Javob keldi, lekin nom/manzil o'qilmadi — javob formatini moslash kerak" : null
+    return { ok: r.ok && Boolean(company), status: r.status, source, company, hint, preview: text.slice(0, 600) }
   } catch (e: any) {
-    return { ok: false, error: e?.message || 'Ulanib bo\'lmadi' }
+    return { ok: false, source, error: e?.name === 'TimeoutError' ? 'Server 8 soniyada javob bermadi' : (e?.message || 'Ulanib bo\'lmadi') }
   }
 }
