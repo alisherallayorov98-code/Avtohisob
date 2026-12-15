@@ -163,6 +163,17 @@ describe('invoiceText', () => {
     expect(r.items[0]).toMatchObject({ productMxik: '02523002001236011', unitName: 'тонна', price: 679074.45, vatRate: 12 })
     expect(r.items[0].productName).toBe('Портландцемент CEM II ГОСТ 31108-2020')
   })
+  it('xaridor rekvizitlari — sotuvchinikidan ajratiladi, qiymat keyingi qatorda ham', () => {
+    const t = [
+      'Етказиб берувчи: "SOTUVCHI" MCHJ', 'Х/Р: 11111111111111111111', 'МФО: 11111',
+      'Сотиб олувчи: "NAMUNA" MCHJ', 'Манзил: Xiva shahri, Bog`lar 1',
+      'Сотиб олувчининг СТИР рақами', '(СТИР):', '301234567',
+      'ҚҚС тўловчининг рўйхатдан ўтиш', 'коди:', '326010012345 (гувохнома фаол)',
+      'Х/Р: 20208000900123456001', 'МФО: 00873', 'Хавф даражаси: past', '№ Маҳсулот номи',
+    ].join('\n')
+    expect(parseInvoiceText(t)).toMatchObject({ buyerAccount: '20208000900123456001', buyerMfo: '00873', buyerVatCode: '326010012345' })
+    expect(parseInvoiceText(text)).toMatchObject({ buyerAccount: '', buyerMfo: '', buyerVatCode: '' })
+  })
   it('qiymat qatori: butun % ham', () => {
     expect(parseRowValues('тонна 1.000000 100.00 100.00 12% 12.00 112.00')).toMatchObject({ quantity: 1, vatRate: 12, totalSum: 112 })
     expect(parseRowValues('matn')).toBeNull()

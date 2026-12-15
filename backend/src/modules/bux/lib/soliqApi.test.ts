@@ -47,6 +47,10 @@ describe('soliqApi — soliq.uz javobi (type=full)', () => {
     expect([city!.oblastCode, city!.rayonCode]).toEqual(['1733', '2'])
     const tuman = parseSoliqFull({ company: { name: 'X' }, companyBillingAddress: { region: { name_uz_latn: 'Xorazm viloyati' }, district: { name_uz_latn: 'Xiva tumanı' } } }, '300000003')
     expect([tuman!.oblastCode, tuman!.rayonCode]).toEqual(['1733', '16'])
+    expect(city!.exact).toBe(true)
+    const unknown = parseSoliqFull({ company: { name: 'X' }, companyBillingAddress: { region: { name_uz_latn: 'Xorazm viloyati' }, district: { name_uz_latn: 'Nomalum joy' } } }, '300000004')
+    expect(unknown!.exact).toBe(false)
+    expect(unknown!.oblastCode).toBe('1733')
   })
   it('boshqa shakl — null (umumiy o\'quvchiga qoladi)', () => {
     expect(parseSoliqFull({ name: 'X' }, '1')).toBeNull()

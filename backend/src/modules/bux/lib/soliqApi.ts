@@ -6,7 +6,12 @@
 import { mapRegion } from './roamingFactura'
 import { guessRegion } from './addressGuess'
 
-export interface CompanyInfo { tin: string; name: string; address: string | null; oblastCode: string; rayonCode: string }
+export interface CompanyInfo {
+  tin: string; name: string; address: string | null; oblastCode: string; rayonCode: string
+  /** Tuman Soliq javobidan aniq topildi (taxmin emas) */
+  exact?: boolean
+  director?: string | null
+}
 
 function unwrap(raw: any): any {
   if (!raw || typeof raw !== 'object') return raw
@@ -121,8 +126,15 @@ export function parseSoliqFull(raw: any, tin: string): CompanyInfo | null {
   const street = pick(addr, 'streetName') || pick(co, 'streetName')
   const address = [regionName, districtName, street].filter(Boolean).join(', ') || null
   let { oblastCode, rayonCode } = mapRegion(regionName, districtName)
-  if (!oblastCode && address) { const g = guessRegion(address, '1726'); if (g.matched) { oblastCode = g.oblastCode; rayonCode = g.rayonCode || null } }
-  return { tin: String(co.tin || tin).replace(/\D/g, '') || tin, name, address, oblastCode: oblastCode || '1726', rayonCode: rayonCode || '1' }
+  let exact = Boolean(oblastCode && rayonCode)
+  if (!rayonCode && address) {
+    const g = guessRegion(address, oblastCode || '1726')
+    if (g.matched === 'district' && (!oblastCode || g.oblastCode === oblastCode)) { oblastCode = g.oblastCode; rayonCode = g.rayonCode; exact = true }
+    else if (!oblastCode && g.matched === 'region') oblastCode = g.oblastCode
+  }
+  const d = raw.director
+  const director = (typeof d === 'string' ? d : d && typeof d === 'object' ? pick(d, 'fullName', 'fio', 'name', 'full_name') : '') || null
+  return { tin: String(co.tin || tin).replace(/\D/g, '') || tin, name, address, oblastCode: oblastCode || '1726', rayonCode: rayonCode || '1', exact, director: director ? String(director).trim().slice(0, 120) : null }
 }
 
 /** Sozlamani sinash — holat kodi va javobning boshini qaytaradi (kalit ko'rsatilmaydi) */

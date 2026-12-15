@@ -16,6 +16,7 @@ import { loadSettings } from './settings'
 import { serializeInvoice } from './invoices'
 import { serializeVehicle } from './vehicles'
 import { upsertCustomer, cleanAddresses } from './customers'
+import { addressStatus, isValidSoato } from '../lib/customerProfile'
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000
 const pkgOf = (v: unknown): Packaging => (v === 'bag' || v === 'bulk' ? v : 'any')
@@ -102,23 +103,24 @@ export async function planEttn(req: BuxRequest, res: Response, next: NextFunctio
     // Tushirish manzili taklifi: 1) mijozga saqlangan manzil 2) Soliq bazasi (sozlangan bo'lsa, natija mijozga saqlanadi)
     // 3) fakturadagi xaridor manzili — viloyat/tuman matndan aniqlanadi, topilmasa korxona viloyati
     const savedByTin = new Map<string, any[]>(customers.map((c: any) => [c.tin, c.addresses || []]))
-    const soliqByTin = new Map<string, { addressText: string; oblastCode: string; rayonCode: string }>()
-    const missing = tins.filter(t => !(savedByTin.get(t) || []).length)
+    const soliqByTin = new Map<string, { addressText: string; oblastCode: string; rayonCode: string; verified: boolean }>()
+    const missing = tins.filter(t => !addressStatus(savedByTin.get(t) || []).ok)
     if (missing.length && soliqConfigured(settings)) {
       await Promise.all(missing.slice(0, 20).map(async tin => {
         const info = await searchCompanyByTin(tin, settings).catch(() => null)
         if (!info?.address) return
-        const addr = { addressText: info.address.slice(0, 300), oblastCode: info.oblastCode, rayonCode: info.rayonCode }
+        const verified = info.exact !== false && isValidSoato(info.oblastCode, info.rayonCode)
+        const addr = { addressText: info.address.slice(0, 300), oblastCode: info.oblastCode, rayonCode: info.rayonCode, verified, src: 'soliq' as const }
         soliqByTin.set(tin, addr)
-        await upsertCustomer(orgId, tin, info.name, addr, 'soliq').catch(() => null)
+        await upsertCustomer(orgId, tin, info.name, addr, 'soliq', info.director ? { director: info.director } : null).catch(() => null)
       }))
     }
     const suggested: Record<string, { address: { addressText: string; oblastCode: string; rayonCode: string }; source: 'saved' | 'soliq' | 'invoice' | 'none'; exact: boolean }> = {}
     for (const inv of invoices) {
-      const saved = (savedByTin.get(inv.buyerTin) || [])[0]
-      if (saved) { suggested[inv.id] = { address: saved, source: 'saved', exact: true }; continue }
+      const savedList = savedByTin.get(inv.buyerTin) || []
       const sq = soliqByTin.get(inv.buyerTin)
-      if (sq) { suggested[inv.id] = { address: sq, source: 'soliq', exact: Boolean(sq.rayonCode && sq.rayonCode !== '1') }; continue }
+      if (savedList[0] && (addressStatus(savedList).ok || !sq)) { suggested[inv.id] = { address: savedList[0], source: 'saved', exact: addressStatus(savedList).ok }; continue }
+      if (sq) { suggested[inv.id] = { address: sq, source: 'soliq', exact: sq.verified }; continue }
       // ELEX'dan kelgan faktura — viloyat/tuman rasmiy ma'lumotdan
       if (inv.buyerOblastCode && inv.buyerRayonCode) {
         suggested[inv.id] = { address: { addressText: inv.buyerAddress || '', oblastCode: inv.buyerOblastCode, rayonCode: inv.buyerRayonCode }, source: 'invoice', exact: true }
@@ -259,7 +261,8 @@ export async function generateEttn(req: BuxRequest, res: Response, next: NextFun
       const k = `${inv.buyerTin}|${addr.addressText}|${addr.oblastCode}|${addr.rayonCode}`
       if (seen.has(k)) continue
       seen.add(k)
-      await upsertCustomer(orgId, inv.buyerTin, inv.buyerName, addr, 'invoice').catch(() => null)
+      // ETTN'da ishlatilgan manzil — foydalanuvchi tasdig'i
+      await upsertCustomer(orgId, inv.buyerTin, inv.buyerName, { ...addr, verified: true, src: 'ettn' }, 'invoice').catch(() => null)
     }
 
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')

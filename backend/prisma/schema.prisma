@@ -4122,6 +4122,10 @@ model BuxCustomer {
   // [{ addressText, oblastCode, rayonCode }] — birinchisi standart tushirish manzili
   addresses Json     @default("[]")
   source    String   @default("manual") // manual | soliq | invoice | import
+  // Fakturadan rekvizitlar: { legalAddress, director, accountant, phone, account, mfo, vatCode }
+  details   Json     @default("{}")
+  // Oxirgi avtomatik tekshiruv (Soliq) — qayta-qayta so'ralmasligi uchun
+  checkedAt DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

@@ -16,6 +16,8 @@ export interface RoamingItem {
 export interface RoamingInvoice {
   roamingId: string; invoiceNumber: string; invoiceDate: string; sellerTin: string
   buyerTin: string; buyerName: string; buyerAddress: string; buyerOblastCode: string | null; buyerRayonCode: string | null
+  /** Xaridor rekvizitlari (ELEX/Roaming buyer bloki) */
+  buyerDetails: { director: string; accountant: string; phone: string; account: string; mfo: string; vatCode: string }
   contractNumber: string; contractDate: string; quantity: number; totalSum: number; items: RoamingItem[]
 }
 
@@ -70,6 +72,12 @@ export function parseRoamingFactura(raw: any): RoamingInvoice | null {
     buyerAddress: str(g(buyer, 'address')),
     buyerOblastCode: region.oblastCode,
     buyerRayonCode: region.rayonCode,
+    buyerDetails: {
+      director: str(g(buyer, 'director')), accountant: str(g(buyer, 'accountant')),
+      phone: str(g(buyer, 'mobile')) || str(g(buyer, 'workPhone')),
+      account: str(g(buyer, 'account')).replace(/\D/g, ''), mfo: str(g(buyer, 'bankId')).replace(/\D/g, ''),
+      vatCode: str(g(buyer, 'vatRegCode')).replace(/\D/g, ''),
+    },
     contractNumber: str(g(contract, 'contractNo')),
     contractDate: day(g(contract, 'contractDate')),
     quantity: r3(items.reduce((s, it) => s + it.quantity, 0)),

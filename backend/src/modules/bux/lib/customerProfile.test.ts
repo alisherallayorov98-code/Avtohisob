@@ -1,0 +1,42 @@
+import { addressStatus, isValidSoato, mergeDetails, applySuggestedAddress, CustomerAddress } from './customerProfile'
+
+const ok: CustomerAddress = { addressText: 'Xiva sh., Mustaqillik 5', oblastCode: '1733', rayonCode: '2', verified: true, src: 'soliq' }
+const guess: CustomerAddress = { addressText: 'Urganch yo`li 3', oblastCode: '1733', rayonCode: '16', verified: false, src: 'invoice' }
+
+describe('customerProfile — manzil holati', () => {
+  it('SOATO kodi haqiqatan borligini tekshiradi', () => {
+    expect(isValidSoato('1733', '2')).toBe(true)
+    expect(isValidSoato('1733', '999')).toBe(false)
+    expect(isValidSoato('9999', '1')).toBe(false)
+  })
+  it('aniq / tekshirish kerak (sababi bilan)', () => {
+    expect(addressStatus([ok])).toEqual({ ok: true, issue: null })
+    expect(addressStatus([])).toEqual({ ok: false, issue: 'none' })
+    expect(addressStatus(null)).toEqual({ ok: false, issue: 'none' })
+    expect(addressStatus([{ ...ok, rayonCode: '' }]).issue).toBe('no-district')
+    expect(addressStatus([{ ...ok, rayonCode: '999' }]).issue).toBe('bad-code')
+    expect(addressStatus([guess]).issue).toBe('guess')
+    // eski yozuv (verified maydoni yo'q) — kod to'g'ri bo'lsa aniq
+    expect(addressStatus([{ addressText: 'x', oblastCode: '1733', rayonCode: '2' }]).ok).toBe(true)
+  })
+})
+
+describe('customerProfile — avtomatik manzil qo\'shish', () => {
+  it('tasdiqlangan asosiy manzilni bosmaydi', () => {
+    expect(applySuggestedAddress([ok], { ...guess, verified: true })).toBeNull()
+  })
+  it('aniq manzil taxminni almashtiradi', () => {
+    expect(applySuggestedAddress([guess], ok)).toEqual([ok])
+  })
+  it('taxmin — faqat ro\'yxat bo\'sh bo\'lsa', () => {
+    expect(applySuggestedAddress([], guess)).toEqual([guess])
+    expect(applySuggestedAddress([guess], { ...guess, addressText: 'boshqa' })).toBeNull()
+  })
+})
+
+describe('customerProfile — rekvizitlar', () => {
+  it('bo\'sh qiymat eskisini o\'chirmaydi, yangisi yangilaydi, begona kalit tashlanadi', () => {
+    const r = mergeDetails({ director: 'A', mfo: '00001', junk: 'x' }, { director: '  B  ', mfo: '', phone: '+998 90 000 00 00' })
+    expect(r).toEqual({ director: 'B', mfo: '00001', phone: '+998 90 000 00 00' })
+  })
+})

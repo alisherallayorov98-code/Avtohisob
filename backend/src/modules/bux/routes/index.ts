@@ -8,7 +8,7 @@ import { login, me } from '../controllers/auth'
 import { listUsers, createUser, updateUser } from '../controllers/users'
 import { getSettings, saveSettings, testSoliqHandler, importDesktop } from '../controllers/settings'
 import { listVehicles, createVehicle, updateVehicle, deleteVehicle, listFleetCandidates, importFromFleet } from '../controllers/vehicles'
-import { listCustomers, saveCustomer, deleteCustomer, lookupCustomer } from '../controllers/customers'
+import { listCustomers, saveCustomer, deleteCustomer, lookupCustomer, confirmCustomerAddress, autoFixCustomers } from '../controllers/customers'
 import { listInvoices, uploadInvoices, createInvoice, updateInvoice, setPackaging, setWritten, deleteInvoices } from '../controllers/invoices'
 import {
   planEttn, generateEttn, listBatches, getBatch, downloadBatch, cancelBatch, getReport, exportReportXlsx, getDashboard,
@@ -68,6 +68,8 @@ router.post('/customers', manage, saveCustomer)
 router.put('/customers/:id', manage, saveCustomer)
 router.delete('/customers/:id', manage, deleteCustomer)
 router.get('/customers/lookup/:tin', manage, lookupCustomer)
+router.post('/customers/auto-fix', manage, autoFixCustomers)
+router.post('/customers/:id/confirm-address', manage, confirmCustomerAddress)
 
 // ── Sozlamalar ──
 router.get('/settings', view, getSettings)

@@ -124,7 +124,10 @@ export async function connectorIngest(req: ConnectorRequest, res: Response, next
           quantity: inv.quantity, totalSum: inv.totalSum, packaging: null, items: inv.items,
         },
       })
-      await upsertCustomer(orgId, inv.buyerTin, inv.buyerName, null, 'invoice').catch(() => null)
+      const official = inv.buyerOblastCode && inv.buyerRayonCode && inv.buyerAddress
+        ? { addressText: inv.buyerAddress.slice(0, 300), oblastCode: inv.buyerOblastCode, rayonCode: inv.buyerRayonCode, verified: true, src: 'elex' as const }
+        : null
+      await upsertCustomer(orgId, inv.buyerTin, inv.buyerName, official, 'invoice', { legalAddress: inv.buyerAddress, ...inv.buyerDetails }).catch(() => null)
       stats.added++
     }
 

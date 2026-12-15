@@ -10,6 +10,8 @@ const sample = {
     name: '"NAMUNA QURILISH" MCHJ', address: "Namuna MFY, Mustaqillik ko'chasi, 5-uy",
     region: { name: 'Самарқанд вилояти', regionId: 8 },
     district: { name: 'Каттақўрғон тумани', districtCode: 14, districtId: '1814', regionId: 8 },
+    director: 'NAMUNA DIREKTOR', accountant: 'NAMUNA HISOBCHI', mobile: '+998900000000',
+    account: '20208000900123456001', bankId: '00873', vatRegCode: '326010012345',
   },
   productList: {
     products: [
@@ -33,6 +35,7 @@ describe('roamingFactura', () => {
     const r = parseRoamingFactura(sample)!
     expect(r.buyerOblastCode).toBe('1718')
     expect(r.buyerRayonCode).toBe('14')
+    expect(r.buyerDetails).toEqual({ director: 'NAMUNA DIREKTOR', accountant: 'NAMUNA HISOBCHI', phone: '+998900000000', account: '20208000900123456001', mfo: '00873', vatCode: '326010012345' })
   })
   it("shahar va tuman bir nomda bo'lsa — to'g'risi tanlanadi", () => {
     expect(mapRegion("Samarqand viloyati", "Kattaqo'rg'on shahri")).toEqual({ oblastCode: '1718', rayonCode: '2' })

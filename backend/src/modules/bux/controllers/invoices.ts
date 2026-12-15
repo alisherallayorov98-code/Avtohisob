@@ -125,6 +125,12 @@ export async function uploadInvoices(req: BuxRequest, res: Response, next: NextF
       if (st.existingId && p.buyerAddress) {
         await (prisma as any).buxInvoice.updateMany({ where: { orgId, id: st.existingId, buyerAddress: null }, data: { buyerAddress: p.buyerAddress.slice(0, 300) } })
       }
+      if (st.status !== 'new') {
+        // Avval yuklangan faktura — mijoz rekvizitlari baribir yangilanadi (eski mijozlarni to'ldirish uchun)
+        await upsertCustomer(orgId, p.buyerTin, p.buyerName, null, 'invoice', {
+          legalAddress: p.buyerAddress, account: p.buyerAccount, mfo: p.buyerMfo, vatCode: p.buyerVatCode,
+        }).catch(() => null)
+      }
       if (st.status === 'pending') { result.pending.push(brief); continue }
       if (st.status === 'written') { result.written.push(brief); continue }
       const items = p.items.map((it: any) => ({ ...it, packaging: it.packaging === 'unknown' ? null : it.packaging }))
@@ -138,7 +144,9 @@ export async function uploadInvoices(req: BuxRequest, res: Response, next: NextF
           fileName: p.fileName.slice(0, 250), createdById: userId,
         },
       })
-      await upsertCustomer(orgId, p.buyerTin, p.buyerName, null, 'invoice').catch(() => null)
+      await upsertCustomer(orgId, p.buyerTin, p.buyerName, null, 'invoice', {
+        legalAddress: p.buyerAddress, account: p.buyerAccount, mfo: p.buyerMfo, vatCode: p.buyerVatCode,
+      }).catch(() => null)
       result.added.push({ ...brief, id: created.id })
     }
     res.json({

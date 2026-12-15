@@ -24,6 +24,10 @@ export interface ParsedInvoice {
   buyerName: string
   /** Fakturadagi xaridor manzili (yuridik) — tushirish manzili taklifi uchun */
   buyerAddress: string
+  /** Xaridor rekvizitlari (faktura sarlavhasidan): hisob raqami, MFO, QQS kodi */
+  buyerAccount: string
+  buyerMfo: string
+  buyerVatCode: string
   contractNumber: string
   contractDate: string
   quantity: number
@@ -73,6 +77,7 @@ export function parseInvoiceText(raw: string): ParsedInvoice {
 
   const lines = text.split('\n')
   const buyerAddress = findBuyerAddress(lines)
+  const req = findBuyerRequisites(lines)
   const items: ParsedItem[] = []
   let totalQuantity = 0
   let totalSum = 0
@@ -115,6 +120,9 @@ export function parseInvoiceText(raw: string): ParsedInvoice {
     buyerTin,
     buyerName,
     buyerAddress,
+    buyerAccount: req.account,
+    buyerMfo: req.mfo,
+    buyerVatCode: req.vatCode,
     contractNumber: contract?.[2] ?? '',
     contractDate: contract ? toIso(contract[1]) : '',
     quantity: Math.round(totalQuantity * 1000) / 1000,
@@ -136,4 +144,21 @@ function findBuyerAddress(lines: string[]): string {
     return addr.replace(/\s+/g, ' ').replace(/[,\s]+$/, '').slice(0, 300)
   }
   return ''
+}
+
+/** Xaridor blokidagi (Сотиб олувчи → mahsulot jadvali) "Х/Р:", "МФО:", QQS kodi — qiymat keyingi qatorda ham bo'lishi mumkin */
+function findBuyerRequisites(lines: string[]): { account: string; mfo: string; vatCode: string } {
+  const out = { account: '', mfo: '', vatCode: '' }
+  const at = lines.findIndex(l => /Сотиб олувчи\s*:/i.test(l))
+  if (at < 0) return out
+  const end = Math.min(lines.length, at + 20)
+  for (let i = at + 1; i < end; i++) {
+    const line = lines[i].trim()
+    if (/^№|Маҳсулот номи|Етказиб берувчи\s*:/i.test(line)) break
+    const after = (re: RegExp) => { const m = line.match(re); if (!m) return ''; return (m[1].trim() || (lines[i + 1] || '').trim()) }
+    if (!out.account) { const v = after(/^Х\/Р\s*:\s*(.*)$/i).match(/\d{20}/)?.[0]; if (v) out.account = v }
+    if (!out.mfo) { const v = after(/^МФО\s*:\s*(.*)$/i).match(/^\d{5}\b/)?.[0]; if (v) out.mfo = v }
+    if (!out.vatCode && /^коди\s*:/i.test(line)) { const v = after(/^коди\s*:\s*(.*)$/i).match(/^\d{12}\b/)?.[0]; if (v) out.vatCode = v }
+  }
+  return out
 }
