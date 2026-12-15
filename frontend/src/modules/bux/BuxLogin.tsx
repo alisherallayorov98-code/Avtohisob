@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom'
 import { Calculator, Eye, EyeOff, FileSpreadsheet, Truck, FileText, ArrowLeft } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useBuxAuthStore } from './stores/buxAuthStore'
+import { useAuthStore } from '../../stores/authStore'
 import { errMsg } from './lib/buxApi'
 import { Button, Input, Field } from './ui/kit'
 import './ui/bux.css'
@@ -14,7 +15,10 @@ export default function BuxLogin() {
   const [password, setPassword] = useState('')
   const [show, setShow] = useState(false)
 
-  useEffect(() => { if (isAuthenticated) navigate('/bux', { replace: true }) }, [isAuthenticated, navigate])
+  // AutoHisob admini asosiy hisob bilan kirgan bo'lsa — parol so'ralmaydi
+  const { user: mainUser, isAuthenticated: mainAuth } = useAuthStore()
+  const isMainAdmin = mainAuth && (mainUser?.role === 'admin' || mainUser?.role === 'super_admin')
+  useEffect(() => { if (isAuthenticated || isMainAdmin) navigate('/bux', { replace: true }) }, [isAuthenticated, isMainAdmin, navigate])
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()

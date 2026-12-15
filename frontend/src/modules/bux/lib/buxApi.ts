@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { refreshAccessToken } from '../../../lib/api'
 
 const baseURL = (import.meta.env.VITE_API_URL || 'http://localhost:3001/api')
   .replace(/\/api$/, '') + '/api/bux'
@@ -29,6 +30,15 @@ buxApi.interceptors.response.use(
   async (error) => {
     const config = error.config
     const isLogin = String(config?.url || '').includes('/auth/login')
+    // Asosiy AutoHisob tokeni 1 soatda eskiradi — avval uni yangilab, so'rovni qaytaramiz
+    if (error.response?.status === 401 && config && !isLogin && config._usedMainToken && !config._retriedRefresh) {
+      config._retriedRefresh = true
+      const fresh = await refreshAccessToken()
+      if (fresh) {
+        config.headers.Authorization = `Bearer ${fresh}`
+        try { return await buxApi(config) } catch (e) { return Promise.reject(e) }
+      }
+    }
     if (error.response?.status === 401 && config && !isLogin && !config._retriedWithBuxToken) {
       const buxToken = localStorage.getItem('bux_token')
       if (config._usedMainToken && buxToken) {

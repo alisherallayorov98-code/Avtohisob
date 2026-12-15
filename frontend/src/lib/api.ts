@@ -64,6 +64,9 @@ function getOrStartRefresh(): Promise<string | null> {
   return _refreshPromise
 }
 
+/** Modullar (Buxgalteriya) uchun: eskirgan asosiy tokenni yangilash — shu mutex orqali */
+export const refreshAccessToken = getOrStartRefresh
+
 // ── Subscription toast dedup ──────────────────────────────────────────────────
 let _subToastShown = false
 function showSubscriptionToast(msg: string) {
