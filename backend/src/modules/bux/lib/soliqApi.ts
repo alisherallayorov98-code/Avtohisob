@@ -3,6 +3,9 @@
 // (SOLIQ_API_URL, SOLIQ_API_KEY, ixtiyoriy SOLIQ_API_KEY_HEADER — kalit yuboriladigan sarlavha nomi).
 // Javob formatlari turlicha — keng tanlov bilan o'qiladi.
 
+import { mapRegion } from './roamingFactura'
+import { guessRegion } from './addressGuess'
+
 export interface CompanyInfo { tin: string; name: string; address: string | null; oblastCode: string; rayonCode: string }
 
 function unwrap(raw: any): any {
@@ -25,9 +28,14 @@ function pick(o: any, ...keys: string[]): string | null {
   return null
 }
 
-function buildUrl(template: string, tin: string): string {
+function buildUrl(template: string, tin: string, source: 'org' | 'env' | 'none' = 'org'): string {
   let url = template.trim()
-  for (const ph of ['{tin}', '{inn}', '%s', '%25s']) {
+  if (source === 'env') {
+    // Server .env — EkoHisob bilan bir xil shart (soliq.uz remote-access-api): STIR yo'lga, type=full
+    url = /%25s|%s|\{stir\}|\{tin\}/i.test(url) ? url.replace(/%25s|%s|\{stir\}|\{tin\}/i, tin) : url.replace(/\/+$/, '') + '/' + tin
+    return /[?&]type=/.test(url) ? url : url + (url.includes('?') ? '&' : '?') + 'type=full'
+  }
+  for (const ph of ['{tin}', '{inn}', '{stir}', '%s', '%25s']) {
     if (url.includes(ph)) return url.replace(ph, tin)
   }
   const u = new URL(url)
@@ -43,7 +51,7 @@ interface Resolved { url: string; key: string; header: string | null; source: 'o
 export function resolveSoliq(s: SoliqCfg | null): Resolved {
   if (s?.soliqApiUrl && s?.soliqApiKey && !isPlaceholderUrl(String(s.soliqApiUrl)) && !String(s.soliqApiKey).startsWith('demo-')) return { url: String(s.soliqApiUrl).trim(), key: String(s.soliqApiKey).trim(), header: null, source: 'org' }
   const envUrl = (process.env.SOLIQ_API_URL || '').trim()
-  if (envUrl) return { url: envUrl, key: (process.env.SOLIQ_API_KEY || '').trim(), header: (process.env.SOLIQ_API_KEY_HEADER || '').trim() || null, source: 'env' }
+  if (envUrl) return { url: envUrl, key: (process.env.SOLIQ_API_KEY || '').trim(), header: (process.env.SOLIQ_API_KEY_HEADER || '').trim() || 'X-API-KEY', source: 'env' }
   return { url: String(s?.soliqApiUrl || '').trim(), key: String(s?.soliqApiKey || '').trim(), header: null, source: 'none' }
 }
 
@@ -67,6 +75,7 @@ export function isPlaceholderUrl(url: string): boolean {
 export function soliqConfigured(s: SoliqCfg | null): boolean {
   const r = resolveSoliq(s)
   if (r.source === 'none' || !r.url || isPlaceholderUrl(r.url)) return false
+  if (process.env.NODE_ENV === 'production' && /^\s*http:\/\//i.test(r.url)) return false // kalit ochiq http'da ketmasin
   if (r.source === 'org') return !r.key.startsWith('demo-')
   return true // .env: kalitsiz ochiq API ham bo'lishi mumkin
 }
@@ -77,9 +86,12 @@ export async function searchCompanyByTin(tinRaw: string, s: SoliqCfg | null): Pr
   if (!soliqConfigured(s)) return null
   try {
     const cfg = resolveSoliq(s)
-    const r = await fetch(buildUrl(cfg.url, tin), { headers: headers(cfg), signal: AbortSignal.timeout(10000) })
+    const r = await fetch(buildUrl(cfg.url, tin, cfg.source), { headers: headers(cfg), signal: AbortSignal.timeout(10000), redirect: 'error' })
     if (!r.ok) return null
-    const data = unwrap(await r.json().catch(() => null))
+    const raw = await r.json().catch(() => null)
+    const official = parseSoliqFull(raw, tin)
+    if (official) return official
+    const data = unwrap(raw)
     if (!data || typeof data !== 'object') return null
     const name = pick(data, 'name', 'shortName', 'companyName', 'orgName', 'name_uz', 'name_ru', 'nameUz', 'nameRu', 'full_name', 'fullName', 'title', 'label')
     if (!name) return null
@@ -95,6 +107,24 @@ export async function searchCompanyByTin(tinRaw: string, s: SoliqCfg | null): Pr
   }
 }
 
+/**
+ * soliq.uz remote-access-api (type=full) javobi: { company: {tin, name, shortName}, companyBillingAddress:
+ * { region: {name, name_uz_latn}, district: {...}, streetName } }. Viloyat/tuman SOATO kodiga nom bo'yicha.
+ */
+export function parseSoliqFull(raw: any, tin: string): CompanyInfo | null {
+  if (!raw || typeof raw !== 'object' || !raw.company || typeof raw.company !== 'object') return null
+  const co = raw.company, addr = raw.companyBillingAddress || {}
+  const name = pick(co, 'shortName', 'name')
+  if (!name) return null
+  const regionName = pick(addr.region || {}, 'name_uz_latn', 'name', 'name_uz_cyrl', 'name_ru')
+  const districtName = pick(addr.district || {}, 'name_uz_latn', 'name', 'name_uz_cyrl', 'name_ru')
+  const street = pick(addr, 'streetName') || pick(co, 'streetName')
+  const address = [regionName, districtName, street].filter(Boolean).join(', ') || null
+  let { oblastCode, rayonCode } = mapRegion(regionName, districtName)
+  if (!oblastCode && address) { const g = guessRegion(address, '1726'); if (g.matched) { oblastCode = g.oblastCode; rayonCode = g.rayonCode || null } }
+  return { tin: String(co.tin || tin).replace(/\D/g, '') || tin, name, address, oblastCode: oblastCode || '1726', rayonCode: rayonCode || '1' }
+}
+
 /** Sozlamani sinash — holat kodi va javobning boshini qaytaradi (kalit ko'rsatilmaydi) */
 export async function testSoliq(tinRaw: string, s: SoliqCfg) {
   const tin = String(tinRaw || '').replace(/\D/g, '') || '123456789'
@@ -103,7 +133,7 @@ export async function testSoliq(tinRaw: string, s: SoliqCfg) {
   if (!cfg.url) return { ok: false, source, error: "API manzili yo'q — server .env'da SOLIQ_API_URL yoki sozlamada kiriting" }
   if (isPlaceholderUrl(cfg.url)) return { ok: false, source, error: "Bu namuna manzil (haqiqiy server emas) — haqiqiy API manzilini kiriting" }
   try {
-    const r = await fetch(buildUrl(cfg.url, tin), { headers: headers(cfg), signal: AbortSignal.timeout(8000) })
+    const r = await fetch(buildUrl(cfg.url, tin, cfg.source), { headers: headers(cfg), signal: AbortSignal.timeout(8000), redirect: 'error' })
     const text = await r.text()
     let company: CompanyInfo | null = null
     if (r.ok) company = await searchCompanyByTin(tin, s).catch(() => null)

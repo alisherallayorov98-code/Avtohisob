@@ -1,4 +1,4 @@
-import { resolveSoliq, soliqConfigured } from './soliqApi'
+import { resolveSoliq, soliqConfigured, parseSoliqFull } from './soliqApi'
 
 describe('soliqApi — manba tanlash', () => {
   const env = { ...process.env }
@@ -28,5 +28,27 @@ describe('soliqApi — manba tanlash', () => {
   it('.env\'da ham namuna manzil — ulanmagan', () => {
     process.env.SOLIQ_API_URL = 'http://localhost:9/{tin}'
     expect(soliqConfigured({})).toBe(false)
+  })
+})
+
+describe('soliqApi — soliq.uz javobi (type=full)', () => {
+  it('nom, manzil va SOATO kodlari', () => {
+    const r = parseSoliqFull({
+      company: { tin: '300000001', name: '"MISOL SAVDO" MCHJ', shortName: 'MISOL SAVDO' },
+      companyBillingAddress: { region: { name_uz_latn: 'Samarqand viloyati' }, district: { name_uz_latn: 'Urgut tumani' }, streetName: 'Mustaqillik ko\'chasi, 5' },
+    }, '300000001')
+    expect(r).toMatchObject({ tin: '300000001', name: 'MISOL SAVDO' })
+    expect(r!.address).toBe("Samarqand viloyati, Urgut tumani, Mustaqillik ko'chasi, 5")
+    expect(r!.oblastCode).toBe('1718')
+    expect(r!.rayonCode).not.toBe('1')
+  })
+  it('boshqa shakl — null (umumiy o\'quvchiga qoladi)', () => {
+    expect(parseSoliqFull({ name: 'X' }, '1')).toBeNull()
+    expect(parseSoliqFull({ company: {} }, '1')).toBeNull()
+  })
+  it('.env kaliti EkoHisob bilan bir xil X-API-KEY sarlavhasida', () => {
+    process.env.SOLIQ_API_URL = 'https://api.misol.uz/info/%s'
+    delete process.env.SOLIQ_API_KEY_HEADER
+    expect(resolveSoliq({}).header).toBe('X-API-KEY')
   })
 })
