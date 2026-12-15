@@ -4134,6 +4134,7 @@ model BuxInvoice {
   invoiceDate    String // 'YYYY-MM-DD'
   buyerTin       String
   buyerName      String
+  buyerAddress   String? // fakturadagi xaridor manzili — tushirish manzili taklifi
   contractNumber String?
   contractDate   String?
   quantity       Decimal   @db.Decimal(14, 3)

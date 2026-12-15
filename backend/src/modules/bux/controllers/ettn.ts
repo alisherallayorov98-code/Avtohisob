@@ -9,6 +9,8 @@ import { bulkAutoDispatch, isAvailable } from '../lib/splitter'
 import { buildEttnRows, validateAllocations, EttnAllocation, ELEX_SHEET } from '../lib/ettnRows'
 import { buildReport, PACKAGING_LABEL } from '../lib/ttnReport'
 import { Packaging } from '../lib/cargoType'
+import { guessRegion } from '../lib/addressGuess'
+import { searchCompanyByTin, soliqConfigured } from '../lib/soliqApi'
 import { loadSettings } from './settings'
 import { serializeInvoice } from './invoices'
 import { serializeVehicle } from './vehicles'
@@ -60,9 +62,35 @@ export async function planEttn(req: BuxRequest, res: Response, next: NextFunctio
     const vehicles = fleet.map((v: any) => ({ ...serializeVehicle(v) }))
     const { allocations, remainingInvoices } = bulkAutoDispatch(dispatchInput, vehicles, initial, date)
 
-    const tins = [...new Set(invoices.map((i: any) => i.buyerTin))]
+    const tins = [...new Set(invoices.map((i: any) => i.buyerTin))] as string[]
     const customers = await (prisma as any).buxCustomer.findMany({ where: { orgId, tin: { in: tins } } })
     const settings = await loadSettings(orgId)
+
+    // Tushirish manzili taklifi: 1) mijozga saqlangan manzil 2) Soliq bazasi (sozlangan bo'lsa, natija mijozga saqlanadi)
+    // 3) fakturadagi xaridor manzili — viloyat/tuman matndan aniqlanadi, topilmasa korxona viloyati
+    const savedByTin = new Map<string, any[]>(customers.map((c: any) => [c.tin, c.addresses || []]))
+    const soliqByTin = new Map<string, { addressText: string; oblastCode: string; rayonCode: string }>()
+    const missing = tins.filter(t => !(savedByTin.get(t) || []).length)
+    if (missing.length && soliqConfigured(settings)) {
+      await Promise.all(missing.slice(0, 20).map(async tin => {
+        const info = await searchCompanyByTin(tin, settings).catch(() => null)
+        if (!info?.address) return
+        const addr = { addressText: info.address.slice(0, 300), oblastCode: info.oblastCode, rayonCode: info.rayonCode }
+        soliqByTin.set(tin, addr)
+        await upsertCustomer(orgId, tin, info.name, addr, 'soliq').catch(() => null)
+      }))
+    }
+    const suggested: Record<string, { address: { addressText: string; oblastCode: string; rayonCode: string }; source: 'saved' | 'soliq' | 'invoice' | 'none'; exact: boolean }> = {}
+    for (const inv of invoices) {
+      const saved = (savedByTin.get(inv.buyerTin) || [])[0]
+      if (saved) { suggested[inv.id] = { address: saved, source: 'saved', exact: true }; continue }
+      const sq = soliqByTin.get(inv.buyerTin)
+      if (sq) { suggested[inv.id] = { address: sq, source: 'soliq', exact: Boolean(sq.rayonCode && sq.rayonCode !== '1') }; continue }
+      const g = guessRegion(inv.buyerAddress, settings.loadingOblast || '1726')
+      suggested[inv.id] = inv.buyerAddress
+        ? { address: { addressText: inv.buyerAddress, oblastCode: g.oblastCode, rayonCode: g.rayonCode }, source: 'invoice', exact: g.matched === 'district' }
+        : { address: { addressText: '', oblastCode: g.oblastCode, rayonCode: '' }, source: 'none', exact: false }
+    }
     res.json({
       success: true,
       data: {
@@ -72,6 +100,8 @@ export async function planEttn(req: BuxRequest, res: Response, next: NextFunctio
         remaining: remainingInvoices,
         vehicles: vehicles.map((v: any) => ({ ...v, available: isAvailable(v, date), tripsToday: initial[v.id] || 0 })),
         addresses: Object.fromEntries(customers.map((c: any) => [c.tin, c.addresses || []])),
+        suggested,
+        soliqEnabled: soliqConfigured(settings),
         loading: { oblastCode: settings.loadingOblast, rayonCode: settings.loadingRayon, addressText: settings.loadingAddress },
       },
     })

@@ -3,7 +3,7 @@
 import { Response, NextFunction } from 'express'
 import { prisma } from '../../../lib/prisma'
 import { BuxRequest } from '../middleware/buxAuth'
-import { testSoliq } from '../lib/soliqApi'
+import { testSoliq, soliqConfigured } from '../lib/soliqApi'
 import { classifyInvoices } from '../lib/invoiceDedupe'
 import { digitsOnly, num, uzToday, DAY_RE } from '../lib/buxCommon'
 
@@ -18,7 +18,7 @@ export async function getSettings(req: BuxRequest, res: Response, next: NextFunc
   try {
     const s = await loadSettings(req.buxUser!.orgId)
     const { soliqApiKey, ...rest } = s
-    res.json({ success: true, data: { ...rest, deliveryCostPerKm: num(s.deliveryCostPerKm), hasSoliqKey: Boolean(soliqApiKey) } })
+    res.json({ success: true, data: { ...rest, deliveryCostPerKm: num(s.deliveryCostPerKm), hasSoliqKey: Boolean(soliqApiKey), soliqUsable: soliqConfigured(s) } })
   } catch (err) { next(err) }
 }
 
@@ -84,8 +84,11 @@ export async function importDesktop(req: BuxRequest, res: Response, next: NextFu
     if (!cur.loadingAddress && ps.loadingAddress) setData.loadingAddress = clip(ps.loadingAddress)
     if (ps.loadingOblast && (!cur.loadingAddress)) { setData.loadingOblast = String(ps.loadingOblast); setData.loadingRayon = String(ps.loadingRayon || '1') }
     if (ps.deliveryCostPerKm && num(cur.deliveryCostPerKm) === 1) setData.deliveryCostPerKm = num(ps.deliveryCostPerKm)
-    if (!cur.soliqApiUrl && ps.soliqApiUrl && !String(ps.soliqApiUrl).includes('example.com')) setData.soliqApiUrl = clip(ps.soliqApiUrl, 500)
-    if (!cur.soliqApiKey && ps.soliqApiKey && !String(ps.soliqApiKey).startsWith('demo-')) setData.soliqApiKey = clip(ps.soliqApiKey, 500)
+    // Desktop'dagi namuna manzil (my-api.soliq.local, example.com) ishlamaydi — ko'chirilmaydi
+    if (!cur.soliqApiUrl && ps.soliqApiUrl && soliqConfigured({ soliqApiUrl: ps.soliqApiUrl, soliqApiKey: ps.soliqApiKey })) {
+      setData.soliqApiUrl = clip(ps.soliqApiUrl, 500)
+      if (!cur.soliqApiKey) setData.soliqApiKey = clip(ps.soliqApiKey, 500)
+    }
     if (Object.keys(setData).length) await (prisma as any).buxSettings.upsert({ where: { orgId }, create: { orgId, ...setData }, update: setData })
 
     // Mashinalar
@@ -143,7 +146,7 @@ export async function importDesktop(req: BuxRequest, res: Response, next: NextFu
         data: {
           orgId, source: 'import', roamingId: inv.roamingId || null, didoxId: inv.didoxId || null,
           invoiceNumber: String(inv.invoiceNumber).slice(0, 60), invoiceDate: String(inv.invoiceDate || uzToday()).slice(0, 10),
-          buyerTin: digitsOnly(inv.buyerTin), buyerName: String(inv.buyerName || '').slice(0, 250),
+          buyerTin: digitsOnly(inv.buyerTin), buyerName: String(inv.buyerName || '').slice(0, 250), buyerAddress: clip(inv.buyerAddress),
           contractNumber: clip(inv.contractNumber, 60), contractDate: clip(inv.contractDate, 10),
           quantity: num(inv.quantity), totalSum: num(inv.totalSum), packaging: ['bag', 'bulk'].includes(inv.packaging) ? inv.packaging : null,
           items: Array.isArray(inv.items) ? inv.items : [], written: written.has(inv.id), writtenAt: written.has(inv.id) ? new Date() : null,

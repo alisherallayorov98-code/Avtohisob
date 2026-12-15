@@ -121,6 +121,10 @@ export async function uploadInvoices(req: BuxRequest, res: Response, next: NextF
       const p = parsed[i], st = statuses[i]
       const brief = { invoiceNumber: p.invoiceNumber, invoiceDate: p.invoiceDate, buyerName: p.buyerName, quantity: p.quantity, fileName: p.fileName }
       if (st.status === 'batch') { result.duplicates++; continue }
+      // Avval manzilsiz saqlangan faktura qayta yuklansa — manzil to'ldiriladi
+      if (st.existingId && p.buyerAddress) {
+        await (prisma as any).buxInvoice.updateMany({ where: { orgId, id: st.existingId, buyerAddress: null }, data: { buyerAddress: p.buyerAddress.slice(0, 300) } })
+      }
       if (st.status === 'pending') { result.pending.push(brief); continue }
       if (st.status === 'written') { result.written.push(brief); continue }
       const items = p.items.map((it: any) => ({ ...it, packaging: it.packaging === 'unknown' ? null : it.packaging }))
@@ -128,7 +132,7 @@ export async function uploadInvoices(req: BuxRequest, res: Response, next: NextF
         data: {
           orgId, source: 'pdf', roamingId: p.roamingId || null, didoxId: p.didoxId || null,
           invoiceNumber: p.invoiceNumber.slice(0, 60), invoiceDate: p.invoiceDate || uzToday(),
-          buyerTin: p.buyerTin, buyerName: (p.buyerName || '').slice(0, 250),
+          buyerTin: p.buyerTin, buyerName: (p.buyerName || '').slice(0, 250), buyerAddress: (p.buyerAddress || '').slice(0, 300) || null,
           contractNumber: p.contractNumber || null, contractDate: p.contractDate || null,
           quantity: p.quantity, totalSum: p.totalSum, packaging: null, items,
           fileName: p.fileName.slice(0, 250), createdById: userId,
@@ -165,6 +169,7 @@ function manualData(b: any) {
   if (quantity <= 0) throw new BuxError("Miqdor (tonna) 0 dan katta bo'lishi kerak")
   return {
     invoiceNumber, invoiceDate, buyerTin, buyerName: String(b.buyerName || '').trim().slice(0, 250),
+    buyerAddress: String(b.buyerAddress || '').trim().slice(0, 300) || null,
     contractNumber: String(b.contractNumber || '').trim().slice(0, 60) || null,
     contractDate: DAY_RE.test(String(b.contractDate || '')) ? b.contractDate : null,
     quantity: Math.round(quantity * 1000) / 1000,

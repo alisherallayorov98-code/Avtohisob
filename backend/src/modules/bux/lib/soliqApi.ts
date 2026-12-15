@@ -41,8 +41,16 @@ function headers(key: string): Record<string, string> {
   return h
 }
 
+/** Namuna/ichki manzillar (desktop'dagi my-api.soliq.local, example.com) — haqiqiy API emas */
+export function isPlaceholderUrl(url: string): boolean {
+  try {
+    const host = new URL(url.replace(/\{(tin|inn)\}|%25s|%s/g, '1')).hostname.toLowerCase()
+    return host.endsWith('.local') || host === 'localhost' || host.endsWith('example.com') || host.endsWith('.test')
+  } catch { return true }
+}
+
 export function soliqConfigured(s: { soliqApiUrl?: string | null; soliqApiKey?: string | null } | null): boolean {
-  return Boolean(s?.soliqApiUrl && s?.soliqApiKey && !String(s.soliqApiKey).startsWith('demo-'))
+  return Boolean(s?.soliqApiUrl && s?.soliqApiKey && !String(s.soliqApiKey).startsWith('demo-') && !isPlaceholderUrl(String(s.soliqApiUrl)))
 }
 
 export async function searchCompanyByTin(tinRaw: string, s: { soliqApiUrl?: string | null; soliqApiKey?: string | null } | null): Promise<CompanyInfo | null> {
@@ -72,6 +80,7 @@ export async function searchCompanyByTin(tinRaw: string, s: { soliqApiUrl?: stri
 export async function testSoliq(tinRaw: string, s: { soliqApiUrl?: string | null; soliqApiKey?: string | null }) {
   const tin = String(tinRaw || '').replace(/\D/g, '') || '123456789'
   if (!s.soliqApiUrl) return { ok: false, error: 'API manzili kiritilmagan' }
+  if (isPlaceholderUrl(s.soliqApiUrl)) return { ok: false, error: "Bu namuna manzil (haqiqiy server emas) — Soliq/Didox'dan olingan haqiqiy API manzilini kiriting" }
   try {
     const r = await fetch(buildUrl(s.soliqApiUrl, tin), { headers: headers(String(s.soliqApiKey || '').trim()), signal: AbortSignal.timeout(8000) })
     const text = await r.text()

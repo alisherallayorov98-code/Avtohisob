@@ -95,11 +95,11 @@ yadrolar `lib/`: `invoiceText.ts` (Didox/Roaming PDF matni → faktura; pdf-pars
 (Roaming ID yoki STIR+raqam+sana), `cargoType.ts` (qopli/sochma), `splitter.ts` (`bulkAutoDispatch` — sig'im, kunlik reys
 limiti, ta'mir `pausedUntil`, mijoz mashinasi `customerTin`, eng kam reysliga ustunlik), `ettnRows.ts` (ELEX/Didox import
 Excel qatorlari, shablon `elexTemplate.json`, masofa SOATO viloyat jadvali, km narxi faqat yollangan mashinaga),
-`ttnReport.ts`. Generate: fayl `bux_ettn_batches`da saqlanadi, reyslar `bux_trips` (kunlik limit shu bo'yicha),
+`ttnReport.ts`, `addressGuess.ts` (manzil matnidan viloyat/tuman — faqat aniq "tumani/shahri/viloyati" bilan). Tushirish manzili taklifi: saqlangan → Soliq API → fakturadagi xaridor manzili (`buyerAddress`). Generate: fayl `bux_ettn_batches`da saqlanadi, reyslar `bux_trips` (kunlik limit shu bo'yicha),
 faktura `written`; fayl bekor qilinsa reyslar o'chadi, faktura qayta "kutilmoqda". Mashinalar ro'yxati ALOHIDA
 (`bux_vehicles`, AutoHisob avtoparkidan import tugmasi). Desktop `db.json` importi — Sozlamalar.
 Menyudan olingan (sahifa/route qolgan): Zakazlar (`/savdo/orders`), Smena tarixi (Kassa sahifasidagi tugma orqali).
-Jami 1960 test (butun backend), `cd backend && npm test`.
+Jami 1965 test (butun backend), `cd backend && npm test`.
 **To'lov yozish yagona yadrosi**: `modules/ekohisob/services/paymentService.ts` (`recordEkoPayment`) —
 veb (`controllers/payments.ts`) ham, Telegram dala-boti (`services/ekoFieldBot.ts`) ham SHU
 funksiyani chaqiradi. Ichida: FIFO taqsimot, bitta tranzaksiya, talon yopish, kvitansiya,

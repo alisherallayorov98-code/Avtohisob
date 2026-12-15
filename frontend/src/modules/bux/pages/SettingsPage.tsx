@@ -6,7 +6,7 @@ import buxApi, { errMsg } from '../lib/buxApi'
 import { Card, PageHeader, Button, Input, Field, Modal, Spinner } from '../ui/kit'
 import AddressPicker, { Address } from '../ui/AddressPicker'
 
-interface S { companyName: string | null; companyTin: string | null; loadingOblast: string; loadingRayon: string; loadingAddress: string | null; deliveryCostPerKm: number; soliqApiUrl: string | null; hasSoliqKey: boolean }
+interface S { companyName: string | null; companyTin: string | null; loadingOblast: string; loadingRayon: string; loadingAddress: string | null; deliveryCostPerKm: number; soliqApiUrl: string | null; hasSoliqKey: boolean; soliqUsable: boolean }
 
 function Section({ icon, title, text, children }: { icon: React.ReactNode; title: string; text: string; children: React.ReactNode }) {
   return (
@@ -75,6 +75,11 @@ export default function SettingsPage() {
 
       <Section icon={<KeyRound className="w-5 h-5" />} title="Soliq API" text="STIR bo'yicha mijoz nomi va manzilini avtomatik topish uchun (ixtiyoriy).">
         <div className="grid gap-4">
+          {data?.soliqApiUrl && !data.soliqUsable && (
+            <div className="rounded-xl bg-amber-50 ring-1 ring-amber-200 p-3 text-sm text-amber-800">
+              Saqlangan manzil haqiqiy server emas (desktop dasturdagi namuna) — Soliq qidiruvi o'chiq. Manzillar fakturadan va saqlangan mijozlardan olinadi.
+            </div>
+          )}
           <Field label="API manzili"><Input value={f.soliqApiUrl} onChange={e => setF({ ...f, soliqApiUrl: e.target.value })} placeholder="https://…" /></Field>
           <Field label="API kalit" hint={data?.hasSoliqKey ? "Kalit saqlangan. Yangisini kiritsangiz almashtiriladi." : 'Kalit kiritilmagan'}>
             <Input type="password" value={f.soliqApiKey} onChange={e => setF({ ...f, soliqApiKey: e.target.value })} placeholder={data?.hasSoliqKey ? '••••••••••••' : ''} autoComplete="new-password" />
@@ -85,7 +90,7 @@ export default function SettingsPage() {
             {testRes && (
               <p className={`text-sm flex items-center gap-1.5 pb-2 ${testRes.ok ? 'text-emerald-600' : 'text-rose-600'}`}>
                 {testRes.ok ? <CheckCircle2 className="w-4 h-4" /> : <XCircle className="w-4 h-4" />}
-                {testRes.ok ? 'Ulandi' : 'Ulanmadi'}{testRes.status ? ` (HTTP ${testRes.status})` : ''}{testRes.preview ? ` — ${String(testRes.preview).slice(0, 80)}` : ''}
+                {testRes.ok ? 'Ulandi' : 'Ulanmadi'}{testRes.status ? ` (HTTP ${testRes.status})` : ''}{testRes.error ? ` — ${testRes.error}` : testRes.preview ? ` — ${String(testRes.preview).slice(0, 80)}` : ''}
               </p>
             )}
           </div>

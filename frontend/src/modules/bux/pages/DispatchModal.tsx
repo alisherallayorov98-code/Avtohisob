@@ -18,6 +18,15 @@ interface Plan {
   remaining: { invoiceId: string; packaging?: string; remainingQty: number; reason?: string }[]
   vehicles: PlanVehicle[]
   addresses: Record<string, Address[]>
+  suggested: Record<string, { address: Address; source: 'saved' | 'soliq' | 'invoice' | 'none'; exact: boolean }>
+  soliqEnabled: boolean
+}
+
+const SOURCE_BADGE: Record<string, { label: string; cls: string }> = {
+  saved: { label: 'Saqlangan manzil', cls: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },
+  soliq: { label: 'Soliq bazasidan', cls: 'bg-sky-50 text-sky-700 ring-sky-200' },
+  invoice: { label: 'Fakturadan olindi', cls: 'bg-indigo-50 text-indigo-700 ring-indigo-200' },
+  none: { label: 'Manzil topilmadi', cls: 'bg-amber-50 text-amber-700 ring-amber-200' },
 }
 interface Row { key: string; invoiceId: string; vehicleId: string; quantity: string; packaging: string }
 
@@ -49,8 +58,8 @@ export default function DispatchModal({ invoiceIds, onClose }: { invoiceIds: str
       setAddr(prev => {
         const next = { ...prev }
         for (const inv of p.invoices) if (!next[inv.id]) {
-          const saved = p.addresses[inv.buyerTin]?.[0]
-          next[inv.id] = saved ? { oblastCode: saved.oblastCode, rayonCode: saved.rayonCode, addressText: saved.addressText } : emptyAddress()
+          const sug = p.suggested?.[inv.id]?.address
+          next[inv.id] = sug ? { oblastCode: sug.oblastCode, rayonCode: sug.rayonCode, addressText: sug.addressText } : emptyAddress()
         }
         return next
       })
@@ -162,6 +171,8 @@ export default function DispatchModal({ invoiceIds, onClose }: { invoiceIds: str
             const full = Math.abs(sum - inv.quantity) <= 0.001
             const rem = plan.remaining.filter(x => x.invoiceId === inv.id)
             const saved = plan.addresses[inv.buyerTin] || []
+            const sug = plan.suggested?.[inv.id]
+            const cur = addr[inv.id]
             return (
               <div key={inv.id} className={cx('rounded-2xl ring-1 overflow-hidden', over ? 'ring-rose-200' : 'ring-slate-200')}>
                 <div className="px-4 py-3 bg-slate-50/80 flex flex-col lg:flex-row lg:items-center gap-3 justify-between">
@@ -243,7 +254,10 @@ export default function DispatchModal({ invoiceIds, onClose }: { invoiceIds: str
 
                   <div className="pt-3 border-t border-dashed border-slate-200">
                     <div className="flex items-center justify-between gap-2 mb-2">
-                      <span className="text-[13px] font-medium text-slate-700 inline-flex items-center gap-1.5"><MapPin className="w-4 h-4 text-indigo-500" /> Tushirish manzili</span>
+                      <span className="text-[13px] font-medium text-slate-700 inline-flex flex-wrap items-center gap-1.5"><MapPin className="w-4 h-4 text-indigo-500" /> Tushirish manzili
+                        {sug && <Badge className={SOURCE_BADGE[sug.source].cls}>{SOURCE_BADGE[sug.source].label}</Badge>}
+                        {cur && !cur.rayonCode && <span className="text-xs font-normal text-amber-600">— tumanni tanlang (keyingi safar o'zi chiqadi)</span>}
+                      </span>
                       {saved.length > 1 && (
                         <Select className="h-8 w-auto max-w-xs text-xs" value="" onChange={e => { const s = saved[Number(e.target.value)]; if (s) setAddr(a => ({ ...a, [inv.id]: { ...s } })) }}>
                           <option value="">Saqlangan manzillar ({saved.length})</option>

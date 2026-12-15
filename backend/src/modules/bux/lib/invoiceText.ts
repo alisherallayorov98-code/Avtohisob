@@ -22,6 +22,8 @@ export interface ParsedInvoice {
   invoiceDate: string
   buyerTin: string
   buyerName: string
+  /** Fakturadagi xaridor manzili (yuridik) — tushirish manzili taklifi uchun */
+  buyerAddress: string
   contractNumber: string
   contractDate: string
   quantity: number
@@ -64,11 +66,13 @@ export function parseInvoiceText(raw: string): ParsedInvoice {
     || text.match(/(\d{2}\.\d{2}\.\d{4})\s*даги\s*(\d+)-сонли/i)
   if (head) { invoiceDate = toIso(head[1]); invoiceNumber = head[2] }
 
-  const buyerTin = text.match(/Сотиб олувчининг СТИР[\s\S]*?(\d{9})/i)?.[1] ?? ''
+  // Jismoniy shaxs xaridorda STIR o'rniga 14 xonali JShShIR bo'ladi
+  const buyerTin = text.match(/Сотиб олувчининг (?:СТИР|ЖШШИР)[\s\S]*?(\d{14}|\d{9})/i)?.[1] ?? ''
   const buyerName = (text.match(/Сотиб олувчи\s*:\s*"?([^"\n\r]+)"?/i)?.[1] ?? '').trim()
   const contract = text.match(/(\d{2}\.\d{2}\.\d{4})\s*даги\s*(\S+)-сонли\s*шартномага/i)
 
   const lines = text.split('\n')
+  const buyerAddress = findBuyerAddress(lines)
   const items: ParsedItem[] = []
   let totalQuantity = 0
   let totalSum = 0
@@ -110,10 +114,26 @@ export function parseInvoiceText(raw: string): ParsedInvoice {
     invoiceDate,
     buyerTin,
     buyerName,
+    buyerAddress,
     contractNumber: contract?.[2] ?? '',
     contractDate: contract ? toIso(contract[1]) : '',
     quantity: Math.round(totalQuantity * 1000) / 1000,
     totalSum: Math.round(totalSum * 100) / 100,
     items,
   }
+}
+
+/** "Сотиб олувчи: ..." dan keyingi "Манзил: ..." (davomi keyingi qatorda bo'lishi mumkin) */
+function findBuyerAddress(lines: string[]): string {
+  const at = lines.findIndex(l => /Сотиб олувчи\s*:/i.test(l))
+  if (at < 0) return ''
+  for (let i = at + 1; i < Math.min(at + 5, lines.length); i++) {
+    const m = lines[i].match(/^\s*Манзил\s*:\s*(.*)$/i)
+    if (!m) continue
+    let addr = m[1].trim()
+    const next = (lines[i + 1] || '').trim()
+    if (next && !next.includes(':') && !/Сотиб|Етказиб|СТИР|ЖШШИР|рақам|Банк|МФО|ҚҚС/i.test(next)) addr += ' ' + next
+    return addr.replace(/\s+/g, ' ').replace(/[,\s]+$/, '').slice(0, 300)
+  }
+  return ''
 }
