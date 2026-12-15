@@ -1,0 +1,156 @@
+import { useEffect, useRef, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import toast from 'react-hot-toast'
+import { Settings, Building2, MapPin, KeyRound, HardDriveDownload, CheckCircle2, XCircle, Upload, Save, Loader2 } from 'lucide-react'
+import buxApi, { errMsg } from '../lib/buxApi'
+import { Card, PageHeader, Button, Input, Field, Modal, Spinner } from '../ui/kit'
+import AddressPicker, { Address } from '../ui/AddressPicker'
+
+interface S { companyName: string | null; companyTin: string | null; loadingOblast: string; loadingRayon: string; loadingAddress: string | null; deliveryCostPerKm: number; soliqApiUrl: string | null; hasSoliqKey: boolean }
+
+function Section({ icon, title, text, children }: { icon: React.ReactNode; title: string; text: string; children: React.ReactNode }) {
+  return (
+    <Card className="p-6">
+      <div className="grid lg:grid-cols-[260px_1fr] gap-6">
+        <div>
+          <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100 flex items-center justify-center mb-3">{icon}</div>
+          <p className="font-semibold text-slate-900">{title}</p>
+          <p className="text-sm text-slate-500 mt-1 leading-relaxed">{text}</p>
+        </div>
+        <div>{children}</div>
+      </div>
+    </Card>
+  )
+}
+
+export default function SettingsPage() {
+  const qc = useQueryClient()
+  const { data, isLoading } = useQuery<S>({ queryKey: ['bux', 'settings'], queryFn: async () => (await buxApi.get('/settings')).data.data })
+  const [f, setF] = useState({ companyName: '', companyTin: '', deliveryCostPerKm: '1', soliqApiUrl: '', soliqApiKey: '' })
+  const [loading, setLoading] = useState<Address>({ oblastCode: '1726', rayonCode: '', addressText: '' })
+  const [saving, setSaving] = useState(false)
+  const [testTin, setTestTin] = useState('')
+  const [testRes, setTestRes] = useState<any>(null)
+  const [testing, setTesting] = useState(false)
+
+  useEffect(() => {
+    if (!data) return
+    setF({ companyName: data.companyName || '', companyTin: data.companyTin || '', deliveryCostPerKm: String(data.deliveryCostPerKm ?? 1), soliqApiUrl: data.soliqApiUrl || '', soliqApiKey: '' })
+    setLoading({ oblastCode: data.loadingOblast || '1726', rayonCode: data.loadingRayon || '', addressText: data.loadingAddress || '' })
+  }, [data])
+
+  async function save() {
+    setSaving(true)
+    try {
+      await buxApi.put('/settings', { ...f, deliveryCostPerKm: Number(f.deliveryCostPerKm), loadingOblast: loading.oblastCode, loadingRayon: loading.rayonCode, loadingAddress: loading.addressText })
+      toast.success('Sozlamalar saqlandi'); setF(x => ({ ...x, soliqApiKey: '' })); qc.invalidateQueries({ queryKey: ['bux'] })
+    } catch (err) { toast.error(errMsg(err)) } finally { setSaving(false) }
+  }
+
+  async function test() {
+    setTesting(true); setTestRes(null)
+    try { setTestRes((await buxApi.post('/settings/soliq-test', { tin: testTin })).data.data) }
+    catch (err) { toast.error(errMsg(err)) } finally { setTesting(false) }
+  }
+
+  if (isLoading) return <Spinner />
+  return (
+    <div className="bux-rise space-y-5">
+      <PageHeader title="Sozlamalar" icon={<Settings className="w-5 h-5" />} subtitle="Korxona, yuklash manzili va integratsiyalar"
+        actions={<Button variant="primary" icon={<Save className="w-4 h-4" />} loading={saving} onClick={save}>Saqlash</Button>} />
+
+      <Section icon={<Building2 className="w-5 h-5" />} title="Korxona" text="Yuk jo'natuvchi korxona ma'lumotlari">
+        <div className="grid sm:grid-cols-[1fr_220px] gap-4">
+          <Field label="Korxona nomi"><Input value={f.companyName} onChange={e => setF({ ...f, companyName: e.target.value })} placeholder='"DAVR-SU" MCHJ' /></Field>
+          <Field label="STIR"><Input value={f.companyTin} onChange={e => setF({ ...f, companyTin: e.target.value.replace(/\D/g, '').slice(0, 9) })} inputMode="numeric" /></Field>
+        </div>
+      </Section>
+
+      <Section icon={<MapPin className="w-5 h-5" />} title="Yuklash manzili" text="Har bir ETTN'da yuk ortiladigan joy (zavod, ombor). Masofa shu viloyatdan hisoblanadi.">
+        <AddressPicker value={loading} onChange={setLoading} />
+        <Field label="Yollangan mashina uchun 1 km narxi (so'm)" hint="Faqat “yollangan” mashinalar TTN'ida yoziladi" className="mt-4 max-w-xs">
+          <Input type="number" min={0} value={f.deliveryCostPerKm} onChange={e => setF({ ...f, deliveryCostPerKm: e.target.value })} />
+        </Field>
+      </Section>
+
+      <Section icon={<KeyRound className="w-5 h-5" />} title="Soliq API" text="STIR bo'yicha mijoz nomi va manzilini avtomatik topish uchun (ixtiyoriy).">
+        <div className="grid gap-4">
+          <Field label="API manzili"><Input value={f.soliqApiUrl} onChange={e => setF({ ...f, soliqApiUrl: e.target.value })} placeholder="https://…" /></Field>
+          <Field label="API kalit" hint={data?.hasSoliqKey ? "Kalit saqlangan. Yangisini kiritsangiz almashtiriladi." : 'Kalit kiritilmagan'}>
+            <Input type="password" value={f.soliqApiKey} onChange={e => setF({ ...f, soliqApiKey: e.target.value })} placeholder={data?.hasSoliqKey ? '••••••••••••' : ''} autoComplete="new-password" />
+          </Field>
+          <div className="flex flex-wrap items-end gap-2 p-3 rounded-xl bg-slate-50 ring-1 ring-slate-200">
+            <Field label="Tekshirish (STIR)" className="w-48"><Input value={testTin} onChange={e => setTestTin(e.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="9 xonali" /></Field>
+            <Button loading={testing} disabled={testTin.length !== 9} onClick={test}>Ulanishni tekshirish</Button>
+            {testRes && (
+              <p className={`text-sm flex items-center gap-1.5 pb-2 ${testRes.ok ? 'text-emerald-600' : 'text-rose-600'}`}>
+                {testRes.ok ? <CheckCircle2 className="w-4 h-4" /> : <XCircle className="w-4 h-4" />}
+                {testRes.ok ? 'Ulandi' : 'Ulanmadi'}{testRes.status ? ` (HTTP ${testRes.status})` : ''}{testRes.preview ? ` — ${String(testRes.preview).slice(0, 80)}` : ''}
+              </p>
+            )}
+          </div>
+          <p className="text-xs text-slate-500">Saqlangandan keyin tekshiring — test saqlangan sozlamalar bilan bajariladi.</p>
+        </div>
+      </Section>
+
+      <DesktopImport />
+    </div>
+  )
+}
+
+function DesktopImport() {
+  const qc = useQueryClient()
+  const ref = useRef<HTMLInputElement>(null)
+  const [file, setFile] = useState<File | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [profiles, setProfiles] = useState<{ id: string; name: string }[] | null>(null)
+  const [result, setResult] = useState<any>(null)
+
+  async function run(f: File, profileId?: string) {
+    setBusy(true)
+    const fd = new FormData()
+    fd.append('file', f)
+    if (profileId) fd.append('profileId', profileId)
+    try {
+      const res = await buxApi.post('/settings/import-desktop', fd)
+      setResult(res.data.data); setProfiles(null); qc.invalidateQueries({ queryKey: ['bux'] })
+    } catch (err: any) {
+      if (err?.response?.status === 409 && err.response.data?.profiles) setProfiles(err.response.data.profiles)
+      else toast.error(errMsg(err))
+    } finally { setBusy(false); if (ref.current) ref.current.value = '' }
+  }
+
+  return (
+    <Section icon={<HardDriveDownload className="w-5 h-5" />} title="Desktop AvtoETTN'dan ko'chirish" text="Kompyuterdagi dasturning db.json faylidan mashinalar, mijozlar, fakturalar va reyslar tarixi bir marta import qilinadi. Takrorlar o'tkazib yuboriladi.">
+      <input ref={ref} type="file" accept=".json,application/json" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) { setFile(f); run(f) } }} />
+      <div className="rounded-xl ring-1 ring-dashed ring-slate-300 bg-slate-50/60 p-5 flex flex-col sm:flex-row sm:items-center gap-4">
+        <div className="flex-1 text-sm text-slate-600 leading-relaxed">
+          Fayl odatda shu joyda: <code className="px-1.5 py-0.5 rounded bg-white ring-1 ring-slate-200 text-xs">%APPDATA%\avtottn\db.json</code>
+          <p className="text-xs text-slate-500 mt-1">Windows: Win+R → <b>%APPDATA%\avtottn</b> → Enter</p>
+        </div>
+        <Button variant="primary" loading={busy} icon={<Upload className="w-4 h-4" />} onClick={() => ref.current?.click()}>db.json tanlash</Button>
+      </div>
+      {result && (
+        <div className="mt-4 rounded-xl bg-emerald-50 ring-1 ring-emerald-200 p-4 bux-pop">
+          <p className="font-medium text-emerald-800 flex items-center gap-2"><CheckCircle2 className="w-4 h-4" /> Import yakunlandi{result.profile ? ` — ${result.profile}` : ''}</p>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-3 text-sm">
+            {[['Mashina', result.vehicles], ['Mijoz', result.customers], ['Faktura', result.invoices], ['Reys', result.trips], ["O'tkazildi", result.skipped]].map(([k, v]) => (
+              <div key={k} className="rounded-lg bg-white/70 px-3 py-2"><p className="text-lg font-semibold text-slate-900 tabular-nums">{v}</p><p className="text-xs text-slate-500">{k}</p></div>
+            ))}
+          </div>
+        </div>
+      )}
+      <Modal open={!!profiles} onClose={() => setProfiles(null)} size="sm" title="Qaysi kompaniyani import qilamiz?" subtitle="Faylda bir nechta kompaniya profili bor">
+        <div className="space-y-2">
+          {profiles?.map(p => (
+            <button key={p.id} disabled={busy} onClick={() => file && run(file, p.id)}
+              className="w-full flex items-center justify-between px-4 py-3 rounded-xl ring-1 ring-slate-200 hover:ring-indigo-300 hover:bg-indigo-50/50 text-left transition-all">
+              <span className="font-medium text-slate-800">{p.name || p.id}</span>
+              {busy ? <Loader2 className="w-4 h-4 animate-spin text-slate-400" /> : <span className="text-xs text-indigo-600">Tanlash →</span>}
+            </button>
+          ))}
+        </div>
+      </Modal>
+    </Section>
+  )
+}

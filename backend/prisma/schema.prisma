@@ -4041,3 +4041,153 @@ model WorkmonSetting {
 
   @@map("workmon_settings")
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// BUXGALTERIYA moduli (alohida kirish, Savdo patternida). 1-bo'limcha — ETTN
+// (AvtoETTN desktop ilovasidan ko'chirilgan): Didox PDF fakturalar → mashinalarga
+// taqsimlash → ELEX/Didox TTN Excel. Hisob yadrolari modules/bux/lib/.
+// ═══════════════════════════════════════════════════════════════════════════════
+
+model BuxUser {
+  id           String   @id @default(uuid())
+  email        String
+  passwordHash String
+  fullName     String
+  role         String   @default("accountant") // admin | accountant | viewer
+  isActive     Boolean  @default(true)
+  // Asosiy AutoHisob admini kirganda yoziladigan soya yozuv (savdo_users.isMirror kabi)
+  isMirror     Boolean  @default(false)
+  orgId        String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([email, orgId])
+  @@index([orgId])
+  @@map("bux_users")
+}
+
+model BuxSettings {
+  id                String   @id @default(uuid())
+  orgId             String   @unique
+  companyName       String?
+  companyTin        String?
+  loadingOblast     String   @default("1726")
+  loadingRayon      String   @default("13")
+  loadingAddress    String?
+  deliveryCostPerKm Decimal  @default(1) @db.Decimal(12, 2)
+  soliqApiUrl       String?
+  soliqApiKey       String?
+  updatedAt         DateTime @updatedAt
+
+  @@map("bux_settings")
+}
+
+model BuxVehicle {
+  id              String   @id @default(uuid())
+  orgId           String
+  plateNumber     String
+  vehicleModel    String?
+  trailerPlate    String?
+  trailerModel    String?
+  driverName      String?
+  driverPinfl     String?
+  driverPhone     String?
+  maxCapacity     Decimal  @db.Decimal(10, 3) // tonna
+  maxDailyTrips   Int      @default(2)
+  cargoType       String   @default("any") // any | bag | bulk (sementovoz)
+  ownerType       String   @default("own") // own | third_party (yollangan — 1 km narxi yoziladi)
+  customerTin     String? // mijozning o'z mashinasi — faqat shu STIR fakturalarida
+  carrierName     String?
+  carrierTin      String?
+  isActive        Boolean  @default(true)
+  pausedUntil     String? // 'YYYY-MM-DD' — shu kungacha ta'mirda
+  sourceVehicleId String? // AutoHisob vehicles.id dan olib kelingan bo'lsa
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([orgId])
+  @@map("bux_vehicles")
+}
+
+model BuxCustomer {
+  id        String   @id @default(uuid())
+  orgId     String
+  tin       String
+  name      String
+  // [{ addressText, oblastCode, rayonCode }] — birinchisi standart tushirish manzili
+  addresses Json     @default("[]")
+  source    String   @default("manual") // manual | soliq | invoice | import
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([orgId, tin])
+  @@map("bux_customers")
+}
+
+model BuxInvoice {
+  id             String    @id @default(uuid())
+  orgId          String
+  source         String    @default("pdf") // pdf | manual | import
+  roamingId      String?
+  didoxId        String?
+  invoiceNumber  String
+  invoiceDate    String // 'YYYY-MM-DD'
+  buyerTin       String
+  buyerName      String
+  contractNumber String?
+  contractDate   String?
+  quantity       Decimal   @db.Decimal(14, 3)
+  totalSum       Decimal   @default(0) @db.Decimal(16, 2)
+  packaging      String? // qo'lda: bag | bulk (null — tovar nomidan aniqlanadi)
+  items          Json      @default("[]")
+  fileName       String?
+  written        Boolean   @default(false) // TTN yaratilgan
+  writtenAt      DateTime?
+  createdById    String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([orgId, written])
+  @@index([orgId, roamingId])
+  @@index([orgId, invoiceDate])
+  @@map("bux_invoices")
+}
+
+// Yaratilgan ETTN Excel fayli (qayta yuklab olish uchun) va uning reyslari
+model BuxEttnBatch {
+  id            String   @id @default(uuid())
+  orgId         String
+  fileName      String
+  file          Bytes
+  invoiceCount  Int
+  tripCount     Int
+  totalTons     Decimal  @db.Decimal(14, 3)
+  createdById   String?
+  createdByName String?
+  createdAt     DateTime @default(now())
+
+  @@index([orgId, createdAt])
+  @@map("bux_ettn_batches")
+}
+
+model BuxTrip {
+  id            String   @id @default(uuid())
+  orgId         String
+  batchId       String?
+  date          String // 'YYYY-MM-DD' (O'zbekiston kuni) — kunlik reys limiti shu bo'yicha
+  invoiceId     String
+  invoiceNumber String
+  ttnNumber     String
+  buyerTin      String
+  buyerName     String
+  packaging     String   @default("any")
+  vehicleId     String?
+  plateNumber   String
+  quantity      Decimal  @db.Decimal(14, 3)
+  createdByName String?
+  createdAt     DateTime @default(now())
+
+  @@index([orgId, date])
+  @@index([invoiceId])
+  @@map("bux_trips")
+}

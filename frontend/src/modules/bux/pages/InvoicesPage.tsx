@@ -1,0 +1,257 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSearchParams } from 'react-router-dom'
+import toast from 'react-hot-toast'
+import {
+  FileText, UploadCloud, Plus, Search, Sparkles, CheckCircle2, Clock, MoreHorizontal, Pencil, Trash2, RotateCcw, Check,
+  FileWarning, Copy, X, Loader2,
+} from 'lucide-react'
+import buxApi, { errMsg } from '../lib/buxApi'
+import { fmtDay, tons, money, PACKAGING } from '../lib/format'
+import { Card, PageHeader, Button, Badge, Input, Segmented, Empty, Spinner, Modal, Confirm, cx } from '../ui/kit'
+import { useBuxCan } from '../BuxApp'
+import DispatchModal from './DispatchModal'
+import InvoiceFormModal from './InvoiceFormModal'
+
+interface Invoice {
+  id: string; source: string; invoiceNumber: string; invoiceDate: string; buyerTin: string; buyerName: string
+  contractNumber: string | null; contractDate: string | null; quantity: number; totalSum: number; written: boolean; writtenAt: string | null
+  fileName: string | null; tripCount: number; groups: { packaging: string; quantity: number }[]; items: any[]; packaging: string | null
+}
+interface ListRes { data: Invoice[]; total: number; summary: { pending: number; written: number; pendingTons: number; writtenTons: number } }
+interface UploadRes { added: any[]; pending: any[]; written: any[]; duplicates: number; failed: { fileName: string; reason: string }[] }
+
+export default function InvoicesPage() {
+  const qc = useQueryClient()
+  const can = useBuxCan()
+  const manage = can('ettn.manage')
+  const [params, setParams] = useSearchParams()
+  const [status, setStatus] = useState<'pending' | 'written' | 'all'>((params.get('status') as any) || 'pending')
+  const [q, setQ] = useState('')
+  const [debounced, setDebounced] = useState('')
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [dispatchIds, setDispatchIds] = useState<string[] | null>(null)
+  const [form, setForm] = useState<{ invoice?: Invoice } | null>(null)
+  const [uploading, setUploading] = useState<{ count: number } | null>(null)
+  const [result, setResult] = useState<UploadRes | null>(null)
+  const [dragOver, setDragOver] = useState(false)
+  const [menu, setMenu] = useState<string | null>(null)
+  const [del, setDel] = useState<string[] | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => { const t = setTimeout(() => setDebounced(q.trim()), 300); return () => clearTimeout(t) }, [q])
+  useEffect(() => { if (params.get('upload') === '1') { setParams({}, { replace: true }); setTimeout(() => fileRef.current?.click(), 50) } }, []) // eslint-disable-line
+  useEffect(() => { setSelected(new Set()) }, [status, debounced])
+  useEffect(() => { const close = () => setMenu(null); window.addEventListener('click', close); return () => window.removeEventListener('click', close) }, [])
+
+  const { data, isLoading } = useQuery<ListRes>({
+    queryKey: ['bux', 'invoices', status, debounced],
+    queryFn: async () => (await buxApi.get('/invoices', { params: { status, q: debounced || undefined, limit: 500 } })).data,
+  })
+  const rows = data?.data || []
+  const sel = useMemo(() => rows.filter(r => selected.has(r.id)), [rows, selected])
+  const selTons = sel.reduce((s, r) => s + r.quantity, 0)
+  const allChecked = rows.length > 0 && rows.every(r => selected.has(r.id))
+
+  async function upload(files: FileList | File[]) {
+    const list = Array.from(files).filter(f => /\.(pdf|zip)$/i.test(f.name))
+    if (!list.length) { toast.error('Faqat PDF yoki ZIP fayllar'); return }
+    const fd = new FormData()
+    list.forEach(f => fd.append('files', f))
+    setUploading({ count: list.length })
+    try {
+      const res = await buxApi.post('/invoices/upload', fd, { timeout: 600000 })
+      setResult(res.data.data)
+      qc.invalidateQueries({ queryKey: ['bux'] })
+      if (res.data.data.added.length) setStatus('pending')
+    } catch (err) { toast.error(errMsg(err, 'Yuklashda xato')) } finally { setUploading(null); if (fileRef.current) fileRef.current.value = '' }
+  }
+
+  async function markWritten(ids: string[], written: boolean) {
+    try {
+      await buxApi.post('/invoices/written', { ids, written })
+      toast.success(written ? 'TTN yozilgan deb belgilandi' : 'Qayta yozish uchun qaytarildi')
+      setSelected(new Set()); qc.invalidateQueries({ queryKey: ['bux'] })
+    } catch (err) { toast.error(errMsg(err)) }
+  }
+
+  async function doDelete() {
+    try {
+      const res = await buxApi.post('/invoices/delete', { ids: del })
+      toast.success(res.data.message)
+      setSelected(new Set()); setDel(null); qc.invalidateQueries({ queryKey: ['bux'] })
+    } catch (err) { toast.error(errMsg(err)) }
+  }
+
+  const toggle = (id: string) => setSelected(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
+
+  return (
+    <div className="bux-rise"
+      onDragOver={e => { if (manage && e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragOver(true) } }}
+      onDragLeave={e => { if (e.currentTarget === e.target) setDragOver(false) }}
+      onDrop={e => { e.preventDefault(); setDragOver(false); if (manage) upload(e.dataTransfer.files) }}>
+      <PageHeader title="Hisob-fakturalar" icon={<FileText className="w-5 h-5" />}
+        subtitle="Didox/Roaming PDF'larini yuklang, tanlang va bitta tugma bilan ETTN yarating"
+        actions={manage && <>
+          <Button icon={<Plus className="w-4 h-4" />} onClick={() => setForm({})}>Qo'lda kiritish</Button>
+          <Button variant="primary" icon={<UploadCloud className="w-4 h-4" />} onClick={() => fileRef.current?.click()}>PDF / ZIP yuklash</Button>
+        </>} />
+      <input ref={fileRef} type="file" multiple accept=".pdf,.zip,application/pdf,application/zip" className="hidden" onChange={e => e.target.files && upload(e.target.files)} />
+
+      {manage && (
+        <button onClick={() => fileRef.current?.click()}
+          className={cx('w-full mb-5 rounded-2xl border-2 border-dashed transition-all flex items-center justify-center gap-4 px-6',
+            rows.length || status !== 'pending' ? 'py-4' : 'py-12',
+            dragOver ? 'border-indigo-400 bg-indigo-50/80 scale-[1.005]' : 'border-slate-200 bg-white/60 hover:border-indigo-300 hover:bg-indigo-50/40')}>
+          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white flex items-center justify-center shadow-lg shadow-indigo-500/25 shrink-0"><UploadCloud className="w-5 h-5" /></div>
+          <div className="text-left">
+            <p className="text-sm font-medium text-slate-800">Fayllarni shu yerga tashlang yoki bosib tanlang</p>
+            <p className="text-xs text-slate-500">PDF hisob-fakturalar yoki ZIP arxiv (ichma-ich ZIP ham) · takrorlar avtomatik aniqlanadi</p>
+          </div>
+        </button>
+      )}
+
+      <Card>
+        <div className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100">
+          <Segmented value={status} onChange={setStatus} options={[
+            { value: 'pending', label: <span className="inline-flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" /> Kutilmoqda <span className="text-xs text-slate-400 tabular-nums">{data?.summary.pending ?? ''}</span></span> },
+            { value: 'written', label: <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5" /> Yozilgan <span className="text-xs text-slate-400 tabular-nums">{data?.summary.written ?? ''}</span></span> },
+            { value: 'all', label: 'Hammasi' },
+          ]} />
+          <div className="relative md:w-80">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Input value={q} onChange={e => setQ(e.target.value)} placeholder="Raqam, mijoz, STIR, shartnoma…" className="pl-9" />
+          </div>
+        </div>
+
+        {isLoading ? <Spinner /> : rows.length === 0 ? (
+          <Empty icon={<FileText className="w-6 h-6" />}
+            title={debounced ? 'Hech narsa topilmadi' : status === 'pending' ? "TTN kutayotgan faktura yo'q" : "Faktura yo'q"}
+            text={status === 'pending' && !debounced ? 'Yangi hisob-faktura PDF fayllarini yuklang' : undefined} />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="bux-table w-full text-sm min-w-[880px]">
+              <thead>
+                <tr>
+                  {manage && <th className="w-10"><input type="checkbox" className="rounded accent-indigo-600" checked={allChecked} onChange={() => setSelected(allChecked ? new Set() : new Set(rows.map(r => r.id)))} /></th>}
+                  <th>Faktura</th><th>Xaridor</th><th>Shartnoma</th><th>Yuk</th><th className="text-right">Miqdor</th><th>Holat</th><th className="w-10" />
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(r => (
+                  <tr key={r.id} className={cx(selected.has(r.id) && '!bg-indigo-50/60', 'cursor-pointer')} onClick={() => manage && toggle(r.id)}>
+                    {manage && <td onClick={e => e.stopPropagation()}><input type="checkbox" className="rounded accent-indigo-600" checked={selected.has(r.id)} onChange={() => toggle(r.id)} /></td>}
+                    <td>
+                      <p className="font-medium text-slate-900">№ {r.invoiceNumber}</p>
+                      <p className="text-xs text-slate-500">{fmtDay(r.invoiceDate)}{r.source === 'manual' ? ' · qo\'lda' : r.source === 'import' ? ' · import' : ''}</p>
+                    </td>
+                    <td className="max-w-[280px]">
+                      <p className="text-slate-800 truncate">{r.buyerName || '—'}</p>
+                      <p className="text-xs text-slate-500 tabular-nums">{r.buyerTin}</p>
+                    </td>
+                    <td className="text-slate-600">
+                      {r.contractNumber ? <><p>{r.contractNumber}</p><p className="text-xs text-slate-500">{fmtDay(r.contractDate)}</p></> : <span className="text-rose-500 text-xs">kiritilmagan</span>}
+                    </td>
+                    <td><div className="flex flex-wrap gap-1">{r.groups.map(g => <Badge key={g.packaging} className={PACKAGING[g.packaging]?.cls}>{PACKAGING[g.packaging]?.short}</Badge>)}</div></td>
+                    <td className="text-right">
+                      <p className="font-semibold text-slate-900 tabular-nums">{tons(r.quantity)} t</p>
+                      {r.totalSum > 0 && <p className="text-xs text-slate-500 tabular-nums">{money(r.totalSum)} so'm</p>}
+                    </td>
+                    <td>
+                      {r.written
+                        ? <Badge className="bg-emerald-50 text-emerald-700 ring-emerald-200"><Check className="w-3 h-3" /> Yozildi{r.tripCount ? ` · ${r.tripCount} reys` : ''}</Badge>
+                        : <Badge className="bg-amber-50 text-amber-700 ring-amber-200"><Clock className="w-3 h-3" /> Kutilmoqda</Badge>}
+                    </td>
+                    <td onClick={e => e.stopPropagation()} className="relative">
+                      {manage && (
+                        <button onClick={e => { e.stopPropagation(); setMenu(menu === r.id ? null : r.id) }} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"><MoreHorizontal className="w-4 h-4" /></button>
+                      )}
+                      {menu === r.id && (
+                        <div className="absolute right-3 top-10 z-20 w-56 bg-white rounded-xl shadow-xl ring-1 ring-slate-200 py-1.5 bux-pop" onClick={e => e.stopPropagation()}>
+                          <MenuItem icon={<Sparkles className="w-4 h-4" />} onClick={() => { setMenu(null); setDispatchIds([r.id]) }}>ETTN yaratish</MenuItem>
+                          <MenuItem icon={<Pencil className="w-4 h-4" />} onClick={() => { setMenu(null); setForm({ invoice: r }) }}>Tahrirlash</MenuItem>
+                          {r.written
+                            ? <MenuItem icon={<RotateCcw className="w-4 h-4" />} onClick={() => { setMenu(null); markWritten([r.id], false) }}>Qayta yozishga qaytarish</MenuItem>
+                            : <MenuItem icon={<Check className="w-4 h-4" />} onClick={() => { setMenu(null); markWritten([r.id], true) }}>Yozilgan deb belgilash</MenuItem>}
+                          {!r.written && <MenuItem danger icon={<Trash2 className="w-4 h-4" />} onClick={() => { setMenu(null); setDel([r.id]) }}>O'chirish</MenuItem>}
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      {sel.length > 0 && (
+        <div className="fixed bottom-6 left-1/2 md:left-[calc(50%+128px)] -translate-x-1/2 z-30 bux-pop">
+          <div className="flex items-center gap-3 pl-5 pr-2 py-2 rounded-2xl bg-slate-900 text-white shadow-2xl shadow-slate-900/30 ring-1 ring-white/10">
+            <span className="text-sm whitespace-nowrap"><b className="tabular-nums">{sel.length}</b> ta · <b className="tabular-nums">{tons(selTons)}</b> t</span>
+            <button onClick={() => setSelected(new Set())} className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10"><X className="w-4 h-4" /></button>
+            <div className="w-px h-6 bg-white/15" />
+            {sel.some(r => !r.written) && <Button size="sm" className="bg-white/10 text-white ring-white/15 hover:bg-white/20 shadow-none" onClick={() => markWritten(sel.map(r => r.id), true)}>Yozilgan deb belgilash</Button>}
+            {sel.every(r => !r.written) && <Button size="sm" className="bg-white/10 text-rose-200 ring-white/15 hover:bg-rose-500/20 shadow-none" onClick={() => setDel(sel.map(r => r.id))}>O'chirish</Button>}
+            <Button variant="primary" icon={<Sparkles className="w-4 h-4" />} onClick={() => setDispatchIds(sel.map(r => r.id))}>ETTN yaratish</Button>
+          </div>
+        </div>
+      )}
+
+      {uploading && (
+        <Modal open onClose={() => {}} size="sm" title="Fayllar o'qilmoqda…">
+          <div className="flex flex-col items-center py-6 text-center">
+            <Loader2 className="w-10 h-10 text-indigo-500 animate-spin mb-4" />
+            <p className="text-sm text-slate-600">{uploading.count} ta fayl yuborildi. Hisob-fakturalar o'qilib, takrorlar tekshirilmoqda…</p>
+          </div>
+        </Modal>
+      )}
+      {result && <UploadResult r={result} onClose={() => setResult(null)} />}
+      {dispatchIds && <DispatchModal invoiceIds={dispatchIds} onClose={() => { setDispatchIds(null); setSelected(new Set()) }} />}
+      {form && <InvoiceFormModal invoice={form.invoice} onClose={() => setForm(null)} />}
+      <Confirm open={!!del} danger title="Fakturalarni o'chirish" confirmText="O'chirish" onClose={() => setDel(null)} onConfirm={doDelete}
+        text={<>Tanlangan <b>{del?.length}</b> ta faktura o'chiriladi. TTN yozilgan fakturalar o'chirilmaydi.</>} />
+    </div>
+  )
+}
+
+function MenuItem({ icon, children, onClick, danger }: { icon: React.ReactNode; children: React.ReactNode; onClick: () => void; danger?: boolean }) {
+  return (
+    <button onClick={onClick} className={cx('w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-left', danger ? 'text-rose-600 hover:bg-rose-50' : 'text-slate-700 hover:bg-slate-50')}>
+      <span className={danger ? '' : 'text-slate-400'}>{icon}</span>{children}
+    </button>
+  )
+}
+
+function UploadResult({ r, onClose }: { r: UploadRes; onClose: () => void }) {
+  const old = [...r.pending.map(x => ({ ...x, st: 'pending' })), ...r.written.map(x => ({ ...x, st: 'written' }))]
+  return (
+    <Modal open onClose={onClose} size="lg" title="Yuklash natijasi" footer={<Button variant="primary" onClick={onClose}>Tayyor</Button>}>
+      <div className="grid grid-cols-3 gap-3 mb-5">
+        <div className="rounded-2xl bg-emerald-50 ring-1 ring-emerald-100 p-4"><p className="text-2xl font-semibold text-emerald-700 tabular-nums">{r.added.length}</p><p className="text-xs text-emerald-700/80 mt-1">yangi qo'shildi</p></div>
+        <div className="rounded-2xl bg-slate-50 ring-1 ring-slate-200 p-4"><p className="text-2xl font-semibold text-slate-700 tabular-nums">{old.length + r.duplicates}</p><p className="text-xs text-slate-500 mt-1">avval yuklangan / takror</p></div>
+        <div className={cx('rounded-2xl ring-1 p-4', r.failed.length ? 'bg-rose-50 ring-rose-100' : 'bg-slate-50 ring-slate-200')}><p className={cx('text-2xl font-semibold tabular-nums', r.failed.length ? 'text-rose-700' : 'text-slate-400')}>{r.failed.length}</p><p className="text-xs text-slate-500 mt-1">o'qilmadi</p></div>
+      </div>
+      {r.added.length > 0 && <Section title="Yangi fakturalar" icon={<CheckCircle2 className="w-4 h-4 text-emerald-500" />} rows={r.added.map(a => ({ k: a.id, a: `№ ${a.invoiceNumber} · ${fmtDay(a.invoiceDate)}`, b: a.buyerName, c: `${tons(a.quantity)} t` }))} />}
+      {old.length > 0 && <Section title="Avval yuklangan" icon={<Copy className="w-4 h-4 text-slate-400" />} rows={old.map((a, i) => ({ k: String(i), a: `№ ${a.invoiceNumber} · ${fmtDay(a.invoiceDate)}`, b: a.buyerName, c: a.st === 'written' ? 'TTN yozilgan' : 'kutilmoqda' }))} />}
+      {r.failed.length > 0 && <Section title="O'qilmagan fayllar" icon={<FileWarning className="w-4 h-4 text-rose-500" />} rows={r.failed.map((f, i) => ({ k: String(i), a: f.fileName, b: f.reason, c: '' }))} />}
+    </Modal>
+  )
+}
+
+function Section({ title, icon, rows }: { title: string; icon: React.ReactNode; rows: { k: string; a: string; b: string; c: string }[] }) {
+  return (
+    <div className="mb-4">
+      <p className="text-sm font-medium text-slate-800 flex items-center gap-2 mb-2">{icon}{title} <span className="text-slate-400">({rows.length})</span></p>
+      <div className="rounded-xl ring-1 ring-slate-200 divide-y divide-slate-100 max-h-56 overflow-y-auto bux-scroll">
+        {rows.map(r => (
+          <div key={r.k} className="flex items-center gap-3 px-3 py-2 text-sm">
+            <span className="font-medium text-slate-800 shrink-0">{r.a}</span>
+            <span className="text-slate-500 truncate flex-1">{r.b}</span>
+            <span className="text-slate-600 tabular-nums shrink-0">{r.c}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}

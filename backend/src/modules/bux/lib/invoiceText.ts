@@ -1,0 +1,119 @@
+// Buxgalteriya / ETTN — Didox/Roaming hisob-faktura PDF matnidan ma'lumot ajratish (pure).
+// AvtoETTN pdf-parser.js porti: PDF → matn (controller, pdf-parse) → shu funksiya.
+
+import { detectPackaging } from './cargoType'
+
+export interface ParsedItem {
+  productName: string
+  productMxik: string
+  packaging: 'bag' | 'bulk' | 'unknown'
+  unitName: string
+  quantity: number
+  price: number
+  vatRate: number
+  vatSum: number
+  totalSum: number
+}
+
+export interface ParsedInvoice {
+  roamingId: string
+  didoxId: string
+  invoiceNumber: string
+  invoiceDate: string
+  buyerTin: string
+  buyerName: string
+  contractNumber: string
+  contractDate: string
+  quantity: number
+  totalSum: number
+  items: ParsedItem[]
+}
+
+const toIso = (d: string) => d.split('.').reverse().join('-')
+
+/** Qiymatlar qatori: "тонна 9.230000 679074.45 6267857.14 12% 752142.86 7020000.00" */
+export function parseRowValues(rowText: string) {
+  // QQS "12%" yoki "12.0%" ko'rinishida bo'ladi
+  const vatMatch = rowText.match(/(\d{1,2}(?:\.\d+)?)%/)
+  if (!vatMatch) return null
+  const vatRate = parseFloat(vatMatch[1])
+  const [left, right] = [rowText.slice(0, vatMatch.index), rowText.slice((vatMatch.index ?? 0) + vatMatch[0].length)]
+  const unitMatch = left.match(/^[a-zA-Zа-яА-ЯёЁўЎқҚғҒҳҲ³²¹\s`'·/]+/)
+  const unitName = unitMatch ? unitMatch[0].trim() : 'tonna'
+  const rest = left.substring(unitMatch ? unitMatch[0].length : 0).trimStart()
+  const qtyMatch = rest.match(/^(\d+\.\d{6})/)
+  if (!qtyMatch) return null
+  const quantity = parseFloat(qtyMatch[1])
+  const leftNums = rest.substring(qtyMatch[1].length).replace(/\s/g, '').match(/\d+\.\d{2}/g)
+  if (!leftNums || leftNums.length < 2) return null
+  const rightNums = right.replace(/\s/g, '').match(/\d+\.\d{2}/g)
+  if (!rightNums || rightNums.length < 2) return null
+  return {
+    unitName, quantity, price: parseFloat(leftNums[0]), sum: parseFloat(leftNums[1]),
+    vatRate, vatSum: parseFloat(rightNums[0]), totalSum: parseFloat(rightNums[1]),
+  }
+}
+
+const UNIT_HINTS = ['тонна', 'tonna', 'тн', 'tn', 'кг', 'kg', 'шт', 'dona', 'м³', 'м3', 'литр', 'litr', 'метр', 'metr', 'дона', 'сони']
+
+export function parseInvoiceText(raw: string): ParsedInvoice {
+  const text = raw.replace(/ /g, ' ')
+  let invoiceDate = ''
+  let invoiceNumber = ''
+  const head = text.match(/(\d{2}\.\d{2}\.\d{4})\s*даги\s*(\d+)-сонли\s*\n\s*Ҳисобварақ-фактура/i)
+    || text.match(/(\d{2}\.\d{2}\.\d{4})\s*даги\s*(\d+)-сонли/i)
+  if (head) { invoiceDate = toIso(head[1]); invoiceNumber = head[2] }
+
+  const buyerTin = text.match(/Сотиб олувчининг СТИР[\s\S]*?(\d{9})/i)?.[1] ?? ''
+  const buyerName = (text.match(/Сотиб олувчи\s*:\s*"?([^"\n\r]+)"?/i)?.[1] ?? '').trim()
+  const contract = text.match(/(\d{2}\.\d{2}\.\d{4})\s*даги\s*(\S+)-сонли\s*шартномага/i)
+
+  const lines = text.split('\n')
+  const items: ParsedItem[] = []
+  let totalQuantity = 0
+  let totalSum = 0
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim()
+    const mx = line.match(/(\d{17})/)
+    if (!mx) continue
+    let productName = line.replace(mx[1], '').replace(/^\s*-\s*/, '').trim()
+    let valueRow: string | null = null
+    let j = i + 1
+    for (; j < Math.min(i + 10, lines.length); j++) {
+      const next = lines[j].trim()
+      const low = next.toLowerCase()
+      if (next.includes('%') && UNIT_HINTS.some(u => low.includes(u))) {
+        // Ba'zi PDF'larda nomning davomi va qiymatlar bitta qatorda: "CEMENT ... ГОСТ тонна 7.500000 ..."
+        const q = next.match(/(\S+)\s+\d+\.\d{6}/)
+        if (q && q.index && q.index > 0) { productName += ' ' + next.slice(0, q.index); valueRow = next.slice(q.index) } else valueRow = next
+        break
+      }
+      if (!/\b\d{17}\b/.test(next) && !next.includes('Жами') && !next.includes('Рахбар')) productName += ' ' + next
+    }
+    if (!valueRow) continue
+    const v = parseRowValues(valueRow)
+    if (!v) continue
+    const name = productName.replace(/\s+/g, ' ').trim()
+    items.push({
+      productName: name, productMxik: mx[1], packaging: detectPackaging(name), unitName: v.unitName,
+      quantity: v.quantity, price: v.price, vatRate: v.vatRate, vatSum: v.vatSum, totalSum: v.totalSum,
+    })
+    totalQuantity += v.quantity
+    totalSum += v.totalSum
+    i = j
+  }
+
+  return {
+    roamingId: (text.match(/Rouming\.uz\)\s*:\s*([0-9a-f]{24})/i)?.[1] ?? '').toLowerCase(),
+    didoxId: (text.match(/Didox\.uz\)\s*:\s*([0-9a-f]{32})/i)?.[1] ?? '').toLowerCase(),
+    invoiceNumber,
+    invoiceDate,
+    buyerTin,
+    buyerName,
+    contractNumber: contract?.[2] ?? '',
+    contractDate: contract ? toIso(contract[1]) : '',
+    quantity: Math.round(totalQuantity * 1000) / 1000,
+    totalSum: Math.round(totalSum * 100) / 100,
+    items,
+  }
+}

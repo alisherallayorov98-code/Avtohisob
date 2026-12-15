@@ -89,8 +89,17 @@ quriladi, `dueDate` = oxirgi oy; boshlang'ich to'lov `down:<saleId>` guruhi; sah
 Eski qarz sotuvini rassrochkaga o'tkazish/shartni tuzatish — `services/installmentService.ts` (to'lov YARATMAYDI,
 mavjud to'lovlar grafikni summa bo'yicha yopadi; `sales.priceOverride` + audit).
 `savdoReconciliation.ts` (mijoz akt-sverka: debet/kredit/qoldiq, controller `customerReconciliation.ts`, `payments.viewAll`).
+**Buxgalteriya** (`backend/src/modules/bux`, frontend `modules/bux`, `/bux/*`, alohida kirish `/bux/login` + AutoHisob admini
+soya-kirish, Savdo patternida). Hozircha bitta bo'lim — **ETTN** (desktop AvtoETTN `C:\AVTO T T Y` porti, 1Uz Firebird YO'Q):
+yadrolar `lib/`: `invoiceText.ts` (Didox/Roaming PDF matni → faktura; pdf-parse v2 `PDFParse`), `invoiceDedupe.ts`
+(Roaming ID yoki STIR+raqam+sana), `cargoType.ts` (qopli/sochma), `splitter.ts` (`bulkAutoDispatch` — sig'im, kunlik reys
+limiti, ta'mir `pausedUntil`, mijoz mashinasi `customerTin`, eng kam reysliga ustunlik), `ettnRows.ts` (ELEX/Didox import
+Excel qatorlari, shablon `elexTemplate.json`, masofa SOATO viloyat jadvali, km narxi faqat yollangan mashinaga),
+`ttnReport.ts`. Generate: fayl `bux_ettn_batches`da saqlanadi, reyslar `bux_trips` (kunlik limit shu bo'yicha),
+faktura `written`; fayl bekor qilinsa reyslar o'chadi, faktura qayta "kutilmoqda". Mashinalar ro'yxati ALOHIDA
+(`bux_vehicles`, AutoHisob avtoparkidan import tugmasi). Desktop `db.json` importi — Sozlamalar.
 Menyudan olingan (sahifa/route qolgan): Zakazlar (`/savdo/orders`), Smena tarixi (Kassa sahifasidagi tugma orqali).
-Jami 1941 test (butun backend), `cd backend && npm test`.
+Jami 1960 test (butun backend), `cd backend && npm test`.
 **To'lov yozish yagona yadrosi**: `modules/ekohisob/services/paymentService.ts` (`recordEkoPayment`) —
 veb (`controllers/payments.ts`) ham, Telegram dala-boti (`services/ekoFieldBot.ts`) ham SHU
 funksiyani chaqiradi. Ichida: FIFO taqsimot, bitta tranzaksiya, talon yopish, kvitansiya,

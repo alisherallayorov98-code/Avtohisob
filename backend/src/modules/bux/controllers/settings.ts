@@ -1,0 +1,172 @@
+// Buxgalteriya — tashkilot sozlamalari (yuklash manzili, Soliq API) va desktop AvtoETTN'dan import.
+
+import { Response, NextFunction } from 'express'
+import { prisma } from '../../../lib/prisma'
+import { BuxRequest } from '../middleware/buxAuth'
+import { testSoliq } from '../lib/soliqApi'
+import { classifyInvoices } from '../lib/invoiceDedupe'
+import { digitsOnly, num, uzToday, DAY_RE } from '../lib/buxCommon'
+
+const clip = (v: unknown, n = 300) => (v === undefined || v === null ? null : String(v).trim().slice(0, n) || null)
+
+export async function loadSettings(orgId: string) {
+  return (await (prisma as any).buxSettings.findUnique({ where: { orgId } }))
+    ?? { orgId, loadingOblast: '1726', loadingRayon: '13', deliveryCostPerKm: 1, soliqApiUrl: null, soliqApiKey: null, companyName: null, companyTin: null, loadingAddress: null }
+}
+
+export async function getSettings(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const s = await loadSettings(req.buxUser!.orgId)
+    const { soliqApiKey, ...rest } = s
+    res.json({ success: true, data: { ...rest, deliveryCostPerKm: num(s.deliveryCostPerKm), hasSoliqKey: Boolean(soliqApiKey) } })
+  } catch (err) { next(err) }
+}
+
+export async function saveSettings(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { orgId } = req.buxUser!
+    const b = req.body || {}
+    const data: any = {
+      companyName: clip(b.companyName, 200), companyTin: digitsOnly(b.companyTin) || null,
+      loadingOblast: String(b.loadingOblast || '1726'), loadingRayon: String(b.loadingRayon || '1'),
+      loadingAddress: clip(b.loadingAddress), deliveryCostPerKm: Math.max(0, num(b.deliveryCostPerKm)),
+      soliqApiUrl: clip(b.soliqApiUrl, 500),
+    }
+    // Kalit faqat yangisi yozilsa almashadi; null — o'chirish; bo'sh/undefined — o'zgarmaydi
+    if (b.soliqApiKey === null) data.soliqApiKey = null
+    else if (typeof b.soliqApiKey === 'string' && b.soliqApiKey.trim()) data.soliqApiKey = b.soliqApiKey.trim().slice(0, 500)
+    await (prisma as any).buxSettings.upsert({ where: { orgId }, create: { orgId, ...data }, update: data })
+    res.json({ success: true, message: 'Sozlamalar saqlandi' })
+  } catch (err) { next(err) }
+}
+
+export async function testSoliqHandler(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const s = await loadSettings(req.buxUser!.orgId)
+    res.json({ success: true, data: await testSoliq(String(req.body?.tin || ''), s) })
+  } catch (err) { next(err) }
+}
+
+const plateKey = (p: unknown) => String(p || '').replace(/\s+/g, '').toUpperCase()
+
+/**
+ * Desktop AvtoETTN'ning db.json faylidan import. Bir nechta kompaniya (profil) bo'lsa —
+ * profileId so'raladi. Takrorlar o'tkazib yuboriladi: mashina — davlat raqami, mijoz — STIR,
+ * faktura — Roaming ID yoki STIR+raqam+sana. Sozlamalar faqat bo'sh maydonlarga yoziladi.
+ */
+export async function importDesktop(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { orgId, name: actorName } = req.buxUser!
+    const file = (req as any).file as Express.Multer.File | undefined
+    if (!file) { res.status(400).json({ success: false, error: 'db.json faylini tanlang' }); return }
+    let db: any
+    try { db = JSON.parse(file.buffer.toString('utf8')) } catch { res.status(400).json({ success: false, error: "Fayl JSON emas — AvtoETTN'ning db.json faylini tanlang" }); return }
+    const profiles: any[] = db?.profiles ? Object.values(db.profiles) : [db]
+    if (!profiles.length || !profiles.every(p => p && typeof p === 'object')) { res.status(400).json({ success: false, error: "Faylda AvtoETTN ma'lumoti topilmadi" }); return }
+    let profile = profiles[0]
+    if (profiles.length > 1) {
+      const pid = String(req.body?.profileId || '')
+      profile = profiles.find(p => p.id === pid)
+      if (!profile) {
+        res.status(409).json({ success: false, error: 'Fayl ichida bir nechta kompaniya bor — qaysi birini import qilishni tanlang', profiles: profiles.map(p => ({ id: p.id, name: p.name })) })
+        return
+      }
+    }
+
+    const stats = { vehicles: 0, customers: 0, invoices: 0, trips: 0, skipped: 0 }
+
+    // Sozlamalar — faqat bo'sh maydonlar
+    const ps = profile.settings || {}
+    const cur = await loadSettings(orgId)
+    const setData: any = {}
+    if (!cur.companyName && ps.senderName) setData.companyName = clip(ps.senderName, 200)
+    if (!cur.companyTin && ps.senderTin) setData.companyTin = digitsOnly(ps.senderTin)
+    if (!cur.loadingAddress && ps.loadingAddress) setData.loadingAddress = clip(ps.loadingAddress)
+    if (ps.loadingOblast && (!cur.loadingAddress)) { setData.loadingOblast = String(ps.loadingOblast); setData.loadingRayon = String(ps.loadingRayon || '1') }
+    if (ps.deliveryCostPerKm && num(cur.deliveryCostPerKm) === 1) setData.deliveryCostPerKm = num(ps.deliveryCostPerKm)
+    if (!cur.soliqApiUrl && ps.soliqApiUrl && !String(ps.soliqApiUrl).includes('example.com')) setData.soliqApiUrl = clip(ps.soliqApiUrl, 500)
+    if (!cur.soliqApiKey && ps.soliqApiKey && !String(ps.soliqApiKey).startsWith('demo-')) setData.soliqApiKey = clip(ps.soliqApiKey, 500)
+    if (Object.keys(setData).length) await (prisma as any).buxSettings.upsert({ where: { orgId }, create: { orgId, ...setData }, update: setData })
+
+    // Mashinalar
+    const existingV = await (prisma as any).buxVehicle.findMany({ where: { orgId }, select: { id: true, plateNumber: true } })
+    const vehicleIdMap = new Map<string, string>()
+    const byPlate = new Map<string, string>(existingV.map((v: any) => [plateKey(v.plateNumber), v.id]))
+    for (const v of profile.vehicles || []) {
+      const key = plateKey(v.plateNumber)
+      if (!key) continue
+      if (byPlate.has(key)) { vehicleIdMap.set(v.id, byPlate.get(key)!); stats.skipped++; continue }
+      const created = await (prisma as any).buxVehicle.create({
+        data: {
+          orgId, plateNumber: String(v.plateNumber).trim(), vehicleModel: clip(v.vehicleModel, 100), trailerPlate: clip(v.trailerPlate, 30),
+          trailerModel: clip(v.trailerModel, 100), driverName: clip(v.driverName, 150), driverPinfl: digitsOnly(v.driverPinfl) || null,
+          driverPhone: clip(v.driverPhone, 30), maxCapacity: Math.max(0, num(v.maxCapacity)), maxDailyTrips: Math.max(1, parseInt(v.maxDailyTrips) || 2),
+          cargoType: ['bag', 'bulk'].includes(v.cargoType) ? v.cargoType : 'any', ownerType: v.vehicleOwnerType === 'third_party' ? 'third_party' : 'own',
+          customerTin: digitsOnly(v.customerTin) || null, carrierName: clip(v.carrierName, 150), carrierTin: digitsOnly(v.carrierTin) || null,
+          isActive: v.isActive !== false, pausedUntil: DAY_RE.test(String(v.pausedUntil || '')) ? v.pausedUntil : null,
+        },
+      })
+      byPlate.set(key, created.id); vehicleIdMap.set(v.id, created.id); stats.vehicles++
+    }
+
+    // Mijozlar (manzillar birlashtiriladi)
+    for (const c of profile.customers || []) {
+      const tin = digitsOnly(c.tin)
+      if (!tin) continue
+      const addrs = (c.addresses || []).filter((a: any) => a && a.addressText).map((a: any) => ({
+        addressText: String(a.addressText).slice(0, 300), oblastCode: String(a.oblastCode || '1726'), rayonCode: String(a.rayonCode || '1'),
+      }))
+      const ex = await (prisma as any).buxCustomer.findUnique({ where: { orgId_tin: { orgId, tin } } })
+      if (ex) {
+        const have = new Set((ex.addresses || []).map((a: any) => `${a.addressText}|${a.oblastCode}|${a.rayonCode}`))
+        const merged = [...(ex.addresses || []), ...addrs.filter((a: any) => !have.has(`${a.addressText}|${a.oblastCode}|${a.rayonCode}`))]
+        await (prisma as any).buxCustomer.update({ where: { id: ex.id }, data: { addresses: merged } })
+        stats.skipped++
+      } else {
+        await (prisma as any).buxCustomer.create({ data: { orgId, tin, name: String(c.name || tin).slice(0, 250), addresses: addrs, source: 'import' } })
+        stats.customers++
+      }
+    }
+
+    // Fakturalar
+    const written = new Set<string>(profile.writtenInvoiceIds || [])
+    const existingInv = await (prisma as any).buxInvoice.findMany({
+      where: { orgId }, select: { id: true, roamingId: true, buyerTin: true, invoiceNumber: true, invoiceDate: true, written: true },
+    })
+    const list: any[] = (profile.manualInvoices || []).filter((i: any) => i && i.invoiceNumber)
+    const statuses = classifyInvoices(list, existingInv)
+    const invoiceIdMap = new Map<string, string>()
+    for (let i = 0; i < list.length; i++) {
+      const inv = list[i]
+      if (statuses[i].status !== 'new') { if (statuses[i].existingId) invoiceIdMap.set(inv.id, statuses[i].existingId!); stats.skipped++; continue }
+      const created = await (prisma as any).buxInvoice.create({
+        data: {
+          orgId, source: 'import', roamingId: inv.roamingId || null, didoxId: inv.didoxId || null,
+          invoiceNumber: String(inv.invoiceNumber).slice(0, 60), invoiceDate: String(inv.invoiceDate || uzToday()).slice(0, 10),
+          buyerTin: digitsOnly(inv.buyerTin), buyerName: String(inv.buyerName || '').slice(0, 250),
+          contractNumber: clip(inv.contractNumber, 60), contractDate: clip(inv.contractDate, 10),
+          quantity: num(inv.quantity), totalSum: num(inv.totalSum), packaging: ['bag', 'bulk'].includes(inv.packaging) ? inv.packaging : null,
+          items: Array.isArray(inv.items) ? inv.items : [], written: written.has(inv.id), writtenAt: written.has(inv.id) ? new Date() : null,
+          createdById: req.buxUser!.id,
+        },
+      })
+      invoiceIdMap.set(inv.id, created.id); stats.invoices++
+    }
+
+    // Reyslar jurnali (hisobot uchun)
+    for (const t of profile.ttnLog || []) {
+      if (!t || !DAY_RE.test(String(t.date || ''))) continue
+      await (prisma as any).buxTrip.create({
+        data: {
+          orgId, date: t.date, invoiceId: invoiceIdMap.get(t.invoiceId) || String(t.invoiceId || ''), invoiceNumber: String(t.invoiceNumber || ''),
+          ttnNumber: String(t.ttnNumber || t.invoiceNumber || ''), buyerTin: digitsOnly(t.buyerTin), buyerName: String(t.buyerName || ''),
+          packaging: t.packaging || 'any', vehicleId: vehicleIdMap.get(t.vehicleId) || null, plateNumber: String(t.plateNumber || ''),
+          quantity: num(t.quantity), createdByName: t.createdBy || `Import (${actorName})`,
+        },
+      })
+      stats.trips++
+    }
+
+    res.json({ success: true, data: { profile: profile.name || null, ...stats }, message: 'Import yakunlandi' })
+  } catch (err) { next(err) }
+}

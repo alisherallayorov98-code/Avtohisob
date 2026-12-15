@@ -1,0 +1,84 @@
+import { useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import toast from 'react-hot-toast'
+import { FolderArchive, Download, FileSpreadsheet, ChevronDown, Undo2 } from 'lucide-react'
+import buxApi, { downloadFile, errMsg, errorText } from '../lib/buxApi'
+import { fmtDateTime, fmtDay, tons, PACKAGING } from '../lib/format'
+import { Card, PageHeader, Button, Badge, Empty, Spinner, Plate, Confirm, cx } from '../ui/kit'
+import { useBuxCan } from '../BuxApp'
+
+interface Batch { id: string; fileName: string; invoiceCount: number; tripCount: number; totalTons: number; createdByName: string | null; createdAt: string }
+
+export default function BatchesPage() {
+  const qc = useQueryClient()
+  const manage = useBuxCan()('ettn.manage')
+  const [open, setOpen] = useState<string | null>(null)
+  const [cancel, setCancel] = useState<Batch | null>(null)
+  const [busy, setBusy] = useState(false)
+  const { data = [], isLoading } = useQuery<Batch[]>({ queryKey: ['bux', 'batches'], queryFn: async () => (await buxApi.get('/ettn/batches')).data.data })
+
+  async function doCancel() {
+    setBusy(true)
+    try { const r = await buxApi.post(`/ettn/batches/${cancel!.id}/cancel`); toast.success(r.data.message); setCancel(null); qc.invalidateQueries({ queryKey: ['bux'] }) }
+    catch (err) { toast.error(errMsg(err)) } finally { setBusy(false) }
+  }
+
+  return (
+    <div className="bux-rise">
+      <PageHeader title="Yaratilgan fayllar" icon={<FolderArchive className="w-5 h-5" />} subtitle="Har bir ETTN Excel fayli saqlanadi — istalgan payt qayta yuklab olish mumkin" />
+      {isLoading ? <Spinner /> : data.length === 0 ? (
+        <Card><Empty icon={<FileSpreadsheet className="w-6 h-6" />} title="Hali fayl yaratilmagan" text="Hisob-fakturalar bo'limida fakturalarni tanlab, “ETTN yaratish” tugmasini bosing." /></Card>
+      ) : (
+        <div className="space-y-3">
+          {data.map(b => (
+            <Card key={b.id} className="overflow-hidden">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-4">
+                <button onClick={() => setOpen(open === b.id ? null : b.id)} className="flex items-center gap-4 flex-1 min-w-0 text-left">
+                  <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-500 text-white flex items-center justify-center shadow-lg shadow-emerald-500/20 shrink-0"><FileSpreadsheet className="w-5 h-5" /></div>
+                  <div className="min-w-0">
+                    <p className="font-medium text-slate-900 truncate">{b.fileName}</p>
+                    <p className="text-xs text-slate-500">{fmtDateTime(b.createdAt)}{b.createdByName ? ` · ${b.createdByName}` : ''}</p>
+                  </div>
+                  <ChevronDown className={cx('w-4 h-4 text-slate-400 transition-transform ml-auto shrink-0', open === b.id && 'rotate-180')} />
+                </button>
+                <div className="flex items-center gap-4 sm:pl-4 sm:border-l border-slate-100">
+                  <div className="text-right"><p className="text-sm font-semibold text-slate-900 tabular-nums">{b.tripCount} reys</p><p className="text-xs text-slate-500">{b.invoiceCount} faktura</p></div>
+                  <div className="text-right w-20"><p className="text-sm font-semibold text-slate-900 tabular-nums">{tons(b.totalTons)} t</p></div>
+                  <Button size="sm" icon={<Download className="w-3.5 h-3.5" />} onClick={() => downloadFile(`/ettn/batches/${b.id}/download`, b.fileName).catch(async e => toast.error(await errorText(e)))}>Yuklab olish</Button>
+                  {manage && <button title="Bekor qilish" onClick={() => setCancel(b)} className="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"><Undo2 className="w-4 h-4" /></button>}
+                </div>
+              </div>
+              {open === b.id && <BatchTrips id={b.id} />}
+            </Card>
+          ))}
+        </div>
+      )}
+      <Confirm open={!!cancel} danger loading={busy} title="Faylni bekor qilish" confirmText="Bekor qilish" onClose={() => setCancel(null)} onConfirm={doCancel}
+        text={<>Bu fayl reyslari jurnaldan o'chiriladi va fakturalar <b>qayta yozish</b> uchun “Kutilmoqda” holatiga qaytadi. Agar fayl Didox'ga allaqachon yuklangan bo'lsa, u yerdagi TTN'lar o'z-o'zidan bekor bo'lmaydi.</>} />
+    </div>
+  )
+}
+
+function BatchTrips({ id }: { id: string }) {
+  const { data, isLoading } = useQuery<any>({ queryKey: ['bux', 'batch', id], queryFn: async () => (await buxApi.get(`/ettn/batches/${id}`)).data.data })
+  if (isLoading) return <Spinner className="py-8" />
+  return (
+    <div className="border-t border-slate-100 overflow-x-auto bux-fade">
+      <table className="bux-table w-full text-sm min-w-[720px]">
+        <thead><tr><th>TTN №</th><th>Sana</th><th>Mijoz</th><th>Yuk turi</th><th>Mashina</th><th className="text-right">Miqdor</th></tr></thead>
+        <tbody>
+          {data.trips.map((t: any) => (
+            <tr key={t.id}>
+              <td className="font-medium text-slate-900">{t.ttnNumber}</td>
+              <td className="text-slate-600">{fmtDay(t.date)}</td>
+              <td className="max-w-[280px] truncate text-slate-700">{t.buyerName}</td>
+              <td><Badge className={PACKAGING[t.packaging]?.cls}>{PACKAGING[t.packaging]?.short}</Badge></td>
+              <td><Plate value={t.plateNumber} small /></td>
+              <td className="text-right font-semibold tabular-nums">{tons(t.quantity)} t</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}

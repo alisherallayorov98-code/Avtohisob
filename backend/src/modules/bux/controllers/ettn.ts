@@ -1,0 +1,345 @@
+// Buxgalteriya / ETTN — avto-taqsimot, ELEX Excel yaratish, yaratilgan fayllar, reyslar hisoboti, bosh sahifa.
+
+import { Response, NextFunction } from 'express'
+import ExcelJS from 'exceljs'
+import { prisma } from '../../../lib/prisma'
+import { BuxRequest } from '../middleware/buxAuth'
+import { BuxError, handleBuxError, num, uzToday, DAY_RE } from '../lib/buxCommon'
+import { bulkAutoDispatch, isAvailable } from '../lib/splitter'
+import { buildEttnRows, validateAllocations, EttnAllocation, ELEX_SHEET } from '../lib/ettnRows'
+import { buildReport, PACKAGING_LABEL } from '../lib/ttnReport'
+import { Packaging } from '../lib/cargoType'
+import { loadSettings } from './settings'
+import { serializeInvoice } from './invoices'
+import { serializeVehicle } from './vehicles'
+import { upsertCustomer, cleanAddresses } from './customers'
+
+const r3 = (n: number) => Math.round(n * 1000) / 1000
+const pkgOf = (v: unknown): Packaging => (v === 'bag' || v === 'bulk' ? v : 'any')
+
+async function loadInvoices(orgId: string, ids: string[]) {
+  if (!ids.length) throw new BuxError('Fakturalarni tanlang')
+  const rows = await (prisma as any).buxInvoice.findMany({ where: { orgId, id: { in: ids } } })
+  if (rows.length !== new Set(ids).size) throw new BuxError("Ba'zi fakturalar topilmadi — sahifani yangilang", 404)
+  const order = new Map(ids.map((id, i) => [id, i]))
+  return rows.sort((a: any, b: any) => (order.get(a.id)! - order.get(b.id)!))
+}
+
+/** Bugun shu mashinalar bajargan reyslar (tanlangan fakturalarniki hisobga olinmaydi — ular qayta yoziladi) */
+async function todaysTrips(orgId: string, today: string, excludeInvoiceIds: string[]) {
+  const rows = await (prisma as any).buxTrip.groupBy({
+    by: ['vehicleId'], where: { orgId, date: today, vehicleId: { not: null }, invoiceId: { notIn: excludeInvoiceIds } }, _count: { _all: true },
+  })
+  const out: Record<string, number> = {}
+  for (const r of rows) out[r.vehicleId] = r._count._all
+  return out
+}
+
+/**
+ * POST /ettn/plan — tanlangan fakturalar uchun avtomatik taqsimot taklifi.
+ * body: { invoiceIds, date?, packaging?: { [invoiceId]: 'bag'|'bulk'|null } }
+ */
+export async function planEttn(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { orgId } = req.buxUser!
+    const ids: string[] = Array.isArray(req.body?.invoiceIds) ? req.body.invoiceIds.map(String).slice(0, 300) : []
+    const date = DAY_RE.test(String(req.body?.date || '')) ? String(req.body.date) : uzToday()
+    const overrides: Record<string, string | null> = req.body?.packaging && typeof req.body.packaging === 'object' ? req.body.packaging : {}
+    const invoices = await loadInvoices(orgId, ids)
+    const fleet = await (prisma as any).buxVehicle.findMany({ where: { orgId }, orderBy: { plateNumber: 'asc' } })
+    const initial = await todaysTrips(orgId, date, ids)
+
+    const dispatchInput = invoices.map((inv: any) => {
+      const has = Object.prototype.hasOwnProperty.call(overrides, inv.id)
+      const pkg = has ? (['bag', 'bulk'].includes(String(overrides[inv.id])) ? overrides[inv.id] : null) : inv.packaging
+      return {
+        id: inv.id, buyerTin: inv.buyerTin, quantity: num(inv.quantity), packaging: pkg,
+        items: has ? (inv.items || []).map((it: any) => ({ ...it, packaging: null })) : (inv.items || []),
+      }
+    })
+    const vehicles = fleet.map((v: any) => ({ ...serializeVehicle(v) }))
+    const { allocations, remainingInvoices } = bulkAutoDispatch(dispatchInput, vehicles, initial, date)
+
+    const tins = [...new Set(invoices.map((i: any) => i.buyerTin))]
+    const customers = await (prisma as any).buxCustomer.findMany({ where: { orgId, tin: { in: tins } } })
+    const settings = await loadSettings(orgId)
+    res.json({
+      success: true,
+      data: {
+        date,
+        invoices: invoices.map((inv: any, i: number) => ({ ...serializeInvoice(inv), effectivePackaging: dispatchInput[i].packaging ?? null })),
+        allocations,
+        remaining: remainingInvoices,
+        vehicles: vehicles.map((v: any) => ({ ...v, available: isAvailable(v, date), tripsToday: initial[v.id] || 0 })),
+        addresses: Object.fromEntries(customers.map((c: any) => [c.tin, c.addresses || []])),
+        loading: { oblastCode: settings.loadingOblast, rayonCode: settings.loadingRayon, addressText: settings.loadingAddress },
+      },
+    })
+  } catch (err) { if (!handleBuxError(err, res)) next(err) }
+}
+
+interface GenAlloc { invoiceId: string; vehicleId: string; quantity: number; packaging?: string; address?: { oblastCode?: string; rayonCode?: string; addressText?: string } }
+
+/**
+ * POST /ettn/generate — ELEX/Didox import Excel. Tekshiruvlar: majburiy maydonlar, ortiqcha taqsimot,
+ * to'liq taqsimlanmagan faktura (confirmPartial), avval TTN yozilgan faktura (confirmRewrite).
+ * Muvaffaqiyatda: fayl saqlanadi, reyslar jurnali yangilanadi, fakturalar "yozildi" bo'ladi.
+ */
+export async function generateEttn(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { orgId, name: userName, id: userId } = req.buxUser!
+    const raw: GenAlloc[] = Array.isArray(req.body?.allocations) ? req.body.allocations.slice(0, 2000) : []
+    if (!raw.length) throw new BuxError("Taqsimot bo'sh — kamida bitta reys kerak")
+    const date = DAY_RE.test(String(req.body?.date || '')) ? String(req.body.date) : uzToday()
+    const ids = [...new Set(raw.map(a => String(a.invoiceId)))]
+    const invoices = await loadInvoices(orgId, ids)
+    const invMap = new Map(invoices.map((i: any) => [i.id, i]))
+    const vIds = [...new Set(raw.map(a => String(a.vehicleId)))]
+    const vehicles = await (prisma as any).buxVehicle.findMany({ where: { orgId, id: { in: vIds } } })
+    const vMap = new Map(vehicles.map((v: any) => [v.id, v]))
+    if (vehicles.length !== vIds.length) throw new BuxError("Ba'zi mashinalar topilmadi — taqsimotni qayta tuzing", 404)
+
+    const list: EttnAllocation[] = raw.map(a => {
+      const inv: any = invMap.get(String(a.invoiceId)), v: any = vMap.get(String(a.vehicleId))
+      return {
+        invoice: {
+          id: inv.id, invoiceNumber: inv.invoiceNumber, invoiceDate: inv.invoiceDate, contractNumber: inv.contractNumber, contractDate: inv.contractDate,
+          buyerTin: inv.buyerTin, quantity: num(inv.quantity), packaging: inv.packaging, items: inv.items || [],
+        },
+        vehicle: { plateNumber: v.plateNumber, trailerPlate: v.trailerPlate, driverPinfl: v.driverPinfl, ownerType: v.ownerType },
+        quantity: r3(num(a.quantity)),
+        packaging: pkgOf(a.packaging),
+        address: { oblastCode: a.address?.oblastCode || '1726', rayonCode: a.address?.rayonCode || '1', addressText: String(a.address?.addressText || '').slice(0, 300) },
+      }
+    })
+
+    const errors = validateAllocations(list)
+    for (const a of list) if (!a.address.addressText) errors.push(`Faktura № ${a.invoice.invoiceNumber}: tushirish manzili kiritilmagan`)
+    const sums = new Map<string, number>()
+    for (const a of list) sums.set(a.invoice.id, r3((sums.get(a.invoice.id) || 0) + a.quantity))
+    const partial: string[] = []
+    for (const inv of invoices) {
+      const s = sums.get(inv.id) || 0, q = num(inv.quantity)
+      if (s > q + 0.001) errors.push(`Faktura № ${inv.invoiceNumber}: taqsimlangan ${s} t fakturadagi ${q} t dan ko'p`)
+      else if (s < q - 0.001) partial.push(`№ ${inv.invoiceNumber}: ${s} / ${q} t`)
+    }
+    if (errors.length) { res.status(422).json({ success: false, error: 'Excel yaratib bo\'lmaydi — kamchiliklarni tuzating', errors: [...new Set(errors)] }); return }
+    if (partial.length && !req.body?.confirmPartial) {
+      res.status(409).json({ success: false, code: 'PARTIAL', error: "Ba'zi fakturalar to'liq taqsimlanmagan", details: partial }); return
+    }
+    const already = invoices.filter((i: any) => i.written).map((i: any) => `№ ${i.invoiceNumber}`)
+    if (already.length && !req.body?.confirmRewrite) {
+      res.status(409).json({ success: false, code: 'ALREADY_WRITTEN', error: 'Bu fakturalarga TTN avval yozilgan — qayta yozilsa eski reyslar almashtiriladi', details: already }); return
+    }
+
+    const settings = await loadSettings(orgId)
+    const built = buildEttnRows(list, { ...settings, deliveryCostPerKm: num(settings.deliveryCostPerKm) })
+
+    const wb = new ExcelJS.Workbook()
+    wb.creator = 'AutoHisob Buxgalteriya'
+    const ws = wb.addWorksheet(ELEX_SHEET)
+    ws.addRow(built.header)
+    ws.addRow(built.notes)
+    const textCols = new Set(built.textCols)
+    for (const r of built.rows) ws.addRow(r.map((v, i) => (textCols.has(i) && v !== '' ? String(v) : v)))
+    for (const c of built.textCols) ws.getColumn(c + 1).numFmt = '@'
+    ws.getRow(1).font = { bold: true }
+    ws.columns.forEach((col, i) => { col.width = Math.min(40, Math.max(12, String(built.header[i] || '').length + 2)) })
+    const buffer = Buffer.from(await wb.xlsx.writeBuffer())
+
+    const totalTons = r3(list.reduce((s, a) => s + a.quantity, 0))
+    const stamp = date.split('-').reverse().join('.')
+    const fileName = `ETTN_${stamp}_${list.length}reys.xlsx`
+
+    const batch = await prisma.$transaction(async (tx: any) => {
+      const b = await tx.buxEttnBatch.create({
+        data: { orgId, fileName, file: buffer, invoiceCount: invoices.length, tripCount: list.length, totalTons, createdById: userId, createdByName: userName },
+      })
+      await tx.buxTrip.deleteMany({ where: { orgId, invoiceId: { in: ids } } })
+      await tx.buxTrip.createMany({
+        data: list.map((a, i) => {
+          const inv: any = invMap.get(a.invoice.id), v: any = vMap.get(String(raw[i].vehicleId))
+          return {
+            orgId, batchId: b.id, date, invoiceId: inv.id, invoiceNumber: inv.invoiceNumber, ttnNumber: built.ttnNumbers[i],
+            buyerTin: inv.buyerTin, buyerName: inv.buyerName, packaging: a.packaging, vehicleId: v.id, plateNumber: v.plateNumber,
+            quantity: a.quantity, createdByName: userName,
+          }
+        }),
+      })
+      await tx.buxInvoice.updateMany({ where: { orgId, id: { in: ids } }, data: { written: true, writtenAt: new Date() } })
+      return b
+    })
+
+    // Tushirish manzillari mijozga eslab qolinadi (keyingi safar avtomatik taklif)
+    const seen = new Set<string>()
+    for (const a of list) {
+      const inv: any = invMap.get(a.invoice.id)
+      const addr = cleanAddresses([a.address])[0]
+      if (!addr) continue
+      const k = `${inv.buyerTin}|${addr.addressText}|${addr.oblastCode}|${addr.rayonCode}`
+      if (seen.has(k)) continue
+      seen.add(k)
+      await upsertCustomer(orgId, inv.buyerTin, inv.buyerName, addr, 'invoice').catch(() => null)
+    }
+
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`)
+    res.setHeader('X-Batch-Id', batch.id)
+    res.setHeader('X-File-Name', encodeURIComponent(fileName))
+    res.setHeader('Access-Control-Expose-Headers', 'X-Batch-Id, X-File-Name, Content-Disposition')
+    res.send(buffer)
+  } catch (err) { if (!handleBuxError(err, res)) next(err) }
+}
+
+export async function listBatches(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const rows = await (prisma as any).buxEttnBatch.findMany({
+      where: { orgId: req.buxUser!.orgId }, orderBy: { createdAt: 'desc' }, take: 200,
+      select: { id: true, fileName: true, invoiceCount: true, tripCount: true, totalTons: true, createdByName: true, createdAt: true },
+    })
+    res.json({ success: true, data: rows.map((r: any) => ({ ...r, totalTons: num(r.totalTons) })) })
+  } catch (err) { next(err) }
+}
+
+export async function getBatch(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { orgId } = req.buxUser!
+    const b = await (prisma as any).buxEttnBatch.findFirst({
+      where: { id: req.params.id, orgId },
+      select: { id: true, fileName: true, invoiceCount: true, tripCount: true, totalTons: true, createdByName: true, createdAt: true },
+    })
+    if (!b) throw new BuxError('Fayl topilmadi', 404)
+    const trips = await (prisma as any).buxTrip.findMany({ where: { orgId, batchId: b.id }, orderBy: [{ invoiceNumber: 'asc' }, { ttnNumber: 'asc' }] })
+    res.json({ success: true, data: { ...b, totalTons: num(b.totalTons), trips: trips.map((t: any) => ({ ...t, quantity: num(t.quantity) })) } })
+  } catch (err) { if (!handleBuxError(err, res)) next(err) }
+}
+
+export async function downloadBatch(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const b = await (prisma as any).buxEttnBatch.findFirst({ where: { id: req.params.id, orgId: req.buxUser!.orgId } })
+    if (!b) throw new BuxError('Fayl topilmadi', 404)
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    res.setHeader('Content-Disposition', `attachment; filename="${b.fileName}"`)
+    res.send(Buffer.from(b.file))
+  } catch (err) { if (!handleBuxError(err, res)) next(err) }
+}
+
+/**
+ * Faylni bekor qilish — faqat shu fayl reyslari o'chiriladi; boshqa reysi qolmagan fakturalar
+ * yana "TTN yozilmagan" holatiga qaytadi. Sabab majburiy emas, lekin tasdiq frontendda.
+ */
+export async function cancelBatch(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { orgId } = req.buxUser!
+    const b = await (prisma as any).buxEttnBatch.findFirst({ where: { id: req.params.id, orgId }, select: { id: true } })
+    if (!b) throw new BuxError('Fayl topilmadi', 404)
+    await prisma.$transaction(async (tx: any) => {
+      const trips = await tx.buxTrip.findMany({ where: { orgId, batchId: b.id }, select: { invoiceId: true } })
+      const invIds = [...new Set(trips.map((t: any) => t.invoiceId))] as string[]
+      await tx.buxTrip.deleteMany({ where: { orgId, batchId: b.id } })
+      const still = await tx.buxTrip.findMany({ where: { orgId, invoiceId: { in: invIds } }, select: { invoiceId: true }, distinct: ['invoiceId'] })
+      const keep = new Set(still.map((t: any) => t.invoiceId))
+      const reset = invIds.filter(id => !keep.has(id))
+      if (reset.length) await tx.buxInvoice.updateMany({ where: { orgId, id: { in: reset } }, data: { written: false, writtenAt: null } })
+      await tx.buxEttnBatch.delete({ where: { id: b.id } })
+    })
+    res.json({ success: true, message: 'Fayl bekor qilindi, fakturalar qayta yozish uchun qaytarildi' })
+  } catch (err) { if (!handleBuxError(err, res)) next(err) }
+}
+
+function periodOf(req: BuxRequest) {
+  const today = uzToday()
+  const to = DAY_RE.test(String(req.query.to || '')) ? String(req.query.to) : today
+  const from = DAY_RE.test(String(req.query.from || '')) ? String(req.query.from) : to.slice(0, 8) + '01'
+  return { from, to }
+}
+
+async function reportData(orgId: string, from: string, to: string) {
+  const trips = await (prisma as any).buxTrip.findMany({ where: { orgId, date: { gte: from, lte: to } }, orderBy: { date: 'asc' } })
+  return { trips, report: buildReport(trips.map((t: any) => ({ ...t, quantity: num(t.quantity) })), from, to) }
+}
+
+export async function getReport(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { from, to } = periodOf(req)
+    const { report } = await reportData(req.buxUser!.orgId, from, to)
+    res.json({ success: true, data: { from, to, ...report, labels: PACKAGING_LABEL } })
+  } catch (err) { next(err) }
+}
+
+export async function exportReportXlsx(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { from, to } = periodOf(req)
+    const { trips, report } = await reportData(req.buxUser!.orgId, from, to)
+    const fmtD = (d: string) => d.split('-').reverse().join('.')
+    const wb = new ExcelJS.Workbook()
+    const head = (ws: ExcelJS.Worksheet, cols: { header: string; key: string; width: number }[]) => {
+      ws.columns = cols
+      ws.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } }
+      ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF4F46E5' } }
+      ws.views = [{ state: 'frozen', ySplit: 1 }]
+    }
+    const s1 = wb.addWorksheet('Xulosa')
+    head(s1, [{ header: "Ko'rsatkich", key: 'k', width: 34 }, { header: 'Reys', key: 't', width: 10 }, { header: 'Tonna', key: 'q', width: 14 }])
+    s1.addRow({ k: `Davr: ${fmtD(from)} — ${fmtD(to)}` })
+    s1.addRow({ k: 'Jami', t: report.totalTrips, q: report.totalTons }).font = { bold: true }
+    for (const [k, v] of Object.entries(report.byType)) s1.addRow({ k: PACKAGING_LABEL[k] || k, t: v.trips, q: v.tons })
+    const s2 = wb.addWorksheet("Mashinalar bo'yicha")
+    head(s2, [{ header: 'Davlat raqami', key: 'p', width: 18 }, { header: 'Reys', key: 't', width: 10 }, { header: 'Tonna', key: 'q', width: 14 }])
+    report.byVehicle.forEach(v => s2.addRow({ p: v.plateNumber, t: v.trips, q: v.tons }))
+    const s3 = wb.addWorksheet("Mijozlar bo'yicha")
+    head(s3, [{ header: 'STIR', key: 'tin', width: 14 }, { header: 'Mijoz', key: 'n', width: 40 }, { header: 'Reys', key: 't', width: 10 }, { header: 'Tonna', key: 'q', width: 14 }])
+    report.byBuyer.forEach(b => s3.addRow({ tin: b.buyerTin, n: b.buyerName, t: b.trips, q: b.tons }))
+    const s4 = wb.addWorksheet('Reyslar')
+    head(s4, [
+      { header: 'Sana', key: 'd', width: 12 }, { header: 'TTN №', key: 'ttn', width: 16 }, { header: 'Faktura', key: 'inv', width: 14 },
+      { header: 'Mijoz', key: 'b', width: 36 }, { header: 'Yuk turi', key: 'pk', width: 20 }, { header: 'Mashina', key: 'p', width: 14 }, { header: 'Tonna', key: 'q', width: 10 },
+    ])
+    trips.forEach((t: any) => s4.addRow({ d: fmtD(t.date), ttn: t.ttnNumber, inv: t.invoiceNumber, b: t.buyerName, pk: PACKAGING_LABEL[t.packaging] || t.packaging, p: t.plateNumber, q: num(t.quantity) }))
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    res.setHeader('Content-Disposition', `attachment; filename="Reyslar_${fmtD(from)}_${fmtD(to)}.xlsx"`)
+    res.send(Buffer.from(await wb.xlsx.writeBuffer()))
+  } catch (err) { next(err) }
+}
+
+/** Bosh sahifa: kutilayotgan fakturalar, bugungi va oylik reyslar, 14 kunlik dinamika, so'nggi fayllar */
+export async function getDashboard(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { orgId } = req.buxUser!
+    const today = uzToday()
+    const d14 = uzToday(new Date(Date.now() - 13 * 86400_000))
+    const monthStart = today.slice(0, 8) + '01'
+    const [pending, vehicles, trips14, monthTrips, batches, customers] = await Promise.all([
+      (prisma as any).buxInvoice.aggregate({ where: { orgId, written: false }, _count: { _all: true }, _sum: { quantity: true } }),
+      (prisma as any).buxVehicle.findMany({ where: { orgId }, select: { id: true, isActive: true, pausedUntil: true } }),
+      (prisma as any).buxTrip.findMany({ where: { orgId, date: { gte: d14 < monthStart ? d14 : monthStart } }, select: { date: true, quantity: true, packaging: true, vehicleId: true } }),
+      (prisma as any).buxTrip.aggregate({ where: { orgId, date: { gte: monthStart, lte: today } }, _count: { _all: true }, _sum: { quantity: true } }),
+      (prisma as any).buxEttnBatch.findMany({ where: { orgId }, orderBy: { createdAt: 'desc' }, take: 5, select: { id: true, fileName: true, tripCount: true, totalTons: true, createdByName: true, createdAt: true } }),
+      (prisma as any).buxCustomer.count({ where: { orgId } }),
+    ])
+    const days: { date: string; trips: number; tons: number }[] = []
+    for (let i = 13; i >= 0; i--) days.push({ date: uzToday(new Date(Date.now() - i * 86400_000)), trips: 0, tons: 0 })
+    const dayMap = new Map(days.map(d => [d.date, d]))
+    let todayTrips = 0, todayTons = 0
+    const busy = new Set<string>()
+    for (const t of trips14) {
+      const d = dayMap.get(t.date)
+      if (d) { d.trips++; d.tons = r3(d.tons + num(t.quantity)) }
+      if (t.date === today) { todayTrips++; todayTons = r3(todayTons + num(t.quantity)); if (t.vehicleId) busy.add(t.vehicleId) }
+    }
+    const available = vehicles.filter((v: any) => isAvailable(v as any, today)).length
+    res.json({
+      success: true,
+      data: {
+        today,
+        pending: { count: pending._count._all, tons: num(pending._sum.quantity) },
+        todayStats: { trips: todayTrips, tons: todayTons, vehiclesBusy: busy.size },
+        month: { trips: monthTrips._count._all, tons: num(monthTrips._sum.quantity) },
+        fleet: { total: vehicles.length, available, repair: vehicles.filter((v: any) => v.isActive && v.pausedUntil && v.pausedUntil >= today).length },
+        customers,
+        days,
+        recentBatches: batches.map((b: any) => ({ ...b, totalTons: num(b.totalTons) })),
+      },
+    })
+  } catch (err) { next(err) }
+}

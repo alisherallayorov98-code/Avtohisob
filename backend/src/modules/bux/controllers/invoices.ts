@@ -1,0 +1,239 @@
+// Buxgalteriya / ETTN — hisob-fakturalar: PDF/ZIP yuklash (Didox/Roaming), qo'lda kiritish, holat.
+
+import { Response, NextFunction } from 'express'
+import JSZip from 'jszip'
+import { prisma } from '../../../lib/prisma'
+import { BuxRequest } from '../middleware/buxAuth'
+import { BuxError, handleBuxError, num, digitsOnly, DAY_RE, uzToday } from '../lib/buxCommon'
+import { parseInvoiceText } from '../lib/invoiceText'
+import { classifyInvoices } from '../lib/invoiceDedupe'
+import { packagingGroups } from '../lib/cargoType'
+import { upsertCustomer } from './customers'
+
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { PDFParse } = require('pdf-parse')
+
+const MAX_PDFS = 300
+
+export function serializeInvoice(inv: any, trips?: number) {
+  const out: any = { ...inv, quantity: num(inv.quantity), totalSum: num(inv.totalSum) }
+  out.groups = packagingGroups({ packaging: inv.packaging, items: inv.items || [], quantity: num(inv.quantity) })
+  if (trips !== undefined) out.tripCount = trips
+  return out
+}
+
+async function pdfText(buf: Buffer): Promise<string> {
+  const p = new PDFParse({ data: buf })
+  try { return (await p.getText()).text || '' } finally { await p.destroy().catch(() => {}) }
+}
+
+/** ZIP ichidagi PDF'lar (ichma-ich ZIP ham), chuqurlik 3 gacha */
+async function collectPdfs(name: string, buf: Buffer, out: { name: string; buf: Buffer }[], depth = 0): Promise<void> {
+  if (out.length >= MAX_PDFS) return
+  const lower = name.toLowerCase()
+  if (lower.endsWith('.pdf') || buf.subarray(0, 4).toString() === '%PDF') { out.push({ name, buf }); return }
+  if ((lower.endsWith('.zip') || buf.subarray(0, 2).toString() === 'PK') && depth < 3) {
+    const zip = await JSZip.loadAsync(buf)
+    for (const entry of Object.values(zip.files)) {
+      if (entry.dir || /(^|\/)__MACOSX\//.test(entry.name)) continue
+      const n = entry.name.toLowerCase()
+      if (!n.endsWith('.pdf') && !n.endsWith('.zip')) continue
+      await collectPdfs(entry.name.split('/').pop() || entry.name, await entry.async('nodebuffer'), out, depth + 1)
+      if (out.length >= MAX_PDFS) return
+    }
+  }
+}
+
+export async function listInvoices(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { orgId } = req.buxUser!
+    const status = String(req.query.status || 'all')
+    const q = String(req.query.q || '').trim()
+    const from = String(req.query.from || ''), to = String(req.query.to || '')
+    const where: any = { orgId }
+    if (status === 'pending') where.written = false
+    if (status === 'written') where.written = true
+    if (DAY_RE.test(from) || DAY_RE.test(to)) where.invoiceDate = { ...(DAY_RE.test(from) ? { gte: from } : {}), ...(DAY_RE.test(to) ? { lte: to } : {}) }
+    if (q) where.OR = [
+      { invoiceNumber: { contains: q, mode: 'insensitive' } },
+      { buyerName: { contains: q, mode: 'insensitive' } },
+      { buyerTin: { contains: q } },
+      { contractNumber: { contains: q, mode: 'insensitive' } },
+    ]
+    const take = Math.min(500, Math.max(1, parseInt(String(req.query.limit)) || 200))
+    const [rows, total, counts] = await Promise.all([
+      (prisma as any).buxInvoice.findMany({ where, orderBy: [{ invoiceDate: 'desc' }, { createdAt: 'desc' }], take }),
+      (prisma as any).buxInvoice.count({ where }),
+      (prisma as any).buxInvoice.groupBy({ by: ['written'], where: { orgId }, _count: { _all: true }, _sum: { quantity: true } }),
+    ])
+    const ids = rows.map((r: any) => r.id)
+    const tripRows = ids.length ? await (prisma as any).buxTrip.groupBy({ by: ['invoiceId'], where: { orgId, invoiceId: { in: ids } }, _count: { _all: true } }) : []
+    const tripMap = new Map(tripRows.map((t: any) => [t.invoiceId, t._count._all]))
+    const summary = { pending: 0, written: 0, pendingTons: 0, writtenTons: 0 }
+    for (const c of counts) {
+      if (c.written) { summary.written = c._count._all; summary.writtenTons = num(c._sum.quantity) }
+      else { summary.pending = c._count._all; summary.pendingTons = num(c._sum.quantity) }
+    }
+    res.json({ success: true, data: rows.map((r: any) => serializeInvoice(r, (tripMap.get(r.id) as number) || 0)), total, summary })
+  } catch (err) { next(err) }
+}
+
+/** PDF yoki ZIP fayllarni yuklash: matn ajratiladi, takrorlar aniqlanadi, yangilari saqlanadi */
+export async function uploadInvoices(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { orgId, id: userId } = req.buxUser!
+    const files = ((req as any).files as Express.Multer.File[] | undefined) || []
+    if (!files.length) throw new BuxError('PDF yoki ZIP fayllarni tanlang')
+    const pdfs: { name: string; buf: Buffer }[] = []
+    const failed: { fileName: string; reason: string }[] = []
+    for (const f of files) {
+      const name = Buffer.from(f.originalname, 'latin1').toString('utf8')
+      try { await collectPdfs(name, f.buffer, pdfs) } catch { failed.push({ fileName: name, reason: "ZIP arxivni ochib bo'lmadi" }) }
+    }
+    if (!pdfs.length && !failed.length) throw new BuxError('Fayllar ichida PDF topilmadi')
+
+    const parsed: any[] = []
+    for (const p of pdfs) {
+      try {
+        const inv = parseInvoiceText(await pdfText(p.buf))
+        if (!inv.invoiceNumber || !inv.buyerTin) { failed.push({ fileName: p.name, reason: 'Hisob-faktura emas yoki matni o\'qilmadi (skaner bo\'lishi mumkin)' }); continue }
+        parsed.push({ ...inv, fileName: p.name })
+      } catch { failed.push({ fileName: p.name, reason: "PDF faylni o'qib bo'lmadi" }) }
+    }
+
+    const existing = await (prisma as any).buxInvoice.findMany({
+      where: { orgId }, select: { id: true, roamingId: true, buyerTin: true, invoiceNumber: true, invoiceDate: true, written: true },
+    })
+    const statuses = classifyInvoices(parsed, existing)
+    const result = { added: [] as any[], pending: [] as any[], written: [] as any[], duplicates: 0, failed }
+    for (let i = 0; i < parsed.length; i++) {
+      const p = parsed[i], st = statuses[i]
+      const brief = { invoiceNumber: p.invoiceNumber, invoiceDate: p.invoiceDate, buyerName: p.buyerName, quantity: p.quantity, fileName: p.fileName }
+      if (st.status === 'batch') { result.duplicates++; continue }
+      if (st.status === 'pending') { result.pending.push(brief); continue }
+      if (st.status === 'written') { result.written.push(brief); continue }
+      const items = p.items.map((it: any) => ({ ...it, packaging: it.packaging === 'unknown' ? null : it.packaging }))
+      const created = await (prisma as any).buxInvoice.create({
+        data: {
+          orgId, source: 'pdf', roamingId: p.roamingId || null, didoxId: p.didoxId || null,
+          invoiceNumber: p.invoiceNumber.slice(0, 60), invoiceDate: p.invoiceDate || uzToday(),
+          buyerTin: p.buyerTin, buyerName: (p.buyerName || '').slice(0, 250),
+          contractNumber: p.contractNumber || null, contractDate: p.contractDate || null,
+          quantity: p.quantity, totalSum: p.totalSum, packaging: null, items,
+          fileName: p.fileName.slice(0, 250), createdById: userId,
+        },
+      })
+      await upsertCustomer(orgId, p.buyerTin, p.buyerName, null, 'invoice').catch(() => null)
+      result.added.push({ ...brief, id: created.id })
+    }
+    res.json({
+      success: true, data: result,
+      message: `${result.added.length} ta yangi faktura qo'shildi` + (result.pending.length + result.written.length ? `, ${result.pending.length + result.written.length} tasi avval yuklangan` : '') + (failed.length ? `, ${failed.length} ta fayl o'qilmadi` : ''),
+    })
+  } catch (err) { if (!handleBuxError(err, res)) next(err) }
+}
+
+function manualData(b: any) {
+  const invoiceNumber = String(b.invoiceNumber || '').trim().slice(0, 60)
+  if (!invoiceNumber) throw new BuxError('Faktura raqami kiritilishi shart')
+  const invoiceDate = String(b.invoiceDate || '')
+  if (!DAY_RE.test(invoiceDate)) throw new BuxError('Faktura sanasi kiritilishi shart')
+  const buyerTin = digitsOnly(b.buyerTin)
+  if (buyerTin.length !== 9 && buyerTin.length !== 14) throw new BuxError("Xaridor STIR 9 xonali bo'lishi kerak")
+  const items = (Array.isArray(b.items) ? b.items : []).slice(0, 50).map((it: any) => ({
+    productName: String(it.productName || 'Sement').slice(0, 300),
+    productMxik: digitsOnly(it.productMxik).slice(0, 20) || null,
+    unitName: String(it.unitName || 'tonna').slice(0, 20),
+    quantity: Math.max(0, num(it.quantity)),
+    price: Math.max(0, num(it.price)),
+    vatRate: num(it.vatRate), vatSum: num(it.vatSum),
+    totalSum: num(it.totalSum) || Math.round(num(it.quantity) * num(it.price) * 100) / 100,
+    packaging: ['bag', 'bulk'].includes(it.packaging) ? it.packaging : null,
+  })).filter((it: any) => it.quantity > 0)
+  const quantity = items.length ? items.reduce((s: number, it: any) => s + it.quantity, 0) : Math.max(0, num(b.quantity))
+  if (quantity <= 0) throw new BuxError("Miqdor (tonna) 0 dan katta bo'lishi kerak")
+  return {
+    invoiceNumber, invoiceDate, buyerTin, buyerName: String(b.buyerName || '').trim().slice(0, 250),
+    contractNumber: String(b.contractNumber || '').trim().slice(0, 60) || null,
+    contractDate: DAY_RE.test(String(b.contractDate || '')) ? b.contractDate : null,
+    quantity: Math.round(quantity * 1000) / 1000,
+    totalSum: items.reduce((s: number, it: any) => s + it.totalSum, 0) || Math.max(0, num(b.totalSum)),
+    packaging: ['bag', 'bulk'].includes(b.packaging) ? b.packaging : null,
+    items,
+  }
+}
+
+export async function createInvoice(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { orgId, id: userId } = req.buxUser!
+    const data = manualData(req.body || {})
+    const existing = await (prisma as any).buxInvoice.findMany({
+      where: { orgId, invoiceNumber: data.invoiceNumber }, select: { id: true, roamingId: true, buyerTin: true, invoiceNumber: true, invoiceDate: true, written: true },
+    })
+    if (classifyInvoices([data], existing)[0].status !== 'new') throw new BuxError(`${data.invoiceNumber} raqamli faktura shu sana va xaridor bilan allaqachon bor`, 409)
+    const inv = await (prisma as any).buxInvoice.create({ data: { orgId, source: 'manual', ...data, createdById: userId } })
+    await upsertCustomer(orgId, data.buyerTin, data.buyerName, null, 'invoice').catch(() => null)
+    res.status(201).json({ success: true, data: serializeInvoice(inv, 0) })
+  } catch (err) { if (!handleBuxError(err, res)) next(err) }
+}
+
+export async function updateInvoice(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { orgId } = req.buxUser!
+    const ex = await (prisma as any).buxInvoice.findFirst({ where: { id: req.params.id, orgId } })
+    if (!ex) throw new BuxError('Faktura topilmadi', 404)
+    const data = manualData({ ...ex, quantity: num(ex.quantity), ...(req.body || {}) })
+    const inv = await (prisma as any).buxInvoice.update({ where: { id: ex.id }, data })
+    res.json({ success: true, data: serializeInvoice(inv) })
+  } catch (err) { if (!handleBuxError(err, res)) next(err) }
+}
+
+/** Yuk turini belgilash: butun faktura (packaging) yoki alohida tovar (itemIndex) */
+export async function setPackaging(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { orgId } = req.buxUser!
+    const ex = await (prisma as any).buxInvoice.findFirst({ where: { id: req.params.id, orgId } })
+    if (!ex) throw new BuxError('Faktura topilmadi', 404)
+    const pkg = ['bag', 'bulk'].includes(req.body?.packaging) ? req.body.packaging : null
+    const idx = req.body?.itemIndex
+    let data: any
+    if (idx === undefined || idx === null) {
+      data = { packaging: pkg, items: (ex.items || []).map((it: any) => ({ ...it, packaging: null })) }
+    } else {
+      const items = [...(ex.items || [])]
+      if (!items[idx]) throw new BuxError('Tovar topilmadi', 404)
+      items[idx] = { ...items[idx], packaging: pkg }
+      data = { items }
+    }
+    const inv = await (prisma as any).buxInvoice.update({ where: { id: ex.id }, data })
+    res.json({ success: true, data: serializeInvoice(inv) })
+  } catch (err) { if (!handleBuxError(err, res)) next(err) }
+}
+
+/** "TTN yozildi" belgisini qo'lda almashtirish (masalan, TTN boshqa joyda yozilgan bo'lsa) */
+export async function setWritten(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { orgId } = req.buxUser!
+    const ids: string[] = Array.isArray(req.body?.ids) ? req.body.ids.map(String).slice(0, 1000) : []
+    if (!ids.length) throw new BuxError('Fakturalarni tanlang')
+    const written = req.body?.written !== false
+    const r = await (prisma as any).buxInvoice.updateMany({ where: { orgId, id: { in: ids } }, data: { written, writtenAt: written ? new Date() : null } })
+    res.json({ success: true, data: { count: r.count } })
+  } catch (err) { if (!handleBuxError(err, res)) next(err) }
+}
+
+/**
+ * O'chirish — faqat tanlangan id'lar, shu tashkilot ichida. TTN yozilgan faktura o'chirilmaydi
+ * (reyslar jurnali va yaratilgan fayl unga tayangan) — avval "yozilmagan" qilish kerak.
+ */
+export async function deleteInvoices(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { orgId } = req.buxUser!
+    const ids: string[] = Array.isArray(req.body?.ids) ? req.body.ids.map(String).slice(0, 1000) : []
+    if (!ids.length) throw new BuxError('Fakturalarni tanlang')
+    const r = await (prisma as any).buxInvoice.deleteMany({ where: { orgId, id: { in: ids }, written: false } })
+    const blocked = ids.length - r.count
+    res.json({ success: true, data: { deleted: r.count, blocked }, message: `${r.count} ta faktura o'chirildi` + (blocked ? ` (${blocked} tasi TTN yozilgani uchun qoldi)` : '') })
+  } catch (err) { if (!handleBuxError(err, res)) next(err) }
+}
+

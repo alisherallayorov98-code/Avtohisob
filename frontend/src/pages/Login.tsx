@@ -3,7 +3,7 @@ import { Navigate, Link } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import toast from 'react-hot-toast'
-import { Truck, Eye, EyeOff, Shield, Leaf, ArrowRight, ShoppingCart } from 'lucide-react'
+import { Truck, Eye, EyeOff, Shield, Leaf, ArrowRight, ShoppingCart, Calculator } from 'lucide-react'
 import { useAuthStore } from '../stores/authStore'
 import api from '../lib/api'
 import Button from '../components/ui/Button'
@@ -202,6 +202,25 @@ export default function Login() {
                 </div>
               </div>
               <ArrowRight className="w-4 h-4 text-amber-700 dark:text-amber-400 group-hover:translate-x-0.5 transition-transform shrink-0" />
+            </Link>
+          </div>
+
+          {/* Buxgalteriya moduli — ETTN (yuk xatlari) */}
+          <div className="mt-3">
+            <Link
+              to="/bux/login"
+              className="group flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-gradient-to-r from-indigo-50 to-violet-50 dark:from-indigo-900/20 dark:to-violet-900/20 border border-indigo-200 dark:border-indigo-800 hover:from-indigo-100 hover:to-violet-100 hover:border-indigo-300 dark:hover:border-indigo-700 transition-all"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-sm shrink-0">
+                  <Calculator className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-gray-800 dark:text-gray-100">Buxgalteriya</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">ETTN · yuk xatlari</p>
+                </div>
+              </div>
+              <ArrowRight className="w-4 h-4 text-indigo-600 dark:text-indigo-400 group-hover:translate-x-0.5 transition-transform shrink-0" />
             </Link>
           </div>
 

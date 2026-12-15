@@ -1,0 +1,82 @@
+// Buxgalteriya moduli — /api/bux. Hozircha bitta bo'lim: ETTN (avtomatik TTN).
+
+import { Router } from 'express'
+import multer from 'multer'
+import { requireBuxAuth, requireBuxPermission } from '../middleware/buxAuth'
+import { authLimiter } from '../../../middleware/rateLimiter'
+import { login, me } from '../controllers/auth'
+import { listUsers, createUser, updateUser } from '../controllers/users'
+import { getSettings, saveSettings, testSoliqHandler, importDesktop } from '../controllers/settings'
+import { listVehicles, createVehicle, updateVehicle, deleteVehicle, listFleetCandidates, importFromFleet } from '../controllers/vehicles'
+import { listCustomers, saveCustomer, deleteCustomer, lookupCustomer } from '../controllers/customers'
+import { listInvoices, uploadInvoices, createInvoice, updateInvoice, setPackaging, setWritten, deleteInvoices } from '../controllers/invoices'
+import {
+  planEttn, generateEttn, listBatches, getBatch, downloadBatch, cancelBatch, getReport, exportReportXlsx, getDashboard,
+} from '../controllers/ettn'
+
+const router = Router()
+
+// PDF/ZIP — xotirada; bitta fayl 25 MB, bir yuklashda 100 tagacha
+const pdfUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024, files: 100 } })
+const jsonUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } })
+
+const view = requireBuxPermission('ettn.view')
+const manage = requireBuxPermission('ettn.manage')
+const settingsPerm = requireBuxPermission('settings.manage')
+const usersPerm = requireBuxPermission('users.manage')
+
+// ── Auth ──
+router.post('/auth/login', authLimiter, login)
+router.get('/auth/me', requireBuxAuth, me)
+
+router.use(requireBuxAuth)
+
+// ── Bosh sahifa ──
+router.get('/dashboard', view, getDashboard)
+
+// ── Fakturalar ──
+router.get('/invoices', view, listInvoices)
+router.post('/invoices/upload', manage, pdfUpload.array('files', 100), uploadInvoices)
+router.post('/invoices', manage, createInvoice)
+router.put('/invoices/:id', manage, updateInvoice)
+router.patch('/invoices/:id/packaging', manage, setPackaging)
+router.post('/invoices/written', manage, setWritten)
+router.post('/invoices/delete', manage, deleteInvoices)
+
+// ── ETTN ──
+router.post('/ettn/plan', manage, planEttn)
+router.post('/ettn/generate', manage, generateEttn)
+router.get('/ettn/batches', view, listBatches)
+router.get('/ettn/batches/:id', view, getBatch)
+router.get('/ettn/batches/:id/download', view, downloadBatch)
+router.post('/ettn/batches/:id/cancel', manage, cancelBatch)
+router.get('/ettn/report', view, getReport)
+router.get('/ettn/report/xlsx', view, exportReportXlsx)
+
+// ── Mashinalar ──
+router.get('/vehicles', view, listVehicles)
+router.post('/vehicles', manage, createVehicle)
+router.put('/vehicles/:id', manage, updateVehicle)
+router.delete('/vehicles/:id', manage, deleteVehicle)
+router.get('/vehicles/fleet', manage, listFleetCandidates)
+router.post('/vehicles/import-fleet', manage, importFromFleet)
+
+// ── Mijozlar ──
+router.get('/customers', view, listCustomers)
+router.post('/customers', manage, saveCustomer)
+router.put('/customers/:id', manage, saveCustomer)
+router.delete('/customers/:id', manage, deleteCustomer)
+router.get('/customers/lookup/:tin', manage, lookupCustomer)
+
+// ── Sozlamalar ──
+router.get('/settings', view, getSettings)
+router.put('/settings', settingsPerm, saveSettings)
+router.post('/settings/soliq-test', settingsPerm, testSoliqHandler)
+router.post('/settings/import-desktop', settingsPerm, jsonUpload.single('file'), importDesktop)
+
+// ── Xodimlar ──
+router.get('/users', usersPerm, listUsers)
+router.post('/users', usersPerm, createUser)
+router.put('/users/:id', usersPerm, updateUser)
+
+export default router
