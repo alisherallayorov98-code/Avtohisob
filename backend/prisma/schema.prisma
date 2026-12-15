@@ -4080,6 +4080,7 @@ model BuxSettings {
   elexTokenHash     String? // ELEX kengaytmasi ulash kodi (sha256)
   elexLastSyncAt    DateTime?
   elexSyncCount     Int      @default(0)
+  ttnBackdateDays   Int      @default(5) // TTY ortga sana chegarasi (kalendar kun)
   updatedAt         DateTime @updatedAt
 
   @@index([elexTokenHash])
@@ -4192,6 +4193,7 @@ model BuxTrip {
   vehicleId     String?
   plateNumber   String
   quantity      Decimal  @db.Decimal(14, 3)
+  lateDays      Int      @default(0) // faktura TTY'ga necha kun kech tushdi (chegaradan oshganda), aks holda 0
   createdByName String?
   createdAt     DateTime @default(now())
 

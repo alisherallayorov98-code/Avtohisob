@@ -11,7 +11,7 @@ const clip = (v: unknown, n = 300) => (v === undefined || v === null ? null : St
 
 export async function loadSettings(orgId: string) {
   return (await (prisma as any).buxSettings.findUnique({ where: { orgId } }))
-    ?? { orgId, loadingOblast: '1726', loadingRayon: '13', deliveryCostPerKm: 1, soliqApiUrl: null, soliqApiKey: null, companyName: null, companyTin: null, loadingAddress: null }
+    ?? { orgId, loadingOblast: '1726', loadingRayon: '13', deliveryCostPerKm: 1, soliqApiUrl: null, soliqApiKey: null, companyName: null, companyTin: null, loadingAddress: null, ttnBackdateDays: 5 }
 }
 
 export async function getSettings(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
@@ -32,6 +32,7 @@ export async function saveSettings(req: BuxRequest, res: Response, next: NextFun
       loadingAddress: clip(b.loadingAddress), deliveryCostPerKm: Math.max(0, num(b.deliveryCostPerKm)),
       soliqApiUrl: clip(b.soliqApiUrl, 500),
     }
+    if (b.ttnBackdateDays !== undefined) data.ttnBackdateDays = Math.min(30, Math.max(0, Math.floor(num(b.ttnBackdateDays))))
     // Kalit faqat yangisi yozilsa almashadi; null — o'chirish; bo'sh/undefined — o'zgarmaydi
     if (b.soliqApiKey === null) data.soliqApiKey = null
     else if (typeof b.soliqApiKey === 'string' && b.soliqApiKey.trim()) data.soliqApiKey = b.soliqApiKey.trim().slice(0, 500)

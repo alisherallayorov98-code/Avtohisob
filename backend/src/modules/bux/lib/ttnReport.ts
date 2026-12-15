@@ -9,6 +9,8 @@ export interface TripRow {
   vehicleId?: string | null
   plateNumber?: string | null
   quantity: number
+  /** faktura TTY'ga necha kun kech tushdi (0 — o'z vaqtida) */
+  lateDays?: number | null
 }
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000
@@ -20,8 +22,10 @@ export function buildReport(log: TripRow[], from?: string | null, to?: string | 
   const byBuyer: Record<string, { buyerTin: string; buyerName: string; trips: number; tons: number }> = {}
   const byDay: Record<string, { date: string; trips: number; tons: number }> = {}
   let totalTons = 0
+  let lateTrips = 0
   for (const r of rows) {
     const q = Number(r.quantity) || 0
+    if (Number(r.lateDays) > 0) lateTrips++
     totalTons += q
     const t = r.packaging || 'any'
     byType[t] = byType[t] || { trips: 0, tons: 0 }
@@ -39,6 +43,7 @@ export function buildReport(log: TripRow[], from?: string | null, to?: string | 
   return {
     totalTrips: rows.length,
     totalTons: r3(totalTons),
+    lateTrips,
     byType,
     byVehicle: Object.values(byVehicle).sort(desc),
     byBuyer: Object.values(byBuyer).sort(desc),

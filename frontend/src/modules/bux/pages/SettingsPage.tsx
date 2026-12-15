@@ -7,7 +7,7 @@ import { Card, PageHeader, Button, Input, Field, Modal, Spinner } from '../ui/ki
 import AddressPicker, { Address } from '../ui/AddressPicker'
 import { fmtDateTime } from '../lib/format'
 
-interface S { companyName: string | null; companyTin: string | null; loadingOblast: string; loadingRayon: string; loadingAddress: string | null; deliveryCostPerKm: number; soliqApiUrl: string | null; hasSoliqKey: boolean; soliqUsable: boolean }
+interface S { companyName: string | null; companyTin: string | null; loadingOblast: string; loadingRayon: string; loadingAddress: string | null; deliveryCostPerKm: number; ttnBackdateDays: number; soliqApiUrl: string | null; hasSoliqKey: boolean; soliqUsable: boolean }
 
 function Section({ icon, title, text, children }: { icon: React.ReactNode; title: string; text: string; children: React.ReactNode }) {
   return (
@@ -27,7 +27,7 @@ function Section({ icon, title, text, children }: { icon: React.ReactNode; title
 export default function SettingsPage() {
   const qc = useQueryClient()
   const { data, isLoading } = useQuery<S>({ queryKey: ['bux', 'settings'], queryFn: async () => (await buxApi.get('/settings')).data.data })
-  const [f, setF] = useState({ companyName: '', companyTin: '', deliveryCostPerKm: '1', soliqApiUrl: '', soliqApiKey: '' })
+  const [f, setF] = useState({ companyName: '', companyTin: '', deliveryCostPerKm: '1', ttnBackdateDays: '5', soliqApiUrl: '', soliqApiKey: '' })
   const [loading, setLoading] = useState<Address>({ oblastCode: '1726', rayonCode: '', addressText: '' })
   const [saving, setSaving] = useState(false)
   const [testTin, setTestTin] = useState('')
@@ -36,14 +36,14 @@ export default function SettingsPage() {
 
   useEffect(() => {
     if (!data) return
-    setF({ companyName: data.companyName || '', companyTin: data.companyTin || '', deliveryCostPerKm: String(data.deliveryCostPerKm ?? 1), soliqApiUrl: data.soliqApiUrl || '', soliqApiKey: '' })
+    setF({ companyName: data.companyName || '', companyTin: data.companyTin || '', deliveryCostPerKm: String(data.deliveryCostPerKm ?? 1), ttnBackdateDays: String(data.ttnBackdateDays ?? 5), soliqApiUrl: data.soliqApiUrl || '', soliqApiKey: '' })
     setLoading({ oblastCode: data.loadingOblast || '1726', rayonCode: data.loadingRayon || '', addressText: data.loadingAddress || '' })
   }, [data])
 
   async function save() {
     setSaving(true)
     try {
-      await buxApi.put('/settings', { ...f, deliveryCostPerKm: Number(f.deliveryCostPerKm), loadingOblast: loading.oblastCode, loadingRayon: loading.rayonCode, loadingAddress: loading.addressText })
+      await buxApi.put('/settings', { ...f, deliveryCostPerKm: Number(f.deliveryCostPerKm), ttnBackdateDays: Number(f.ttnBackdateDays), loadingOblast: loading.oblastCode, loadingRayon: loading.rayonCode, loadingAddress: loading.addressText })
       toast.success('Sozlamalar saqlandi'); setF(x => ({ ...x, soliqApiKey: '' })); qc.invalidateQueries({ queryKey: ['bux'] })
     } catch (err) { toast.error(errMsg(err)) } finally { setSaving(false) }
   }
@@ -71,6 +71,9 @@ export default function SettingsPage() {
         <AddressPicker value={loading} onChange={setLoading} />
         <Field label="Yollangan mashina uchun 1 km narxi (so'm)" hint="Faqat “yollangan” mashinalar TTN'ida yoziladi" className="mt-4 max-w-xs">
           <Input type="number" min={0} value={f.deliveryCostPerKm} onChange={e => setF({ ...f, deliveryCostPerKm: e.target.value })} />
+        </Field>
+        <Field label="TTY ortga sana chegarasi (kalendar kun)" hint="Faktura shundan eski bo'lsa TTY bugungi sana bilan yoziladi va “Kechikkan” belgisi qo'yiladi" className="mt-4 max-w-xs">
+          <Input type="number" min={0} max={30} value={f.ttnBackdateDays} onChange={e => setF({ ...f, ttnBackdateDays: e.target.value })} />
         </Field>
       </Section>
 

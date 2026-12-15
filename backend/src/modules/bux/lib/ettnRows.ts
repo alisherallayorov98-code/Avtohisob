@@ -21,7 +21,7 @@ export interface EttnInvoice {
 }
 export interface EttnVehicle { plateNumber: string; trailerPlate?: string | null; driverPinfl?: string | null; ownerType?: string | null }
 export interface UnloadingAddress { oblastCode?: string | null; rayonCode?: string | null; addressText?: string | null }
-export interface EttnAllocation { invoice: EttnInvoice; vehicle: EttnVehicle; quantity: number; packaging: Packaging; address: UnloadingAddress }
+export interface EttnAllocation { invoice: EttnInvoice; vehicle: EttnVehicle; quantity: number; packaging: Packaging; address: UnloadingAddress; /** TTY sanasi 'YYYY-MM-DD' (yo'q bo'lsa faktura sanasi) */ ttnDate?: string | null }
 export interface EttnSettings { loadingOblast?: string | null; loadingRayon?: string | null; loadingAddress?: string | null; deliveryCostPerKm?: number | null }
 
 export const ELEX_SHEET = template.sheet as string
@@ -164,7 +164,7 @@ export function buildEttnRows(list: EttnAllocation[], settings: EttnSettings): E
       if (k === 0) {
         set('seq', i + 1)
         set('number', ttnNumber)
-        set('date', isoDate(inv.invoiceDate))
+        set('date', a.ttnDate || isoDate(inv.invoiceDate))
         set('type', 2) // sotuvchidan xaridorga
         set('contractNo', inv.contractNumber || '')
         set('contractDate', isoDate(inv.contractDate))

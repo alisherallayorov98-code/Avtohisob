@@ -70,7 +70,7 @@ function BatchTrips({ id }: { id: string }) {
           {data.trips.map((t: any) => (
             <tr key={t.id}>
               <td className="font-medium text-slate-900">{t.ttnNumber}</td>
-              <td className="text-slate-600">{fmtDay(t.date)}</td>
+              <td className="text-slate-600 whitespace-nowrap">{fmtDay(t.date)}{t.lateDays > 0 && <Badge className="ml-2 bg-amber-50 text-amber-700 ring-amber-200" >Kechikkan · {t.lateDays} kun</Badge>}</td>
               <td className="max-w-[280px] truncate text-slate-700">{t.buyerName}</td>
               <td><Badge className={PACKAGING[t.packaging]?.cls}>{PACKAGING[t.packaging]?.short}</Badge></td>
               <td><Plate value={t.plateNumber} small /></td>

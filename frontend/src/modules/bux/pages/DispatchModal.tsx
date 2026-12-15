@@ -3,16 +3,20 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { Sparkles, Plus, Trash2, AlertTriangle, RefreshCw, FileSpreadsheet, MapPin, Truck, CheckCircle2, CalendarDays, Wrench } from 'lucide-react'
+import { Sparkles, Plus, Trash2, AlertTriangle, RefreshCw, FileSpreadsheet, MapPin, Truck, CheckCircle2, CalendarDays, Wrench, Clock } from 'lucide-react'
 import buxApi, { saveBlob } from '../lib/buxApi'
-import { tons, fmtDay, uzToday, PACKAGING } from '../lib/format'
+import { tons, fmtDay, PACKAGING } from '../lib/format'
 import { Modal, Button, Badge, Input, Select, Segmented, Plate, Spinner, cx } from '../ui/kit'
 import AddressPicker, { Address, emptyAddress } from '../ui/AddressPicker'
 
 interface PlanInvoice { id: string; invoiceNumber: string; invoiceDate: string; buyerName: string; buyerTin: string; quantity: number; contractNumber: string | null; contractDate: string | null; written: boolean; groups: { packaging: string; quantity: number }[] }
 interface PlanVehicle { id: string; plateNumber: string; vehicleModel: string | null; driverName: string | null; driverPinfl: string | null; maxCapacity: number; maxDailyTrips: number; cargoType: string; customerTin: string | null; isActive: boolean; available: boolean; tripsToday: number; pausedUntil: string | null }
+interface TtnDate { date: string; auto: string; lateDays: number; backdated: boolean; future: boolean; error: string | null }
 interface Plan {
-  date: string
+  today: string
+  backdateDays: number
+  ttnDates: Record<string, TtnDate>
+  tripsOn: Record<string, Record<string, number>>
   invoices: PlanInvoice[]
   allocations: { invoiceId: string; vehicleId: string; packaging: string; tripIndex: number; quantity: number }[]
   remaining: { invoiceId: string; packaging?: string; remainingQty: number; reason?: string }[]
@@ -33,10 +37,19 @@ interface Row { key: string; invoiceId: string; vehicleId: string; quantity: str
 let seq = 0
 const newKey = () => `r${++seq}`
 const r3 = (n: number) => Math.round(n * 1000) / 1000
+const addDaysIso = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400_000).toISOString().slice(0, 10)
+const isoDay = (d: string) => (/^\d{2}\.\d{2}\.\d{4}$/.test(d) ? d.split('.').reverse().join('-') : d.slice(0, 10))
+const worksOn = (v: PlanVehicle, day: string) => v.isActive !== false && !(v.pausedUntil && v.pausedUntil >= day)
+const CONFIRM: Record<string, { title: string; flag: 'confirmPartial' | 'confirmRewrite' | 'confirmBackdate' }> = {
+  PARTIAL: { title: "To'liq taqsimlanmagan", flag: 'confirmPartial' },
+  ALREADY_WRITTEN: { title: 'TTN avval yozilgan', flag: 'confirmRewrite' },
+  BACKDATE: { title: 'Sana chegaradan orqada', flag: 'confirmBackdate' },
+}
+type Flags = { confirmPartial?: boolean; confirmRewrite?: boolean; confirmBackdate?: boolean }
 
 export default function DispatchModal({ invoiceIds, onClose }: { invoiceIds: string[]; onClose: () => void }) {
   const qc = useQueryClient()
-  const [date, setDate] = useState(uzToday())
+  const [dates, setDates] = useState<Record<string, string>>({}) // faqat qo'lda o'zgartirilgan TTY sanalari
   const [overrides, setOverrides] = useState<Record<string, 'auto' | 'bag' | 'bulk'>>({})
   const [plan, setPlan] = useState<Plan | null>(null)
   const [rows, setRows] = useState<Row[]>([])
@@ -46,12 +59,12 @@ export default function DispatchModal({ invoiceIds, onClose }: { invoiceIds: str
   const [errors, setErrors] = useState<string[]>([])
   const [confirm, setConfirm] = useState<{ code: string; error: string; details: string[] } | null>(null)
 
-  async function runPlan(nextOverrides = overrides, nextDate = date) {
+  async function runPlan(nextOverrides = overrides, nextDates = dates) {
     setLoading(true); setErrors([])
     try {
       const packaging: Record<string, string | null> = {}
       for (const [k, v] of Object.entries(nextOverrides)) if (v !== 'auto') packaging[k] = v
-      const res = await buxApi.post('/ettn/plan', { invoiceIds, date: nextDate, packaging })
+      const res = await buxApi.post('/ettn/plan', { invoiceIds, dates: nextDates, packaging })
       const p: Plan = res.data.data
       setPlan(p)
       setRows(p.allocations.map(a => ({ key: newKey(), invoiceId: a.invoiceId, vehicleId: a.vehicleId, quantity: String(a.quantity), packaging: a.packaging })))
@@ -82,11 +95,12 @@ export default function DispatchModal({ invoiceIds, onClose }: { invoiceIds: str
   const setRow = (key: string, patch: Partial<Row>) => setRows(rs => rs.map(r => (r.key === key ? { ...r, ...patch } : r)))
   const addRow = (inv: PlanInvoice) => {
     const left = r3(inv.quantity - (sums[inv.id] || 0))
-    const firstFree = plan?.vehicles.find(v => v.available && !rows.some(r => r.vehicleId === v.id)) || plan?.vehicles.find(v => v.available)
+    const day = plan?.ttnDates[inv.id]?.date || plan?.today || ''
+    const firstFree = plan?.vehicles.find(v => worksOn(v, day) && !rows.some(r => r.vehicleId === v.id)) || plan?.vehicles.find(v => worksOn(v, day))
     setRows(rs => [...rs, { key: newKey(), invoiceId: inv.id, vehicleId: firstFree?.id || '', quantity: String(Math.max(0, Math.min(left, firstFree?.maxCapacity || left))), packaging: inv.groups[0]?.packaging || 'any' }])
   }
 
-  async function generate(flags: { confirmPartial?: boolean; confirmRewrite?: boolean } = {}) {
+  async function generate(flags: Flags = {}) {
     const local: string[] = []
     for (const inv of plan!.invoices) {
       const a = addr[inv.id]
@@ -95,17 +109,18 @@ export default function DispatchModal({ invoiceIds, onClose }: { invoiceIds: str
       else if (!a.rayonCode) local.push(`№ ${inv.invoiceNumber}: tumanni tanlang`)
     }
     for (const r of rows) if (!r.vehicleId) local.push('Mashinasi tanlanmagan reys bor')
+    for (const inv of plan!.invoices) { const e = plan!.ttnDates[inv.id]?.error; if (e && rows.some(r => r.invoiceId === inv.id)) local.push(`№ ${inv.invoiceNumber}: ${e}`) }
     if (!rows.length) local.push("Taqsimot bo'sh")
     if (local.length) { setErrors([...new Set(local)]); return }
 
     setGenerating(true); setErrors([])
     try {
       const res = await buxApi.post('/ettn/generate', {
-        date,
+        dates: Object.fromEntries(plan!.invoices.map(inv => [inv.id, plan!.ttnDates[inv.id]?.date])),
         allocations: rows.map(r => ({ invoiceId: r.invoiceId, vehicleId: r.vehicleId, quantity: Number(r.quantity) || 0, packaging: r.packaging, address: addr[r.invoiceId] })),
         ...flags,
       }, { responseType: 'blob' })
-      const name = decodeURIComponent(res.headers['x-file-name'] || `ETTN_${fmtDay(date)}.xlsx`)
+      const name = decodeURIComponent(res.headers['x-file-name'] || `ETTN_${fmtDay(plan!.today)}.xlsx`)
       saveBlob(res.data, name)
       toast.success(`ETTN fayli tayyor: ${rows.length} reys, ${tons(totalTons)} t`)
       qc.invalidateQueries({ queryKey: ['bux'] })
@@ -119,9 +134,10 @@ export default function DispatchModal({ invoiceIds, onClose }: { invoiceIds: str
     } finally { setGenerating(false) }
   }
 
-  const [flagsDone, setFlagsDone] = useState<{ confirmPartial?: boolean; confirmRewrite?: boolean }>({})
+  const [flagsDone, setFlagsDone] = useState<Flags>({})
   function acceptConfirm() {
-    const f = { ...flagsDone, ...(confirm?.code === 'PARTIAL' ? { confirmPartial: true } : { confirmRewrite: true }) }
+    const flag = CONFIRM[confirm?.code || '']?.flag || 'confirmRewrite'
+    const f = { ...flagsDone, [flag]: true }
     setFlagsDone(f); setConfirm(null); generate(f)
   }
 
@@ -145,9 +161,11 @@ export default function DispatchModal({ invoiceIds, onClose }: { invoiceIds: str
       {!plan ? <Spinner /> : (
         <div className="space-y-5">
           <div className="flex flex-wrap items-center gap-3 p-3 rounded-2xl bg-indigo-50/60 ring-1 ring-indigo-100">
-            <span className="inline-flex items-center gap-2 text-sm text-slate-700"><CalendarDays className="w-4 h-4 text-indigo-500" /> TTN sanasi</span>
-            <Input type="date" value={date} onChange={e => { setDate(e.target.value); if (e.target.value) runPlan(overrides, e.target.value) }} className="w-44 h-9" />
-            <span className="text-xs text-slate-500">Kunlik reys limiti shu sana bo'yicha hisoblanadi</span>
+            <CalendarDays className="w-4 h-4 text-indigo-500 shrink-0" />
+            <span className="text-sm text-slate-700">
+              TTY sanasi avtomatik: {fmtDay(plan.today)} dan <b>{plan.backdateDays} kun</b> ortgacha ({fmtDay(addDaysIso(plan.today, -plan.backdateDays))}) — faktura sanasi, eskiroq fakturaga — bugungi sana.
+              <span className="text-slate-500"> Kunlik reys limiti har TTY sanasi bo'yicha.</span>
+            </span>
             <div className="flex-1" />
             <Button size="sm" variant="secondary" loading={loading} icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={() => runPlan()}>Qayta taqsimlash</Button>
           </div>
@@ -173,6 +191,9 @@ export default function DispatchModal({ invoiceIds, onClose }: { invoiceIds: str
             const saved = plan.addresses[inv.buyerTin] || []
             const sug = plan.suggested?.[inv.id]
             const cur = addr[inv.id]
+            const td = plan.ttnDates[inv.id]
+            const day = td?.date || plan.today
+            const dayTrips = plan.tripsOn[day] || {}
             return (
               <div key={inv.id} className={cx('rounded-2xl ring-1 overflow-hidden', over ? 'ring-rose-200' : 'ring-slate-200')}>
                 <div className="px-4 py-3 bg-slate-50/80 flex flex-col lg:flex-row lg:items-center gap-3 justify-between">
@@ -184,6 +205,18 @@ export default function DispatchModal({ invoiceIds, onClose }: { invoiceIds: str
                       {inv.groups.map(g => <Badge key={g.packaging} className={PACKAGING[g.packaging]?.cls}>{PACKAGING[g.packaging]?.short} · {tons(g.quantity)} t</Badge>)}
                     </div>
                     <p className="text-sm text-slate-600 truncate mt-0.5">{inv.buyerName} <span className="text-slate-400">· STIR {inv.buyerTin}</span></p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <span className="text-xs text-slate-500">TTY sanasi:</span>
+                    <Input type="date" value={day} min={isoDay(inv.invoiceDate)} max={plan.today}
+                      onChange={e => { if (!e.target.value) return; const d = { ...dates, [inv.id]: e.target.value }; setDates(d); runPlan(overrides, d) }}
+                      className={cx('w-40 h-8 text-sm', td?.error ? 'ring-rose-300 bg-rose-50' : td?.backdated && 'ring-amber-300 bg-amber-50')} />
+                    {td?.lateDays > 0 && <Badge className="bg-amber-50 text-amber-700 ring-amber-200"><Clock className="w-3 h-3" />Kechikkan · {td.lateDays} kun</Badge>}
+                    {td?.backdated && <span title={`Bugundan ${plan.backdateDays} kundan orqa — faqat mijoz rozi bo'lsa`} className="text-amber-500"><AlertTriangle className="w-4 h-4" /></span>}
+                    {td?.error && <span className="text-xs text-rose-600">{td.error}</span>}
+                    {dates[inv.id] && dates[inv.id] !== td?.auto && (
+                      <button className="text-xs text-indigo-600 hover:underline" onClick={() => { const d = { ...dates }; delete d[inv.id]; setDates(d); runPlan(overrides, d) }}>avtomatik</button>
+                    )}
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
                     <span className="text-xs text-slate-500">Yuk turi:</span>
@@ -222,14 +255,14 @@ export default function DispatchModal({ invoiceIds, onClose }: { invoiceIds: str
                             <Select value={r.vehicleId} onChange={e => setRow(r.key, { vehicleId: e.target.value })} className="h-9">
                               <option value="">— mashina —</option>
                               {plan.vehicles.map(o => (
-                                <option key={o.id} value={o.id} disabled={!o.available && o.id !== r.vehicleId}>
-                                  {o.plateNumber} · {tons(o.maxCapacity)} t{o.driverName ? ` · ${o.driverName}` : ''}{!o.available ? ' (ishlamaydi)' : ''}{o.tripsToday ? ` · bugun ${o.tripsToday} reys` : ''}
+                                <option key={o.id} value={o.id} disabled={!worksOn(o, day) && o.id !== r.vehicleId}>
+                                  {o.plateNumber} · {tons(o.maxCapacity)} t{o.driverName ? ` · ${o.driverName}` : ''}{!worksOn(o, day) ? ' (ishlamaydi)' : ''}{dayTrips[o.id] ? ` · ${fmtDay(day).slice(0, 5)} da ${dayTrips[o.id]} reys` : ''}
                                 </option>
                               ))}
                             </Select>
                             {v && <span className="hidden md:inline-flex"><Plate value={v.plateNumber} small /></span>}
                             {v && !v.driverPinfl && <span title="Haydovchi JShShIR kiritilmagan" className="text-amber-500"><AlertTriangle className="w-4 h-4" /></span>}
-                            {v?.pausedUntil && v.pausedUntil >= date && <span title={`Ta'mirda: ${fmtDay(v.pausedUntil)} gacha`} className="text-slate-400"><Wrench className="w-4 h-4" /></span>}
+                            {v?.pausedUntil && v.pausedUntil >= day && <span title={`Ta'mirda: ${fmtDay(v.pausedUntil)} gacha`} className="text-slate-400"><Wrench className="w-4 h-4" /></span>}
                           </div>
                           <Select value={r.packaging} onChange={e => setRow(r.key, { packaging: e.target.value })} className="h-9 text-xs">
                             <option value="any">Aniqlanmagan</option>
@@ -274,7 +307,7 @@ export default function DispatchModal({ invoiceIds, onClose }: { invoiceIds: str
         </div>
       )}
 
-      <Modal open={!!confirm} onClose={() => setConfirm(null)} size="sm" title={confirm?.code === 'PARTIAL' ? "To'liq taqsimlanmagan" : 'TTN avval yozilgan'}
+      <Modal open={!!confirm} onClose={() => setConfirm(null)} size="sm" title={CONFIRM[confirm?.code || '']?.title || 'Tasdiqlang'}
         footer={<><Button variant="ghost" onClick={() => setConfirm(null)}>Orqaga</Button><Button variant="primary" onClick={acceptConfirm}>Baribir yaratish</Button></>}>
         <p className="text-sm text-slate-600 mb-3">{confirm?.error}</p>
         <ul className="text-sm text-slate-700 space-y-1 max-h-48 overflow-y-auto">{confirm?.details.map(d => <li key={d} className="px-3 py-1.5 rounded-lg bg-slate-50">{d}</li>)}</ul>

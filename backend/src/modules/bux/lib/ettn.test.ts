@@ -86,6 +86,7 @@ describe('ttnReport', () => {
     const day = buildReport(log, '2026-11-11', '2026-11-11')
     expect(day.totalTrips).toBe(2)
     expect(day.byBuyer).toEqual([{ buyerTin: '2', buyerName: 'Y', trips: 2, tons: 30 }])
+    expect(buildReport([{ ...log[0], lateDays: 12 }, log[1]]).lateTrips).toBe(1)
   })
 })
 
@@ -110,6 +111,7 @@ describe('ettnRows', () => {
     expect(r.rows).toHaveLength(2)
     expect(r.rows[0][1]).toBe('15-1')
     expect(r.rows[0][2]).toBe('2026-11-03')
+    expect(buildEttnRows([alloc({ ttnDate: '2026-11-08' })], settings).rows[0][2]).toBe('2026-11-08')
     expect(r.rows[0][8]).toBe('01 A 123 BC')
     expect(r.rows[0][6]).toBe('305123456')
     expect(r.rows[1][0]).toBe('')

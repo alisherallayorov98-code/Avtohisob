@@ -13,6 +13,7 @@ interface Report {
   byVehicle: { plateNumber: string; trips: number; tons: number }[]
   byBuyer: { buyerTin: string; buyerName: string; trips: number; tons: number }[]
   byDay: { date: string; trips: number; tons: number }[]
+  lateTrips?: number
 }
 
 const TYPE_COLOR: Record<string, string> = { bag: '#f59e0b', bulk: '#0ea5e9', any: '#94a3b8' }
@@ -62,7 +63,7 @@ export default function ReportPage() {
       ) : (
         <div className="space-y-5">
           <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
-            <Stat label="Jami reys" value={data.totalTrips} icon={<Route className="w-5 h-5" />} />
+            <Stat label="Jami reys" value={data.totalTrips} hint={data.lateTrips ? `shundan ${data.lateTrips} tasi kechikkan fakturadan` : undefined} icon={<Route className="w-5 h-5" />} />
             <Stat label="Jami yuk" value={<>{tons(data.totalTons, 1)} <span className="text-base font-normal text-slate-400">t</span></>} icon={<Package className="w-5 h-5" />} tone="emerald" />
             <Stat label="Mashinalar" value={data.byVehicle.length} hint={`o'rtacha ${tons(data.totalTons / data.totalTrips, 1)} t / reys`} icon={<Truck className="w-5 h-5" />} tone="sky" />
             <Stat label="Mijozlar" value={data.byBuyer.length} icon={<Users className="w-5 h-5" />} tone="amber" />
