@@ -3,6 +3,7 @@
 import { Response, NextFunction } from 'express'
 import { resolveStreetHouse } from '../lib/streetHouse'
 import { DEFAULT_UNIT_CODES } from '../lib/didoxRows'
+import { fetchTasnifUnitCode } from '../lib/tasnifUnit'
 import { prisma } from '../../../lib/prisma'
 import { BuxRequest } from '../middleware/buxAuth'
 import { testSoliq, soliqConfigured, resolveSoliq } from '../lib/soliqApi'
@@ -22,6 +23,29 @@ export function cleanUnitCodes(v: unknown): Record<string, string> {
   return out
 }
 
+/**
+ * Didox TTN o'lchov kodlari: tovarlar ichida kodi yo'q IKPU'lar Soliq tasnifidan olinadi va bux_settings.unitCodes'ga
+ * saqlanadi (qo'lda kiritilgan / ELEX'dan o'rganilgan kod ustun, bosilmaydi). Qaytadi — tashkilotning to'liq jadvali.
+ */
+export async function ensureUnitCodes(orgId: string, items: { productMxik?: unknown; unitName?: unknown; unitCode?: unknown }[]): Promise<Record<string, string>> {
+  const cur = await (prisma as any).buxSettings.findUnique({ where: { orgId }, select: { unitCodes: true } }).catch(() => null)
+  const codes: Record<string, string> = { ...((cur?.unitCodes as Record<string, string>) || {}) }
+  const want = new Map<string, string>()
+  for (const it of items) {
+    const ikpu = digitsOnly(it?.productMxik)
+    if (ikpu.length !== 17 || codes[ikpu] || DEFAULT_UNIT_CODES[ikpu] || digitsOnly(it?.unitCode) || want.has(ikpu)) continue
+    want.set(ikpu, String(it?.unitName || 'tonna'))
+  }
+  if (!want.size) return codes
+  let added = false
+  for (const [ikpu, unit] of [...want].slice(0, 20)) {
+    const code = await fetchTasnifUnitCode(ikpu, unit)
+    if (code) { codes[ikpu] = code; added = true }
+  }
+  if (added && cur) await (prisma as any).buxSettings.update({ where: { orgId }, data: { unitCodes: codes } }).catch(() => null)
+  return codes
+}
+
 export async function loadSettings(orgId: string) {
   return (await (prisma as any).buxSettings.findUnique({ where: { orgId } }))
     ?? { orgId, loadingOblast: '1726', loadingRayon: '13', deliveryCostPerKm: 1, soliqApiUrl: null, soliqApiKey: null, companyName: null, companyTin: null, loadingAddress: null, ttnBackdateDays: 5, loadingResponsiblePinfl: null, unitCodes: {} }
@@ -37,7 +61,7 @@ export async function getSettings(req: BuxRequest, res: Response, next: NextFunc
       const ikpu = digitsOnly(it?.productMxik)
       if (ikpu.length === 17 && !names.has(ikpu)) names.set(ikpu, String(it?.productName || '').slice(0, 120))
     }
-    const own = ((s as any).unitCodes || {}) as Record<string, string>
+    const own = await ensureUnitCodes(req.buxUser!.orgId, [...names.keys()].map(productMxik => ({ productMxik })))
     const unitCodeRows = [...new Set([...names.keys(), ...Object.keys(own)])].sort().map(ikpu => ({
       ikpu, name: names.get(ikpu) || '', code: own[ikpu] || DEFAULT_UNIT_CODES[ikpu] || '', saved: Boolean(own[ikpu]),
     }))

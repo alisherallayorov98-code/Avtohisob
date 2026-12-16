@@ -9,7 +9,7 @@ import { BuxRequest } from '../middleware/buxAuth'
 import { BuxError, handleBuxError, uzToday } from '../lib/buxCommon'
 import { parseRoamingFactura } from '../lib/roamingFactura'
 import { upsertCustomer } from './customers'
-import { loadSettings } from './settings'
+import { loadSettings, ensureUnitCodes } from './settings'
 
 const sha = (s: string) => crypto.createHash('sha256').update(s).digest('hex')
 
@@ -141,6 +141,8 @@ export async function connectorIngest(req: ConnectorRequest, res: Response, next
     await (prisma as any).buxSettings.update({
       where: { orgId }, data: { elexLastSyncAt: new Date(), elexSyncCount: { increment: stats.added }, ...(learned ? { unitCodes: codes } : {}) },
     }).catch(() => null)
+    // Kodi kelmagan IKPU'lar — fonda Soliq tasnifidan (javobni kutmaydi)
+    ensureUnitCodes(orgId, docs.flatMap((d: any) => parseRoamingFactura(d?.factura)?.items || [])).catch(() => null)
     res.json({ success: true, data: stats })
   } catch (err) { if (!handleBuxError(err, res)) next(err) }
 }

@@ -83,7 +83,7 @@ export default function SettingsPage() {
         </Field>
       </Section>
 
-      <Section icon={<Ruler className="w-5 h-5" />} title="O'lchov birligi kodlari" text="Didox TTN'da har bir tovar (IKPU) uchun Soliq tasnifidagi o'lchov birligi kodi majburiy. ELEX fakturalaridan o'zi to'ladi; sement kodlari tayyor.">
+      <Section icon={<Ruler className="w-5 h-5" />} title="O'lchov birligi kodlari" text="Didox TTN'da har bir tovar (IKPU) uchun Soliq tasnifidagi o'lchov birligi kodi majburiy. Soliq tasnifidan (tasnif.soliq.uz) va ELEX fakturalaridan o'zi to'ladi; kerak bo'lsa qo'lda o'zgartiring.">
         {codes.length === 0 ? <p className="text-sm text-slate-500">Faktura yuklanganda IKPU'lar shu yerda chiqadi.</p> : (
           <div className="space-y-2">
             {codes.map((c, i) => (

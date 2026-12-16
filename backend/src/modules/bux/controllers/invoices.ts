@@ -9,6 +9,7 @@ import { parseInvoiceText } from '../lib/invoiceText'
 import { classifyInvoices } from '../lib/invoiceDedupe'
 import { packagingGroups } from '../lib/cargoType'
 import { upsertCustomer } from './customers'
+import { ensureUnitCodes } from './settings'
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { PDFParse } = require('pdf-parse')
@@ -149,6 +150,8 @@ export async function uploadInvoices(req: BuxRequest, res: Response, next: NextF
       }).catch(() => null)
       result.added.push({ ...brief, id: created.id })
     }
+    // Yangi IKPU'lar o'lchov kodi — fonda Soliq tasnifidan (Didox TTN uchun)
+    ensureUnitCodes(orgId, parsed.flatMap((p: any) => p.items || [])).catch(() => null)
     res.json({
       success: true, data: result,
       message: `${result.added.length} ta yangi faktura qo'shildi` + (result.pending.length + result.written.length ? `, ${result.pending.length + result.written.length} tasi avval yuklangan` : '') + (failed.length ? `, ${failed.length} ta fayl o'qilmadi` : ''),

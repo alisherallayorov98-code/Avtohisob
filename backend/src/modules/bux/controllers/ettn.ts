@@ -13,7 +13,7 @@ import { buildReport, PACKAGING_LABEL } from '../lib/ttnReport'
 import { Packaging } from '../lib/cargoType'
 import { guessRegion } from '../lib/addressGuess'
 import { searchCompanyByTin, soliqConfigured } from '../lib/soliqApi'
-import { loadSettings } from './settings'
+import { loadSettings, ensureUnitCodes } from './settings'
 import { serializeInvoice } from './invoices'
 import { serializeVehicle } from './vehicles'
 import { upsertCustomer, cleanAddresses, presentAddresses } from './customers'
@@ -205,7 +205,9 @@ export async function generateEttn(req: BuxRequest, res: Response, next: NextFun
     const didoxSettings: DidoxSettings = {
       companyTin: settings.companyTin, loadingOblast: settings.loadingOblast, loadingRayon: settings.loadingRayon,
       loadingAddress: settings.loadingAddress, loadingResponsiblePinfl: settings.loadingResponsiblePinfl,
-      deliveryCostPerKm: num(settings.deliveryCostPerKm), unitCodes: settings.unitCodes || {},
+      deliveryCostPerKm: num(settings.deliveryCostPerKm),
+      // Kodi yo'q yangi IKPU — Soliq tasnifidan avtomatik (saqlanadi)
+      unitCodes: await ensureUnitCodes(orgId, list.flatMap(a => a.invoice.items || [])),
     }
     const errors = [...validateAllocations(list), ...validateDidox(list, didoxSettings)]
     for (const a of list) {
