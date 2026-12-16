@@ -114,7 +114,7 @@ export async function planEttn(req: BuxRequest, res: Response, next: NextFunctio
         const verified = info.exact !== false && isValidSoato(info.oblastCode, info.rayonCode)
         const addr = { addressText: info.address.slice(0, 300), oblastCode: info.oblastCode, rayonCode: info.rayonCode, verified, src: 'soliq' as const }
         soliqByTin.set(tin, addr)
-        await upsertCustomer(orgId, tin, info.name, addr, 'soliq', info.director ? { director: info.director } : null).catch(() => null)
+        await upsertCustomer(orgId, tin, info.name, addr, 'soliq', { director: info.director || '', vatCode: info.vatCode || '' }).catch(() => null)
       }))
     }
     const suggested: Record<string, { address: { addressText: string; oblastCode: string; rayonCode: string; street?: string; house?: string }; source: 'saved' | 'soliq' | 'invoice' | 'none'; exact: boolean }> = {}

@@ -11,6 +11,8 @@ export interface CompanyInfo {
   /** Tuman Soliq javobidan aniq topildi (taxmin emas) */
   exact?: boolean
   director?: string | null
+  /** QQS to'lovchi ro'yxat kodi (company.vatNumber) */
+  vatCode?: string | null
 }
 
 function unwrap(raw: any): any {
@@ -133,8 +135,12 @@ export function parseSoliqFull(raw: any, tin: string): CompanyInfo | null {
     else if (!oblastCode && g.matched === 'region') oblastCode = g.oblastCode
   }
   const d = raw.director
-  const director = (typeof d === 'string' ? d : d && typeof d === 'object' ? pick(d, 'fullName', 'fio', 'name', 'full_name') : '') || null
-  return { tin: String(co.tin || tin).replace(/\D/g, '') || tin, name, address, oblastCode: oblastCode || '1726', rayonCode: rayonCode || '1', exact, director: director ? String(director).trim().slice(0, 120) : null }
+  // soliq.uz: director = { lastName, firstName, middleName }
+  const director = (typeof d === 'string' ? d : d && typeof d === 'object'
+    ? (pick(d, 'fullName', 'fio', 'name', 'full_name') || [pick(d, 'lastName'), pick(d, 'firstName'), pick(d, 'middleName')].filter(Boolean).join(' '))
+    : '') || null
+  const vatCode = String(co.vatNumber || co.vatRegCode || '').replace(/\D/g, '') || null
+  return { tin: String(co.tin || tin).replace(/\D/g, '') || tin, name, address, oblastCode: oblastCode || '1726', rayonCode: rayonCode || '1', exact, director: director ? String(director).trim().slice(0, 120) : null, vatCode }
 }
 
 /** Sozlamani sinash — holat kodi va javobning boshini qaytaradi (kalit ko'rsatilmaydi) */

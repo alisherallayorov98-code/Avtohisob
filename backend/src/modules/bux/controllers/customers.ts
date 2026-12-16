@@ -13,6 +13,7 @@ import { guessRegion } from '../lib/addressGuess'
 import { resolveStreetHouse, formatStreetHouse } from '../lib/streetHouse'
 import {
   CustomerAddress, CustomerDetails, AddressSource, addressStatus, applySuggestedAddress, mergeDetails, isValidSoato,
+  hasLegalForm, shouldUseOfficialName,
 } from '../lib/customerProfile'
 import { loadSettings } from './settings'
 
@@ -47,6 +48,13 @@ export function presentAddresses(list: unknown): CustomerAddress[] {
   return cleanAddresses(list).map(a => ({ ...a, ...resolveStreetHouse(a) }))
 }
 
+/** Soliq'dan to'ldirish kerakmi: nomda huquqiy shakl yo'q yoki rahbar / QQS kodi bo'sh (faqat 9 xonali STIR — korxona) */
+export function needsProfile(c: any): boolean {
+  if (String(c?.tin || '').length !== 9) return false
+  const d = (c?.details || {}) as CustomerDetails
+  return !hasLegalForm(c?.name) || !d.director || !d.vatCode
+}
+
 const AUTO_SOURCES: AddressSource[] = ['soliq', 'elex', 'invoice']
 const RECHECK_MS = 24 * 3600_000
 
@@ -69,7 +77,8 @@ export async function upsertCustomer(orgId: string, tinRaw: string, name: string
     })
   } else {
     const data: any = {}
-    if (name && (!ex.name || ex.name === ex.tin)) data.name = name.slice(0, 250)
+    // Yangi nom to'liqroq bo'lsa (huquqiy shakl bilan: "..." MCHJ) — almashtiriladi; qo'lda yozilgan to'liq nom bosilmaydi
+    if (name && shouldUseOfficialName(ex.name, name, ex.tin)) data.name = name.slice(0, 250)
     if (address) {
       const cur = cleanAddresses(ex.addresses)
       const next = auto ? applySuggestedAddress(cur, cleanAddresses([address])[0]) : cleanAddresses([{ ...address, verified: true }, ...cur])
@@ -81,7 +90,7 @@ export async function upsertCustomer(orgId: string, tinRaw: string, name: string
     }
     saved = Object.keys(data).length ? await (prisma as any).buxCustomer.update({ where: { id: ex.id }, data }) : ex
   }
-  if (source === 'invoice' && !addressStatus(saved.addresses).ok && (!saved.checkedAt || Date.now() - new Date(saved.checkedAt).getTime() > RECHECK_MS)) {
+  if (source === 'invoice' && (!addressStatus(saved.addresses).ok || needsProfile(saved)) && (!saved.checkedAt || Date.now() - new Date(saved.checkedAt).getTime() > RECHECK_MS)) {
     enqueueAutoFix(orgId, saved.id)
   }
   return saved
@@ -103,18 +112,23 @@ function enqueueAutoFix(orgId: string, id: string) {
 
 export type AutoFixResult = 'ok' | 'fixed' | 'manual'
 
-/** Bitta mijozning manzilini avtomatik aniqlash: Soliq → ELEX fakturasi → faktura matnidan taxmin */
+/**
+ * Bitta mijozni avtomatik to'g'rilash. Manzil: Soliq → ELEX fakturasi → faktura matnidan taxmin.
+ * Soliq'dan yana: rasmiy nom (huquqiy shakl bilan), rahbar F.I.Sh., QQS kodi.
+ */
 export async function autoFixCustomer(orgId: string, c: any, settings: any): Promise<AutoFixResult> {
   let addresses = cleanAddresses(c.addresses)
-  if (addressStatus(addresses).ok) return 'ok'
+  const addrWasOk = addressStatus(addresses).ok
+  if (addrWasOk && !needsProfile(c)) return 'ok'
   const data: any = { checkedAt: new Date() }
   const apply = (a: CustomerAddress) => { const n = applySuggestedAddress(addresses, a); if (n) { addresses = n; data.addresses = n } }
 
   if (soliqConfigured(settings)) {
     const info = await searchCompanyByTin(c.tin, settings).catch(() => null)
     if (info) {
-      if (!c.name || c.name === c.tin) data.name = info.name.slice(0, 250)
-      if (info.director) data.details = mergeDetails(c.details, { director: info.director })
+      if (shouldUseOfficialName(c.name, info.name, c.tin)) data.name = info.name.slice(0, 250)
+      const merged = mergeDetails(c.details, { director: info.director || '', vatCode: info.vatCode || '' })
+      if (JSON.stringify(merged) !== JSON.stringify(c.details || {})) data.details = merged
       if (info.address) {
         apply({
           addressText: info.address.slice(0, 300), oblastCode: info.oblastCode, rayonCode: info.rayonCode,
@@ -139,7 +153,8 @@ export async function autoFixCustomer(orgId: string, c: any, settings: any): Pro
     }
   }
   await (prisma as any).buxCustomer.update({ where: { id: c.id }, data })
-  return addressStatus(addresses).ok ? 'fixed' : 'manual'
+  if (!addressStatus(addresses).ok) return 'manual'
+  return !addrWasOk || data.name || data.details ? 'fixed' : 'ok'
 }
 
 export async function listCustomers(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
@@ -213,7 +228,7 @@ export async function autoFixCustomers(req: BuxRequest, res: Response, next: Nex
     const { orgId } = req.buxUser!
     const settings = await loadSettings(orgId)
     const rows = await (prisma as any).buxCustomer.findMany({ where: { orgId }, orderBy: { updatedAt: 'desc' }, take: 2000 })
-    const todo = rows.filter((c: any) => !addressStatus(c.addresses).ok).slice(0, 300)
+    const todo = rows.filter((c: any) => !addressStatus(c.addresses).ok || needsProfile(c)).slice(0, 300)
     const result = { checked: todo.length, fixed: 0, manual: 0 }
     let at = 0
     const worker = async () => {
@@ -227,7 +242,7 @@ export async function autoFixCustomers(req: BuxRequest, res: Response, next: Nex
     await Promise.all([worker(), worker(), worker(), worker()])
     res.json({
       success: true, data: { ...result, soliq: soliqConfigured(settings) },
-      message: todo.length ? `${result.fixed} ta mijoz manzili aniqlandi` + (result.manual ? `, ${result.manual} tasini qo'lda tekshiring` : '') : "Hamma mijozlarning manzili aniq",
+      message: todo.length ? `${result.fixed} ta mijoz yangilandi (rasmiy nom, rekvizitlar, manzil)` + (result.manual ? `, ${result.manual} tasining manzilini qo'lda tekshiring` : '') : "Hamma mijozlar to'liq",
     })
   } catch (err) { if (!handleBuxError(err, res)) next(err) }
 }
@@ -259,7 +274,7 @@ export async function lookupCustomer(req: BuxRequest, res: Response, next: NextF
       const addr: CustomerAddress | null = soliq.address
         ? { addressText: soliq.address, oblastCode: soliq.oblastCode, rayonCode: soliq.rayonCode, verified: soliq.exact !== false && isValidSoato(soliq.oblastCode, soliq.rayonCode), src: 'soliq' }
         : null
-      saved = await upsertCustomer(orgId, tin, soliq.name, addr, 'soliq', soliq.director ? { director: soliq.director } : null)
+      saved = await upsertCustomer(orgId, tin, soliq.name, addr, 'soliq', { director: soliq.director || '', vatCode: soliq.vatCode || '' })
     }
     res.json({ success: true, data: { local: saved, soliq, configured: true } })
   } catch (err) { if (!handleBuxError(err, res)) next(err) }

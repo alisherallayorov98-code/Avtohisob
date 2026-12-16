@@ -72,7 +72,7 @@ export function parseInvoiceText(raw: string): ParsedInvoice {
 
   // Jismoniy shaxs xaridorda STIR o'rniga 14 xonali JShShIR bo'ladi
   const buyerTin = text.match(/Сотиб олувчининг (?:СТИР|ЖШШИР)[\s\S]*?(\d{14}|\d{9})/i)?.[1] ?? ''
-  const buyerName = (text.match(/Сотиб олувчи\s*:\s*"?([^"\n\r]+)"?/i)?.[1] ?? '').trim()
+  const buyerName = findBuyerName(text.split('\n'))
   const contract = text.match(/(\d{2}\.\d{2}\.\d{4})\s*даги\s*(\S+)-сонли\s*шартномага/i)
 
   const lines = text.split('\n')
@@ -161,4 +161,14 @@ function findBuyerRequisites(lines: string[]): { account: string; mfo: string; v
     if (!out.vatCode && /^коди\s*:/i.test(line)) { const v = after(/^коди\s*:\s*(.*)$/i).match(/^\d{12}\b/)?.[0]; if (v) out.vatCode = v }
   }
   return out
+}
+
+/** "Сотиб олувчи: "NOM"" + keyingi qatordagi huquqiy shakl ("MCHJ") — nom to'liq, qo'shtirnoq bilan */
+function findBuyerName(lines: string[]): string {
+  const at = lines.findIndex(l => /Сотиб олувчи\s*:/i.test(l))
+  if (at < 0) return ''
+  let name = lines[at].replace(/^.*?Сотиб олувчи\s*:\s*/i, '').trim()
+  const next = (lines[at + 1] || '').trim()
+  if (next && next.length <= 60 && !next.includes(':') && !/Сотиб|Манзил|СТИР|ЖШШИР|рақам/i.test(next)) name += ' ' + next
+  return name.replace(/\s+/g, ' ').trim().slice(0, 250)
 }

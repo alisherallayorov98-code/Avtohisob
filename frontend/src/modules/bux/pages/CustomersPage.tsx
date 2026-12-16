@@ -85,8 +85,8 @@ export default function CustomersPage() {
       <PageHeader title="Mijozlar" icon={<Users className="w-5 h-5" />}
         subtitle="Fakturadan avtomatik to'ladi: rekvizitlar va tushirish manzili. Manzili aniqlar ETTN'da tayyor turadi."
         actions={manage && <>
-          <Button loading={fixing} onClick={autoFix} icon={<Wand2 className="w-4 h-4" />} disabled={!counts.check}
-            title="Manzili aniq bo'lmagan mijozlarni Soliq bazasi va fakturalar bo'yicha qayta tekshirish">Avtomatik to'g'rilash</Button>
+          <Button loading={fixing} onClick={autoFix} icon={<Wand2 className="w-4 h-4" />}
+            title="Soliq bazasi va fakturalar bo'yicha: rasmiy nom (MCHJ, YaTT...), rahbar, QQS kodi va manzilni to'ldirish">Avtomatik to'g'rilash</Button>
           <Button variant="primary" icon={<Plus className="w-4 h-4" />} onClick={() => setEdit({})}>Mijoz qo'shish</Button>
         </>} />
 

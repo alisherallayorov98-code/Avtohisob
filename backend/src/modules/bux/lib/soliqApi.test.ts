@@ -52,6 +52,17 @@ describe('soliqApi — soliq.uz javobi (type=full)', () => {
     expect(unknown!.exact).toBe(false)
     expect(unknown!.oblastCode).toBe('1733')
   })
+  it('rasmiy qisqa nom (MCHJ bilan), rahbar F.I.Sh. va QQS kodi', () => {
+    const r = parseSoliqFull({
+      company: { tin: '300000005', name: '"NAMUNA" MAS\'ULIYATI CHEKLANGAN JAMIYAT', shortName: '"NAMUNA" MCHJ', vatNumber: 326010012345 },
+      director: { lastName: 'ALIYEV', firstName: 'VALI', middleName: 'G\'ANIYEVICH' },
+      companyBillingAddress: { region: { name_uz_latn: 'Buxoro viloyati' }, district: { name_uz_latn: 'Vobkent tumani' }, streetName: "Rabotoxun MFY Beruniy ko'chasi 72 uy" },
+    }, '300000005')!
+    expect(r.name).toBe('"NAMUNA" MCHJ')
+    expect(r.director).toBe("ALIYEV VALI G'ANIYEVICH")
+    expect(r.vatCode).toBe('326010012345')
+    expect(r.exact).toBe(true)
+  })
   it('boshqa shakl — null (umumiy o\'quvchiga qoladi)', () => {
     expect(parseSoliqFull({ name: 'X' }, '1')).toBeNull()
     expect(parseSoliqFull({ company: {} }, '1')).toBeNull()

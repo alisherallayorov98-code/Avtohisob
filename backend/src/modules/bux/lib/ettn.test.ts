@@ -205,6 +205,9 @@ describe('invoiceText', () => {
       'Х/Р: 20208000900123456001', 'МФО: 00873', 'Хавф даражаси: past', '№ Маҳсулот номи',
     ].join('\n')
     expect(parseInvoiceText(t)).toMatchObject({ buyerAccount: '20208000900123456001', buyerMfo: '00873', buyerVatCode: '326010012345' })
+    expect(parseInvoiceText(t).buyerName).toBe('"NAMUNA" MCHJ')
+    // nom ikki qatorda: qo'shtirnoq ichi + keyingi qatorda huquqiy shakl
+    expect(parseInvoiceText('Сотиб олувчи: "VABKENT LIDER GROUP"\nMCHJ\nМанзил: Buxoro').buyerName).toBe('"VABKENT LIDER GROUP" MCHJ')
     expect(parseInvoiceText(text)).toMatchObject({ buyerAccount: '', buyerMfo: '', buyerVatCode: '' })
   })
   it('qiymat qatori: butun % ham', () => {

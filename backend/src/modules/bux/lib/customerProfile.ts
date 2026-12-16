@@ -65,6 +65,22 @@ export function addressStatus(addresses: unknown): AddressStatus {
   return { ok: true, issue: null }
 }
 
+// Tashkiliy-huquqiy shakl: MCHJ, YaTT, XK, AJ, QK, OK, DUK... (lotin va kirill) — nom to'liqligi belgisi
+const LEGAL_FORM = /(^|[\s"'«»“”(),.])(m\.?ch\.?j|мчж|mas['‘’`ʼ]?uliyati cheklangan|масъулияти чекланган|ya\.?t\.?t|ятт|yakka tartibdagi|якка тартибдаги|x\.?k|хк|xususiy korxona|хусусий корхона|aj|аж|aksiyadorlik|акциядорлик|qk|қк|ok|ок|oilaviy korxona|оилавий корхона|duk|дук|uk|ук|f\.?x|фх|fermer|фермер|dxsh|дхш|xt|хт|ooo|ооо|ип|чп|оао|зао|ао|llc|ltd|jsc)($|[\s"'«»“”(),.])/i
+
+/** Nomda tashkiliy-huquqiy shakl bormi (yo'q bo'lsa — Soliq'dagi rasmiy nom bilan almashtiriladi) */
+export function hasLegalForm(name: unknown): boolean {
+  return LEGAL_FORM.test(String(name || ''))
+}
+
+/** Rasmiy (Soliq) nom joriy nomdan yaxshiroqmi: joriy bo'sh / STIR / huquqiy shaklsiz, rasmiysida esa bor */
+export function shouldUseOfficialName(current: unknown, official: unknown, tin?: string): boolean {
+  const cur = String(current || '').trim(), off = String(official || '').trim()
+  if (!off) return false
+  if (!cur || cur === tin) return true
+  return !hasLegalForm(cur) && hasLegalForm(off)
+}
+
 const clip = (v: unknown, n: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n)
 
 /** Yangi kelgan bo'sh bo'lmagan qiymatlar eskisini yangilaydi; bo'sh qiymat eskisini o'chirmaydi */
