@@ -7,7 +7,8 @@ import { BuxRequest } from '../middleware/buxAuth'
 import { BuxError, handleBuxError, num, uzToday, DAY_RE } from '../lib/buxCommon'
 import { bulkAutoDispatch, isAvailable } from '../lib/splitter'
 import { validateAllocations, EttnAllocation, isoDate } from '../lib/ettnRows'
-import { buildDidoxRows, validateDidox, DIDOX_SHEET, DIDOX_HEADER, DIDOX_MERGES, DIDOX_DATA_ROW, DidoxSettings } from '../lib/didoxRows'
+import { buildDidoxRows, validateDidox, DidoxSettings } from '../lib/didoxRows'
+import { writeDidoxWorkbook } from './didoxCheck'
 import { planTtnDate, checkTtnDate, DEFAULT_BACKDATE_DAYS } from '../lib/ttnDate'
 import { buildReport, PACKAGING_LABEL } from '../lib/ttnReport'
 import { Packaging } from '../lib/cargoType'
@@ -242,19 +243,7 @@ export async function generateEttn(req: BuxRequest, res: Response, next: NextFun
     }
     const built = buildDidoxRows(list, didoxSettings)
 
-    // Didox TTN import fayli: asl shablon sarlavhasi (3 qator, birlashtirilgan kataklar), ma'lumot 5-qatordan
-    const wb = new ExcelJS.Workbook()
-    wb.creator = 'AutoHisob Buxgalteriya'
-    const ws = wb.addWorksheet(DIDOX_SHEET)
-    const cells = (r: (string | number)[]) => r.map(v => (v === '' ? null : v)) // bo'sh katak — haqiqatan bo'sh (Didox '' ni qiymat deb o'qimasin)
-    for (const h of DIDOX_HEADER) ws.addRow(cells(h))
-    while (ws.rowCount < DIDOX_DATA_ROW - 1) ws.addRow([])
-    for (const r of built.rows) ws.addRow(cells(r))
-    for (const m of DIDOX_MERGES) ws.mergeCells(m)
-    for (let r = 1; r < DIDOX_DATA_ROW - 1; r++) { const row = ws.getRow(r); row.font = { bold: true }; row.alignment = { wrapText: true, vertical: 'middle', horizontal: 'center' } }
-    ws.columns.forEach(col => { col.width = 16 })
-    for (const c of ['D', 'F', 'E', 'C']) ws.getColumn(c).numFmt = '@'
-    const buffer = Buffer.from(await wb.xlsx.writeBuffer())
+    const buffer = await writeDidoxWorkbook(built.rows)
 
     const totalTons = r3(list.reduce((s, a) => s + a.quantity, 0))
     const stamp = today.split('-').reverse().join('.')
@@ -307,7 +296,18 @@ export async function listBatches(req: BuxRequest, res: Response, next: NextFunc
       where: { orgId: req.buxUser!.orgId }, orderBy: { createdAt: 'desc' }, take: 200,
       select: { id: true, fileName: true, invoiceCount: true, tripCount: true, totalTons: true, createdByName: true, createdAt: true },
     })
-    res.json({ success: true, data: rows.map((r: any) => ({ ...r, totalTons: num(r.totalTons) })) })
+    // Didox bilan solishtirish holati: nechta TTY Didox'da tasdiqlangan
+    const groups = rows.length ? await (prisma as any).buxTrip.groupBy({
+      by: ['batchId', 'didoxStatus'], where: { orgId: req.buxUser!.orgId, batchId: { in: rows.map((r: any) => r.id) } }, _count: { _all: true },
+    }) : []
+    const didox = new Map<string, { sent: number; checked: boolean }>()
+    for (const g of groups) {
+      const d = didox.get(g.batchId) || { sent: 0, checked: false }
+      if (g.didoxStatus) d.checked = true
+      if (g.didoxStatus === 'sent') d.sent += g._count._all
+      didox.set(g.batchId, d)
+    }
+    res.json({ success: true, data: rows.map((r: any) => ({ ...r, totalTons: num(r.totalTons), didoxSent: didox.get(r.id)?.sent ?? 0, didoxChecked: didox.get(r.id)?.checked ?? false })) })
   } catch (err) { next(err) }
 }
 

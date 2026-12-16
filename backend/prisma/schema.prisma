@@ -4200,10 +4200,13 @@ model BuxTrip {
   plateNumber   String
   quantity      Decimal  @db.Decimal(14, 3)
   lateDays      Int      @default(0) // faktura TTY'ga necha kun kech tushdi (chegaradan oshganda), aks holda 0
+  didoxStatus   String? // Didox bilan solishtirish: sent | draft | rejected; null — Didox'da hali topilmagan
+  didoxCheckedAt DateTime?
   createdByName String?
   createdAt     DateTime @default(now())
 
   @@index([orgId, date])
   @@index([invoiceId])
+  @@index([batchId])
   @@map("bux_trips")
 }

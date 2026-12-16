@@ -13,12 +13,15 @@ import { listInvoices, uploadInvoices, createInvoice, updateInvoice, setPackagin
 import {
   planEttn, generateEttn, listBatches, getBatch, downloadBatch, cancelBatch, getReport, exportReportXlsx, getDashboard,
 } from '../controllers/ettn'
+import { didoxCheck, downloadMissing } from '../controllers/didoxCheck'
 import { elexStatus, createElexToken, revokeElexToken } from '../controllers/elex'
 
 const router = Router()
 
 // PDF/ZIP — xotirada; bitta fayl 25 MB, bir yuklashda 100 tagacha
 const pdfUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024, files: 100 } })
+// Didox ro'yxati (xlsx/csv) — 10 tagacha fayl
+const xlsxUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024, files: 10 } })
 const jsonUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } })
 
 const view = requireBuxPermission('ettn.view')
@@ -51,6 +54,8 @@ router.get('/ettn/batches', view, listBatches)
 router.get('/ettn/batches/:id', view, getBatch)
 router.get('/ettn/batches/:id/download', view, downloadBatch)
 router.post('/ettn/batches/:id/cancel', manage, cancelBatch)
+router.post('/ettn/batches/:id/didox-check', manage, xlsxUpload.array('files', 10), didoxCheck)
+router.get('/ettn/batches/:id/missing', view, downloadMissing)
 router.get('/ettn/report', view, getReport)
 router.get('/ettn/report/xlsx', view, exportReportXlsx)
 
