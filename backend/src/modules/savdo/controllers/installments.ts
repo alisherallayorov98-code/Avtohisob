@@ -150,48 +150,77 @@ export async function printInstallment(req: SavdoRequest, res: Response, next: N
       <td class="r">${fmt(Number(l.unitPrice))}</td><td class="r">${fmt(Number(l.lineTotal ?? Number(l.unitPrice) * qn(l.quantity)))}</td></tr>`).join('')
     const sched = state.rows.map(row => `<tr>
       <td class="c">${row.no === 0 ? "Boshl." : row.no}</td><td class="c">${dayLabel(row.dueDate)}</td>
-      <td class="r"><b>${fmt(row.amount)}</b></td><td class="r">${row.paid ? fmt(row.paid) : ''}</td>
-      <td class="r">${row.remaining ? fmt(row.remaining) : '—'}</td><td class="c">${STATUS_LABEL[row.status]}</td><td></td></tr>`).join('')
+      <td class="r"><b>${fmt(row.amount)}</b></td><td class="r">${row.paid ? fmt(row.paid) : '—'}</td>
+      <td class="r">${row.remaining ? fmt(row.remaining) : '—'}</td>
+      <td class="c ${row.status === 'overdue' ? 'st-overdue' : row.status === 'paid' ? 'st-paid' : ''}">${STATUS_LABEL[row.status]}</td><td></td></tr>`).join('')
     const goodsTotal = Number(sale.totalAmount) - Number(sale.installmentMarkup ?? 0)
+    const down = Number(sale.installmentDown ?? 0)
+    const markup = Number(sale.installmentMarkup ?? 0)
+    const firstMonth = state.rows.find(row => row.no > 0)
+    const monthly = firstMonth ? firstMonth.amount : 0
+    const s: any = settings || {}
+    const reqParts: string[] = []
+    if (s.stir) reqParts.push(`STIR ${esc(s.stir)}`)
+    if (s.address) reqParts.push(esc(s.address))
+    if (s.phone) reqParts.push(`tel. ${esc(s.phone)}`)
+    const sellerLine = reqParts.join(' · ')
+    const contract = c.contractNumber
+      ? `Shartnoma № ${esc(c.contractNumber)}${c.contractDate ? ` (${formatUzDate(c.contractDate)})` : ''} · sotuv № ${esc(sale.documentNumber)}`
+      : `Sotuv № ${esc(sale.documentNumber)}, ${formatUzDate(sale.createdAt)}`
     const body = `
-      <div class="head"><h1>RASSROCHKA TO'LOV GRAFIGI</h1>
-        <div class="no">Sotuv<b>№ ${esc(sale.documentNumber)}</b>${formatUzDate(sale.createdAt)}</div></div>
-      <div class="parties">
-        <div class="party"><table class="info">${sellerRows(settings, esc)}</table></div>
-        <div class="party"><table class="info">
-          <tr><td class="k">Xaridor</td><td class="v">${esc(c.name || '—')}</td></tr>
-          ${c.phone ? `<tr><td class="k">Telefon</td><td class="v">${esc(c.phone)}</td></tr>` : ''}
-          ${c.address ? `<tr><td class="k">Manzil</td><td class="v">${esc(c.address)}</td></tr>` : ''}
+      <div class="f-top">
+        <div><div class="org">${esc(s.companyName || 'Sotuvchi')}</div>${sellerLine ? `<div class="req">${sellerLine}</div>` : ''}</div>
+        <div class="docno">Hujjat<b>№ ${esc(sale.documentNumber)}</b>${formatUzDate(sale.createdAt)}</div>
+      </div>
+      <div class="f-title"><h1>Muddatli to'lov grafigi</h1><div>${contract} — muddatli to'lov (rassrochka) shartlariga ilova</div></div>
+      <div class="f-parties">
+        <div><h4>Sotuvchi</h4><table class="info">${sellerRows(settings, esc, 'Nomi')}</table></div>
+        <div><h4>Xaridor</h4><table class="info">
+          <tr><td class="k">Nomi</td><td class="v">${esc(c.name || '—')}</td></tr>
           ${c.stir ? `<tr><td class="k">STIR</td><td class="v">${esc(c.stir)}</td></tr>` : ''}
+          ${c.address ? `<tr><td class="k">Manzil</td><td class="v">${esc(c.address)}</td></tr>` : ''}
+          ${c.phone ? `<tr><td class="k">Telefon</td><td class="v">${esc(c.phone)}</td></tr>` : ''}
+          ${c.bankAccount ? `<tr><td class="k">H/r</td><td class="v">${esc(c.bankAccount)} ${esc(c.bankName || '')}</td></tr>` : ''}
+          ${c.mfo ? `<tr><td class="k">MFO</td><td class="v">${esc(c.mfo)}</td></tr>` : ''}
+          ${c.director ? `<tr><td class="k">Rahbar</td><td class="v">${esc(c.director)}</td></tr>` : ''}
         </table></div>
       </div>
-      <h3 class="sec">Tovarlar</h3>
+      <h3 class="sec">1. Tovarlar</h3>
       <table class="items"><thead><tr><th style="width:5%">№</th><th>Nomi</th><th style="width:8%">Birlik</th>
-        <th style="width:10%">Miqdor</th><th style="width:15%">Narx</th><th style="width:16%">Summa</th></tr></thead>
-        <tbody>${goods}</tbody></table>
-      <div class="sumgrid" style="grid-template-columns:repeat(5,1fr)">
-        <div class="chip"><span>Tovar summasi</span><b>${fmt(goodsTotal)}</b></div>
-        <div class="chip"><span>Boshlang'ich to'lov</span><b>${fmt(Number(sale.installmentDown ?? 0))}</b></div>
-        <div class="chip"><span>Ustama ${Number(sale.installmentMarkupPct ?? 0)}%</span><b>${fmt(Number(sale.installmentMarkup ?? 0))}</b></div>
-        <div class="chip"><span>Muddat</span><b>${sale.installmentMonths} oy</b></div>
-        <div class="chip main"><span>Jami to'lanadi</span><b>${fmt(state.total)}</b></div>
-      </div>
-      <div class="words">${esc(amountInWords(Math.round(state.total)))} so'm</div>
-      <h3 class="sec" style="margin-top:5mm">To'lov grafigi</h3>
-      <table class="items"><thead><tr><th style="width:8%">Oy</th><th style="width:13%">Sana</th><th style="width:15%">To'lov</th>
-        <th style="width:15%">To'landi</th><th style="width:15%">Qoldi</th><th style="width:14%">Holat</th><th>Kassir imzosi</th></tr></thead>
+        <th style="width:10%">Miqdor</th><th style="width:15%">Narx, so'm</th><th style="width:17%">Summa, so'm</th></tr></thead>
+        <tbody>${goods}</tbody>
+        <tfoot><tr><td colspan="5">Jami tovar summasi</td><td class="r">${fmt(goodsTotal)}</td></tr></tfoot></table>
+      <table class="calc">
+        <tr><td>Tovar summasi</td><td class="r">${fmt(goodsTotal)} so'm</td></tr>
+        <tr><td>Boshlang'ich to'lov</td><td class="r">${fmt(down)} so'm</td></tr>
+        <tr><td>Ustama (${Number(sale.installmentMarkupPct ?? 0)}%)</td><td class="r">${fmt(markup)} so'm</td></tr>
+        <tr><td>Muddat</td><td class="r">${sale.installmentMonths} oy</td></tr>
+        ${monthly ? `<tr><td>Oylik to'lov</td><td class="r">${fmt(monthly)} so'm</td></tr>` : ''}
+        <tr class="total"><td>JAMI TO'LANADI</td><td class="r">${fmt(state.total)} so'm</td></tr>
+      </table>
+      <div class="words">(${esc(amountInWords(Math.round(state.total)))} so'm)</div>
+      <h3 class="sec">2. To'lov jadvali</h3>
+      <table class="items"><thead><tr><th style="width:8%">Oy</th><th style="width:13%">Muddat</th><th style="width:15%">To'lov, so'm</th>
+        <th style="width:15%">To'landi, so'm</th><th style="width:15%">Qoldiq, so'm</th><th style="width:14%">Holat</th><th>Kassir imzosi</th></tr></thead>
         <tbody>${sched}</tbody>
         <tfoot><tr><td colspan="2">JAMI</td><td class="r">${fmt(state.total)}</td><td class="r">${fmt(state.paid)}</td>
           <td class="r">${fmt(state.remaining)}</td><td colspan="2"></td></tr></tfoot></table>
-      <div class="terms">Xaridor yuqoridagi tovarlarni to'liq qabul qilib oldi va to'lovlarni <b>grafikda ko'rsatilgan sanalarda</b>
-        amalga oshirish majburiyatini oladi. To'lov kechiktirilsa, sotuvchi qolgan summani talab qilish huquqiga ega.</div>
-      <div class="sign">
-        <div><div class="line"></div><div class="cap">Sotuvchi — F.I.O., imzo, muhr</div></div>
-        <div><div class="line"></div><div class="cap">Xaridor — ${esc(c.name || 'F.I.O.')}, imzo</div></div>
+      <h3 class="sec">3. Shartlar</h3>
+      <ol class="f-terms">
+        <li>Xaridor yuqoridagi tovarlarni to'liq va sifatli holda qabul qilib oldi, miqdor va sifat bo'yicha e'tirozi yo'q.</li>
+        <li>Xaridor to'lovlarni ushbu jadvalda ko'rsatilgan muddatlarda, belgilangan summada amalga oshirish majburiyatini oladi.</li>
+        <li>To'lov muddati o'tkazib yuborilgan taqdirda sotuvchi qolgan to'lanmagan summani muddatidan oldin to'liq talab qilish huquqiga ega.</li>
+        <li>Qisman to'lovlar eng eski muddatdagi to'lovni yopishga yo'naltiriladi.</li>
+      </ol>
+      <div class="f-sign">
+        <div><h4>Sotuvchi</h4><div class="nm">${esc(s.companyName || '')}</div>
+          <div class="ln"><span></span><em>/ ${esc(s.director || '')} /</em></div><div class="cap">imzo, F.I.Sh. · M.O'.</div></div>
+        <div><h4>Xaridor</h4><div class="nm">${esc(c.name || '')}</div>
+          <div class="ln"><span></span><em>/ ${esc(c.director || '')} /</em></div><div class="cap">imzo, F.I.Sh.${c.isLegal ? " · M.O'." : ''}</div></div>
       </div>
-      <div class="foot"><span>Holat ${formatUzDate(new Date())} kuniga</span><span>${esc(sale.warehouse?.name || '')}</span></div>`
+      <div class="foot"><span>Holat ${formatUzDate(new Date())} kuni bo'yicha</span><span>${esc(sale.warehouse?.name || '')}</span></div>`
     res.setHeader('Content-Type', 'text/html; charset=utf-8')
-    res.send(printPage(`Rassrochka grafigi ${sale.documentNumber}`, body))
+    res.send(printPage(`To'lov grafigi ${sale.documentNumber}`, body, { theme: 'formal' }))
   } catch (err) { next(err) }
 }
 

@@ -2,7 +2,56 @@
 // inventarizatsiya). receiptPrint.ts bilan bir xil sabab: pdfkit o'zbekcha
 // belgilarni chizmaydi, shuning uchun brauzerda Ctrl+P -> PDF.
 
-export function printPage(title: string, body: string, opts: { landscape?: boolean } = {}): string {
+// Rasmiy biznes hujjat uslubi (rassrochka grafigi): faqat to'q ko'k-kulrang, qora matn, ingichka chiziqlar —
+// rangli "chip"lar, yumaloq burchak va emoji yo'q. Odatiy uslub ustidan yoziladi.
+const FORMAL_CSS = `
+  body { font-family: Arial, "Helvetica Neue", Helvetica, sans-serif; color: #111827; background: #e5e7eb; font-size: 9.5pt; }
+  .sheet { border: 1px solid #d1d5db; border-radius: 0; padding: 14mm 14mm 10mm; }
+  .btn { background: #1e293b; border-radius: 0; font-weight: 600; letter-spacing: .3px; }
+  .f-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 8mm; padding-bottom: 2.5mm; border-bottom: 2px solid #1e293b; }
+  .f-top .org { font-size: 12pt; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: #0f172a; }
+  .f-top .req { font-size: 8pt; color: #4b5563; margin-top: .8mm; }
+  .f-top .docno { text-align: right; font-size: 8.5pt; color: #4b5563; white-space: nowrap; }
+  .f-top .docno b { display: block; font-size: 11pt; color: #0f172a; }
+  .f-title { text-align: center; margin: 6mm 0 5mm; }
+  .f-title h1 { font-size: 14pt; margin: 0; letter-spacing: 1.2px; color: #0f172a; text-transform: uppercase; }
+  .f-title div { font-size: 9pt; color: #374151; margin-top: 1.2mm; }
+  .f-parties { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: 1px solid #9ca3af; margin-bottom: 5mm; }
+  .f-parties > div { padding: 3mm 3.5mm; }
+  .f-parties > div + div { border-left: 1px solid #9ca3af; }
+  .f-parties h4 { margin: 0 0 1.5mm; font-size: 8pt; letter-spacing: .8px; text-transform: uppercase; color: #1e293b; border-bottom: 1px solid #d1d5db; padding-bottom: 1mm; }
+  table.info { font-size: 8.8pt; }
+  table.info td { padding: .7mm 0; }
+  table.info td.k { color: #4b5563; width: 30%; }
+  table.info td.v { font-weight: 600; color: #111827; }
+  h3.sec { font-size: 9pt; color: #0f172a; letter-spacing: .8px; margin: 5mm 0 0; }
+  table.items { font-size: 8.8pt; margin-top: 1.5mm; }
+  table.items th { background: #1e293b; color: #fff; border: 1px solid #1e293b; font-weight: 600; font-size: 8pt;
+    text-transform: uppercase; letter-spacing: .3px; padding: 1.8mm 2mm; text-align: center; }
+  table.items td { border: 1px solid #9ca3af; padding: 1.6mm 2mm; color: #111827; }
+  table.items td.r, table.items td.c { font-variant-numeric: tabular-nums; }
+  table.items tfoot td { background: #f3f4f6; border-top: 2px solid #1e293b; color: #0f172a; }
+  table.calc { width: 62%; margin: 4mm 0 0 auto; border-collapse: collapse; font-size: 9pt; }
+  table.calc td { padding: 1.4mm 2.5mm; border: 1px solid #9ca3af; }
+  table.calc td.r { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  table.calc tr.total td { background: #1e293b; color: #fff; border-color: #1e293b; font-weight: 700; font-size: 10pt; }
+  .words { text-align: right; font-size: 8.5pt; color: #374151; font-style: italic; margin-top: 1.2mm; }
+  .st-overdue { color: #991b1b; font-weight: 700; }
+  .st-paid { color: #111827; font-weight: 600; }
+  .f-terms { margin: 5mm 0 0; padding-left: 5mm; font-size: 8.6pt; line-height: 1.55; color: #1f2937; }
+  .f-terms li { margin-bottom: .8mm; }
+  .f-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 12mm; margin-top: 9mm; font-size: 8.8pt; }
+  .f-sign h4 { margin: 0 0 1mm; font-size: 8pt; letter-spacing: .8px; text-transform: uppercase; color: #1e293b; }
+  .f-sign .nm { font-weight: 600; min-height: 4.5mm; }
+  .f-sign .ln { display: flex; align-items: flex-end; gap: 3mm; margin-top: 7mm; }
+  .f-sign .ln span { flex: 1; border-bottom: 1px solid #374151; }
+  .f-sign .ln em { font-style: normal; font-size: 8pt; color: #4b5563; }
+  .f-sign .cap { text-align: left; color: #6b7280; font-size: 7.5pt; margin-top: .8mm; }
+  .foot { border-top: 1px solid #d1d5db; padding-top: 1.5mm; color: #6b7280; }
+`
+
+export function printPage(title: string, body: string, opts: { landscape?: boolean; theme?: 'formal' } = {}): string {
+  const formal = opts.theme === 'formal'
   const size = opts.landscape ? 'A4 landscape' : 'A4'
   const maxW = opts.landscape ? '277mm' : '190mm'
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -62,9 +111,10 @@ export function printPage(title: string, body: string, opts: { landscape?: boole
   table.items tr { page-break-inside: avoid; }
   .btn { display: block; width: 100%; margin: 0 auto 5mm; max-width: 190mm; padding: 3mm; font-size: 11pt; font-weight: 600;
     color: #fff; background: #b45309; border: 0; border-radius: 6px; cursor: pointer; }
+  ${formal ? FORMAL_CSS : ''}
   @media print { body { background: #fff; padding: 0; } .sheet { border: 0; border-radius: 0; padding: 0; max-width: none; } .btn { display: none; } }
 </style></head><body>
-<button class="btn" onclick="window.print()">🖨 Chop etish / PDF saqlash</button>
+<button class="btn" onclick="window.print()">${formal ? 'Chop etish / PDF saqlash' : '🖨 Chop etish / PDF saqlash'}</button>
 <div class="sheet">${body}</div>
 </body></html>`
 }
