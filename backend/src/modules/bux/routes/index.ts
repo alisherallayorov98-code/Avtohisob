@@ -20,8 +20,8 @@ const router = Router()
 
 // PDF/ZIP — xotirada; bitta fayl 25 MB, bir yuklashda 100 tagacha
 const pdfUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024, files: 100 } })
-// Didox ro'yxati (xlsx/csv) — 10 tagacha fayl
-const xlsxUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024, files: 10 } })
+// Didox ro'yxati (xlsx/csv) yoki hujjatlar arxivi (zip, 228 TTY ~ 15 MB; nginx chegarasi 50 MB) — 10 tagacha fayl
+const xlsxUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024, files: 10 } })
 const jsonUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } })
 
 const view = requireBuxPermission('ettn.view')

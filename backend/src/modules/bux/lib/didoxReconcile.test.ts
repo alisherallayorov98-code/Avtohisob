@@ -1,4 +1,4 @@
-import { reconcileDidox, normNo, normDate, statusKind, looksLikeImportTemplate, ReconError, Cell } from './didoxReconcile'
+import { reconcileDidox, normNo, normDate, statusKind, looksLikeImportTemplate, ReconError, Cell, waybillRow, WAYBILL_HEADER, mergeRecon } from './didoxReconcile'
 import { DIDOX_HEADER } from './didoxRows'
 
 const COMPANY = '300000001'
@@ -83,5 +83,21 @@ describe('Didox solishtirish', () => {
   it("saytning o'z import fayli taniladi", () => {
     expect(looksLikeImportTemplate(DIDOX_HEADER as Cell[][], DIDOX_HEADER as string[][])).toBe(true)
     expect(looksLikeImportTemplate([head], DIDOX_HEADER as string[][])).toBe(false)
+  })
+
+  it('Didox arxivi: TTY JSON → qator (kalit harfi farqsiz), hisob-faktura JSON — o\'tkaziladi', () => {
+    const wb = (no: string, date: string, from: string, to: string) => ({ waybilldoc: { waybillno: no, waybilldate: date }, consignor: { tinorpinfl: from }, Consignee: { TinOrPinfl: to }, roadway: { truck: { regno: '01A123BC' } } })
+    expect(waybillRow(wb('15-1', '2026-12-10', COMPANY, '305123456'))).toEqual(['15-1', '2026-12-10', COMPANY, '305123456', 'Yuborilgan', '01A123BC'])
+    expect(waybillRow({ facturaDoc: { facturaNo: '15' } })).toBeNull()
+    const rows: Cell[][] = [WAYBILL_HEADER,
+      waybillRow(wb('15-1', '2026-12-10', COMPANY, '305123456'))!, waybillRow(wb('16-1', '2026-12-11', COMPANY, '306000001'))!,
+      waybillRow(wb('15-2', '2025-01-01', COMPANY, '305123456'))!, // eski — shu raqam, boshqa sana
+    ]
+    const a = reconcileDidox(rows, trips, COMPANY)
+    expect(a.trips).toEqual({ t1: 'sent', t2: 'missing', t3: 'sent', t4: 'missing' })
+    expect(a.rows.find(r => r.kind === 'suspect')?.number).toBe('15-2')
+    // Excel ro'yxati bilan birlashtirish: eng yuqori holat
+    const b = reconcileDidox([head, row('17-1', '11.12.2026', COMPANY, '307000002', 'Черновик')], trips, COMPANY)
+    expect(mergeRecon([a, b]).trips).toEqual({ t1: 'sent', t2: 'missing', t3: 'sent', t4: 'draft' })
   })
 })

@@ -13,7 +13,7 @@ interface Result {
   counts: { sent: number; missing: number; draft: number; rejected: number; foreign: number; suspect: number; duplicates: number }
   newlySent: number
   missing: TripView[]; draft: TripView[]; rejected: TripView[]
-  suspect: RowView[]; foreign: RowView[]; duplicates: string[]; warnings: string[]; fileRows: number
+  suspect: RowView[]; foreign: RowView[]; duplicates: string[]; warnings: string[]; fileRows: number; archiveDocs?: number; skippedDocs?: number
 }
 
 type Tab = 'missing' | 'other' | 'ignored'
@@ -40,7 +40,9 @@ export default function DidoxCheckModal({ batch, onClose }: { batch: { id: strin
       setRes(d)
       setTab(d.counts.missing ? 'missing' : d.counts.draft + d.counts.rejected ? 'other' : 'ignored')
       qc.invalidateQueries({ queryKey: ['bux'] })
-    } catch (err) { toast.error(errMsg(err)) } finally { setBusy(false); if (fileRef.current) fileRef.current.value = '' }
+    } catch (err: any) {
+      toast.error(err?.response?.status === 413 ? 'Fayl juda katta (50 MB dan oshiq) — arxivni bir necha qismga bo\'lib yuklang' : errMsg(err))
+    } finally { setBusy(false); if (fileRef.current) fileRef.current.value = '' }
   }
 
   async function downloadMissing() {
@@ -53,23 +55,24 @@ export default function DidoxCheckModal({ batch, onClose }: { batch: { id: strin
     <Modal open onClose={onClose} size="xl" title="Didox bilan solishtirish" subtitle={batch.fileName}
       footer={<>
         <Button variant="ghost" onClick={onClose}>Yopish</Button>
-        <Button icon={<Upload className="w-4 h-4" />} loading={busy} onClick={() => fileRef.current?.click()}>{res ? 'Boshqa ro\'yxat yuklash' : 'Didox ro\'yxatini yuklash'}</Button>
+        <Button icon={<Upload className="w-4 h-4" />} loading={busy} onClick={() => fileRef.current?.click()}>{res ? 'Yana fayl yuklash' : 'Didox arxivi / ro\'yxatini yuklash'}</Button>
         {!!c?.missing && <Button variant="primary" icon={<Download className="w-4 h-4" />} onClick={downloadMissing}>O'tmay qolganlar Excel ({c.missing})</Button>}
       </>}>
-      <input ref={fileRef} type="file" multiple accept=".xlsx,.csv" className="hidden" onChange={e => upload(e.target.files)} />
+      <input ref={fileRef} type="file" multiple accept=".zip,.xlsx,.csv,application/zip" className="hidden" onChange={e => upload(e.target.files)} />
 
       {!res ? (
         <div className="text-sm text-slate-600 space-y-3">
-          <p>Didox'da <b>yuborilgan TTY'lar ro'yxatini</b> Excel (xlsx yoki csv) qilib yuklab oling va shu yerga yuklang. Bir nechta fayl bo'lsa, hammasini birdan tanlang.</p>
+          <p>Didox'dan yuklab olingan <b>hujjatlar arxivini (zip)</b> yoki yuborilgan TTY'lar ro'yxatini (Excel — xlsx/csv) shu yerga yuklang. Bir nechta fayl bo'lsa, hammasini birdan tanlang.</p>
           <ul className="list-disc pl-5 space-y-1 text-slate-500">
             <li>Shu fayldagi <b>{batch.tripCount}</b> ta TTY raqami, sanasi va xaridor STIR'i bo'yicha solishtiriladi.</li>
+            <li>Arxivdagi hisob-faktura va boshqa hujjatlar o'tkazib yuboriladi — faqat TTY'lar olinadi.</li>
             <li>Boshqa korxonaning, eski yoki Didox'ning o'zida yaratilgan TTY'lar <b>hisobga olinmaydi</b> — alohida ko'rsatiladi.</li>
             <li>Natija saqlanadi: keyin yana ro'yxat yuklasangiz, ustiga qo'shiladi. Hech narsa o'chirilmaydi.</li>
             <li>O'tmay qolganlar uchun — asl fayldagi <b>aynan o'sha</b> qatorlardan yangi Excel (raqamlar o'zgarmaydi).</li>
           </ul>
           <button onClick={() => fileRef.current?.click()} disabled={busy}
             className="w-full mt-2 border-2 border-dashed border-slate-200 hover:border-indigo-300 rounded-2xl py-10 flex flex-col items-center gap-2 text-slate-500 hover:text-indigo-600 transition-colors">
-            <FileSpreadsheet className="w-8 h-8" /><span className="font-medium">{busy ? 'Solishtirilmoqda…' : "Didox ro'yxatini tanlang"}</span>
+            <FileSpreadsheet className="w-8 h-8" /><span className="font-medium">{busy ? 'Solishtirilmoqda…' : "Didox arxivi (zip) yoki ro'yxatini tanlang"}</span>
           </button>
         </div>
       ) : (
@@ -82,7 +85,8 @@ export default function DidoxCheckModal({ batch, onClose }: { batch: { id: strin
           </div>
           <p className={cx('text-sm rounded-xl px-3 py-2 ring-1', c!.sent + c!.missing + c!.draft + c!.rejected === res.total ? 'bg-slate-50 ring-slate-200 text-slate-600' : 'bg-rose-50 ring-rose-200 text-rose-700')}>
             Tekshiruv: {c!.sent} + {c!.missing} + {c!.draft + c!.rejected} = <b>{c!.sent + c!.missing + c!.draft + c!.rejected}</b> / {res.total} TTY.
-            Ro'yxatda {res.fileRows} qator; {c!.foreign} ta begona va {c!.suspect} ta shubhali qator hisobga olinmadi.
+            {res.archiveDocs ? <>Arxivda {res.archiveDocs} ta TTY{res.skippedDocs ? ` (+${res.skippedDocs} ta boshqa hujjat o'tkazildi)` : ''}; </> : <>Ro'yxatda {res.fileRows} qator; </>}
+            {c!.foreign} ta begona va {c!.suspect} ta shubhali hisobga olinmadi.
           </p>
           {[...res.warnings].map(w => <p key={w} className="text-sm text-amber-700 bg-amber-50 ring-1 ring-amber-200 rounded-xl px-3 py-2 flex gap-2"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />{w}</p>)}
           {!!res.duplicates.length && <p className="text-xs text-amber-700">Takror uchragan: {res.duplicates.join(', ')}</p>}

@@ -171,3 +171,50 @@ export function reconcileDidox(rows: Cell[][], trips: ReconTrip[], companyTin: s
 
   return { columns: { number: N, date: D, sender: S, buyer: B, status: ST, headerRow }, rows: out, trips: state, duplicates, warnings }
 }
+
+// ── Didox hujjatlar arxivi (zip) — har TTY'ning rasmiy JSON'i (Roaming waybill) ──
+// Kalitlar katta-kichik harfda kelishi mumkin (WaybillDoc / waybilldoc) — farqsiz o'qiladi.
+
+/** Arxivdagi JSON'dan qurilgan "qatorlar" sarlavhasi (ustun tartibi waybillRow bilan bir xil) */
+export const WAYBILL_HEADER: Cell[] = ['TTY raqami', 'TTY sanasi', "Jo'natuvchi STIR", 'Qabul qiluvchi STIR', 'Holat', 'Mashina']
+
+function pick(o: any, ...path: string[]): any {
+  let cur = o
+  for (const key of path) {
+    if (!cur || typeof cur !== 'object') return undefined
+    const k = Object.keys(cur).find(x => x.toLowerCase() === key.toLowerCase())
+    cur = k === undefined ? undefined : cur[k]
+  }
+  return cur
+}
+
+/** TTY (waybill) JSON → qator; hisob-faktura va boshqa hujjat → null */
+export function waybillRow(doc: unknown): Cell[] | null {
+  const no = pick(doc, 'WaybillDoc', 'WaybillNo')
+  if (no === undefined || no === null || String(no).trim() === '') return null
+  return [
+    String(no).trim(),
+    String(pick(doc, 'WaybillDoc', 'WaybillDate') ?? ''),
+    String(pick(doc, 'Consignor', 'TinOrPinfl') ?? ''),
+    String(pick(doc, 'Consignee', 'TinOrPinfl') ?? ''),
+    'Yuborilgan',
+    String(pick(doc, 'Roadway', 'Truck', 'RegNo') ?? ''),
+  ]
+}
+
+/**
+ * Bir necha manba (har Excel va arxiv JSON'lari) natijasini birlashtirish — ustun tartibi har manbada boshqa,
+ * shuning uchun har biri alohida solishtiriladi; reys holati eng yuqorisi (sent > draft > rejected > missing).
+ */
+export function mergeRecon(parts: ReconResult[]): ReconResult {
+  const rank: Record<TripState, number> = { missing: 0, rejected: 1, draft: 2, sent: 3 }
+  const trips: Record<string, TripState> = {}
+  for (const p of parts) for (const [id, st] of Object.entries(p.trips)) if (!trips[id] || rank[st] > rank[trips[id]]) trips[id] = st
+  return {
+    columns: parts[0].columns,
+    rows: parts.flatMap(p => p.rows),
+    trips,
+    duplicates: [...new Set(parts.flatMap(p => p.duplicates))],
+    warnings: [...new Set(parts.flatMap(p => p.warnings))],
+  }
+}

@@ -8,7 +8,8 @@ import { prisma } from '../../../lib/prisma'
 import { BuxRequest } from '../middleware/buxAuth'
 import { BuxError, handleBuxError, uzToday } from '../lib/buxCommon'
 import { DIDOX_SHEET, DIDOX_HEADER, DIDOX_MERGES, DIDOX_DATA_ROW, colIndex } from '../lib/didoxRows'
-import { reconcileDidox, looksLikeImportTemplate, ReconError, Cell, TripState } from '../lib/didoxReconcile'
+import JSZip from 'jszip'
+import { reconcileDidox, looksLikeImportTemplate, ReconError, Cell, TripState, ReconResult, waybillRow, WAYBILL_HEADER, mergeRecon } from '../lib/didoxReconcile'
 import { loadSettings } from './settings'
 
 const DIDOX_COLS = DIDOX_HEADER[0].length
@@ -57,17 +58,18 @@ export async function storedRows(file: Buffer): Promise<(string | number | null)
   return out
 }
 
-/** Yuklangan Didox ro'yxati (xlsx yoki csv) — har varaq qatorlari ketma-ket */
-async function uploadedRows(f: Express.Multer.File): Promise<Cell[][]> {
-  const name = (f.originalname || '').toLowerCase()
-  if (name.endsWith('.xls')) throw new BuxError(`${f.originalname}: eski .xls formati — Excel'da "xlsx" qilib saqlab, qayta yuklang`)
-  if (name.endsWith('.csv') || f.mimetype === 'text/csv') {
-    const text = f.buffer.toString('utf8').replace(/^﻿/, '')
-    const sep = (text.split('\n')[0].match(/;/g) || []).length > (text.split('\n')[0].match(/,/g) || []).length ? ';' : ','
+/** Bitta jadval fayli (xlsx yoki csv) qatorlari — har varaq ketma-ket */
+async function sheetRows(name: string, buf: Buffer): Promise<Cell[][]> {
+  const low = name.toLowerCase()
+  if (low.endsWith('.xls')) throw new BuxError(`${name}: eski .xls formati — Excel'da "xlsx" qilib saqlab, qayta yuklang`)
+  if (low.endsWith('.csv')) {
+    const text = buf.toString('utf8').replace(/^\uFEFF/, '')
+    const first = text.split('\n')[0]
+    const sep = (first.match(/;/g) || []).length > (first.match(/,/g) || []).length ? ';' : ','
     return text.split(/\r?\n/).filter(l => l.trim()).map(l => l.split(sep).map(c => c.replace(/^"|"$/g, '').trim()))
   }
   const wb = new ExcelJS.Workbook()
-  try { await wb.xlsx.load(f.buffer as any) } catch { throw new BuxError(`${f.originalname}: Excel fayl o'qilmadi — Didox'dan xlsx yoki csv yuklang`) }
+  try { await wb.xlsx.load(buf as any) } catch { throw new BuxError(`${name}: Excel fayl o'qilmadi — Didox'dan xlsx, csv yoki zip arxiv yuklang`) }
   const out: Cell[][] = []
   for (const ws of wb.worksheets) {
     ws.eachRow({ includeEmpty: false }, row => {
@@ -76,7 +78,41 @@ async function uploadedRows(f: Express.Multer.File): Promise<Cell[][]> {
       out.push(vals)
     })
   }
+  if (looksLikeImportTemplate(out, DIDOX_HEADER as string[][])) {
+    throw new BuxError(`${name}: bu saytda yaratilgan IMPORT fayli. Didox'ning o'zidan yuborilgan TTY ro'yxati yoki hujjatlar arxivini (zip) yuklang`)
+  }
   return out
+}
+
+interface Sources { sheets: Cell[][][]; waybills: Cell[][]; skippedDocs: number }
+
+/**
+ * Yuklangan fayl → manbalar. Didox hujjatlar arxivi: zip ichida har hujjat alohida zip (json + pdf + imzo);
+ * TTY JSON'lari qatorga aylanadi, hisob-faktura va boshqa hujjatlar o'tkaziladi. Ichma-ich 3 darajagacha.
+ */
+async function collectSources(name: string, buf: Buffer, src: Sources, depth = 0): Promise<void> {
+  const low = name.toLowerCase()
+  if (low.endsWith('.zip')) {
+    if (depth > 3) return
+    let zip: JSZip
+    try { zip = await JSZip.loadAsync(buf) } catch { throw new BuxError(`${name}: zip arxiv ochilmadi`) }
+    for (const e of Object.values(zip.files)) {
+      if (e.dir) continue
+      const n = e.name.toLowerCase()
+      if (n.endsWith('.zip') || n.endsWith('.json') || n.endsWith('.xlsx') || n.endsWith('.csv')) {
+        await collectSources(e.name, await e.async('nodebuffer'), src, depth + 1)
+      }
+    }
+    return
+  }
+  if (low.endsWith('.json')) {
+    let doc: unknown
+    try { doc = JSON.parse(buf.toString('utf8').replace(/^\uFEFF/, '')) } catch { src.skippedDocs++; return }
+    const row = waybillRow(doc)
+    if (row) src.waybills.push(row); else src.skippedDocs++
+    return
+  }
+  src.sheets.push(await sheetRows(name, buf))
 }
 
 const RANK: Record<string, number> = { rejected: 1, draft: 2, sent: 3 }
@@ -88,14 +124,12 @@ export async function didoxCheck(req: BuxRequest, res: Response, next: NextFunct
     if (!b) throw new BuxError('Fayl topilmadi', 404)
     const files = ((req.files as Express.Multer.File[]) || [])
     if (!files.length) throw new BuxError("Didox'dan yuklab olingan ro'yxat faylini tanlang")
-    const rows: Cell[][] = []
-    for (const f of files) {
-      const r = await uploadedRows(f)
-      if (looksLikeImportTemplate(r, DIDOX_HEADER as string[][])) {
-        throw new BuxError(`${f.originalname}: bu saytda yaratilgan IMPORT fayli. Didox'ning o'zidan yuborilgan TTY ro'yxatini yuklab oling`)
-      }
-      rows.push(...r)
-    }
+    const src: Sources = { sheets: [], waybills: [], skippedDocs: 0 }
+    for (const f of files) await collectSources(f.originalname || 'fayl', f.buffer, src)
+    const parts: Cell[][][] = [...src.sheets.filter(r => r.length)]
+    if (src.waybills.length) parts.push([WAYBILL_HEADER, ...src.waybills])
+    if (!parts.length) throw new BuxError("Faylda TTY topilmadi — Didox'dan TTY ro'yxati (Excel) yoki hujjatlar arxivini (zip) yuklang")
+    const rows = parts.flat()
     const trips = await (prisma as any).buxTrip.findMany({ where: { orgId, batchId: b.id }, orderBy: [{ invoiceNumber: 'asc' }, { ttnNumber: 'asc' }] })
     if (!trips.length) throw new BuxError("Bu faylda reys yo'q")
     // Har TTY necha qatordan iborat (ko'p tovarli) — takrorni to'g'ri aniqlash uchun
@@ -104,10 +138,15 @@ export async function didoxCheck(req: BuxRequest, res: Response, next: NextFunct
     for (const r of await storedRows(Buffer.from(b.file))) { const k = String(r[C] ?? ''); itemRows.set(k, (itemRows.get(k) || 0) + 1) }
     const settings = await loadSettings(orgId)
 
-    let result
-    try {
-      result = reconcileDidox(rows, trips.map((t: any) => ({ id: t.id, ttnNumber: t.ttnNumber, date: t.date, buyerTin: t.buyerTin, itemRows: itemRows.get(t.ttnNumber) || 1 })), settings.companyTin || '')
-    } catch (e) { if (e instanceof ReconError) throw new BuxError(e.message, 422); throw e }
+    // Har manba (har Excel, arxiv JSON'lari) alohida solishtiriladi — ustun tartibi har birida boshqa
+    const reconTrips = trips.map((t: any) => ({ id: t.id, ttnNumber: t.ttnNumber, date: t.date, buyerTin: t.buyerTin, itemRows: itemRows.get(t.ttnNumber) || 1 }))
+    const results: ReconResult[] = []
+    let lastErr = ''
+    for (const part of parts) {
+      try { results.push(reconcileDidox(part, reconTrips, settings.companyTin || '')) } catch (e) { if (e instanceof ReconError) lastErr = e.message; else throw e }
+    }
+    if (!results.length) throw new BuxError(lastErr || "Faylda bu ETTN faylining TTY'lari topilmadi", 422)
+    const result = mergeRecon(results)
 
     // Belgilar faqat oshadi: avval "yuborilgan" bo'lgan reys keyingi ro'yxatda bo'lmasa ham "yuborilgan" qoladi
     const now = new Date()
@@ -138,7 +177,9 @@ export async function didoxCheck(req: BuxRequest, res: Response, next: NextFunct
         foreign: foreign.slice(0, 200),
         duplicates: result.duplicates,
         warnings: result.warnings,
-        fileRows: rows.length,
+        fileRows: rows.length - (src.waybills.length ? 1 : 0),
+        archiveDocs: src.waybills.length,
+        skippedDocs: src.skippedDocs,
       },
     })
   } catch (err) { if (!handleBuxError(err, res)) next(err) }
