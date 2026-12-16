@@ -1,0 +1,159 @@
+// Buxgalteriya / ETTN — Didox TTN import Excel'i ("Лист1", 62 ustun) qatorlari (pure).
+//
+// Shablon: didoxTemplate.json (asl Didox import faylidan — 3 qatorli sarlavha + birlashtirilgan kataklar,
+// ma'lumot 5-qatordan). Bir reys = bitta TTN; ko'p tovarli TTN'da har tovar alohida qator, TTN maydonlari
+// har qatorda takrorlanadi ("п.п ТТН" bir xil, "п.п Товаров" 1, 2, ...).
+// Didox talablari: viloyat/tuman — Didox ID (didoxRegions.json: SOATO → ID), sana DD.MM.YYYY,
+// tashuvchi STIR (o'z mashinasi — korxona, yollangan — mashina egasi, mijoz mashinasi — mijoz),
+// mashina modeli, IKPU bo'yicha o'lchov birligi kodi (Soliq tasnifi).
+
+import template from './didoxTemplate.json'
+import regions from './didoxRegions.json'
+import { resolveStreetHouse, formatStreetHouse } from './streetHouse'
+import { effectivePackaging } from './cargoType'
+import { EttnAllocation, EttnItem, DEFAULT_MXIK, normalizePlate, oblastDistance, regionName, districtName } from './ettnRows'
+
+export const DIDOX_SHEET = template.sheet as string
+export const DIDOX_HEADER = template.header as string[][]
+export const DIDOX_MERGES = template.merges as string[]
+export const DIDOX_DATA_ROW = template.dataStartRow as number
+const COLS = DIDOX_HEADER[0].length
+
+/** Soliq tasnifi: IKPU → "tonna" o'lchov birligi kodi (sement mahsulotlari, Didox namunaviy faylidan) */
+export const DEFAULT_UNIT_CODES: Record<string, string> = {
+  '02523002001236001': '1629440', '02523002001236002': '1629439', '02523002001236003': '1629443',
+  '02523002001236004': '1629438', '02523002001236005': '1629441', '02523002001236006': '1653800',
+  '02523002001236007': '1653801', '02523002001236008': '1770904', '02523002001236009': '1770906',
+  '02523002001236011': '1775719', '02523002008000000': '1508653',
+}
+
+export interface DidoxSettings {
+  companyTin?: string | null
+  loadingOblast?: string | null
+  loadingRayon?: string | null
+  loadingAddress?: string | null
+  loadingResponsiblePinfl?: string | null
+  deliveryCostPerKm?: number | null
+  unitCodes?: Record<string, string> | null
+}
+
+const REGIONS = regions as Record<string, number | null>
+const digits = (v: unknown) => String(v ?? '').replace(/\D/g, '')
+const numOrEmpty = (v: unknown): number | string => { const d = digits(v); return d ? Number(d) : '' }
+
+/** SOATO viloyat kodi → Didox viloyat ID (oxirgi ikki raqam: 1718 → 18) */
+export function didoxRegionId(oblast?: string | null): number | null {
+  const c = String(oblast || '')
+  return /^17\d{2}$/.test(c) ? Number(c.slice(2)) : null
+}
+/** SOATO tuman → Didox tuman ID (moslik jadvali); topilmasa null */
+export function didoxDistrictId(oblast?: string | null, rayon?: string | null): number | null {
+  const v = REGIONS[`${oblast}:${rayon}`]
+  return typeof v === 'number' ? v : null
+}
+
+export function unitCodeFor(it: EttnItem & { unitCode?: string | null }, s: DidoxSettings): string {
+  const ikpu = digits(it.productMxik) || DEFAULT_MXIK
+  return digits(it.unitCode) || digits(s.unitCodes?.[ikpu]) || DEFAULT_UNIT_CODES[ikpu] || ''
+}
+
+/** Tashuvchi (Грузоперевозчик): mijoz mashinasi — mijoz, yollangan — mashina egasi, o'zimizniki — korxona */
+export function carrierTinFor(a: EttnAllocation, s: DidoxSettings): string {
+  const v = a.vehicle
+  if (digits(v.customerTin)) return digits(v.customerTin)
+  if ((v.ownerType || 'own') === 'third_party') return digits(v.carrierTin)
+  return digits(s.companyTin)
+}
+
+const dmy = (iso?: string | null) => {
+  const t = String(iso || '').trim()
+  const m = t.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  return m ? `${m[3]}.${m[2]}.${m[1]}` : t
+}
+
+function itemsOf(a: EttnAllocation): EttnItem[] {
+  const inv = a.invoice
+  const all = inv.items.length ? inv.items : [{ productName: 'Sement', productMxik: DEFAULT_MXIK, unitName: 'tonna', quantity: inv.quantity, price: 0 }]
+  const filtered = a.packaging === 'bag' || a.packaging === 'bulk' ? all.filter(it => effectivePackaging(inv, it) === a.packaging) : all
+  return filtered.length ? filtered : all
+}
+
+/** Didox talab qiladigan maydonlar — Excel yaratishdan oldin (takrorsiz) */
+export function validateDidox(list: EttnAllocation[], s: DidoxSettings): string[] {
+  const errors: string[] = []
+  if (![9, 14].includes(digits(s.companyTin).length)) errors.push("Sozlamalarda korxona STIR'i kiritilmagan (Didox: yuk jo'natuvchi)")
+  if (didoxDistrictId(s.loadingOblast, s.loadingRayon) === null) errors.push(`Yuklash tumani Didox ma'lumotnomasida yo'q (${regionName(s.loadingOblast)}, ${districtName(s.loadingOblast, s.loadingRayon)}) — Sozlamalarda boshqa tumanni tanlang`)
+  const pinfl = digits(s.loadingResponsiblePinfl)
+  if (pinfl && pinfl.length !== 14) errors.push("Sozlamalardagi yuk jo'natuvchi mas'ul shaxs JShShIR'i 14 raqam bo'lishi kerak")
+  for (const a of list) {
+    const tag = `Faktura № ${a.invoice.invoiceNumber || '?'}`
+    const plate = a.vehicle.plateNumber || 'mashina'
+    if (didoxDistrictId(a.address.oblastCode, a.address.rayonCode) === null) {
+      errors.push(`${tag}: tushirish tumani Didox ma'lumotnomasida yo'q (${regionName(a.address.oblastCode)}, ${districtName(a.address.oblastCode, a.address.rayonCode)})`)
+    }
+    if (!String(a.vehicle.vehicleModel || '').trim()) errors.push(`${plate}: mashina modeli kiritilmagan (Mashinalar bo'limi)`)
+    if (String(a.vehicle.trailerPlate || '').trim() && !String(a.vehicle.trailerModel || '').trim()) errors.push(`${plate}: tirkama modeli kiritilmagan`)
+    if (![9, 14].includes(carrierTinFor(a, s).length)) errors.push(`${plate}: yollangan mashina egasining (tashuvchi) STIR'i kiritilmagan`)
+    for (const it of itemsOf(a)) {
+      if (!unitCodeFor(it, s)) errors.push(`IKPU ${digits(it.productMxik) || DEFAULT_MXIK} ("${it.productName || ''}"): o'lchov birligi kodi yo'q — Sozlamalarda kiriting`)
+    }
+  }
+  return [...new Set(errors)]
+}
+
+/** Excel ustun harfi → indeks (A=0) */
+export function colIndex(letters: string): number {
+  return letters.split('').reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1
+}
+
+export interface DidoxRowsResult { rows: (string | number)[][]; ttnNumbers: string[] }
+
+export function buildDidoxRows(list: EttnAllocation[], s: DidoxSettings): DidoxRowsResult {
+  const rows: (string | number)[][] = []
+  const ttnNumbers: string[] = []
+  const perInvoice: Record<string, number> = {}
+  const loadOblast = String(s.loadingOblast || '1726')
+  const load = formatStreetHouse(resolveStreetHouse({ addressText: s.loadingAddress }))
+  const costPerKm = Number(s.deliveryCostPerKm) || 1
+  const sellerTin = numOrEmpty(s.companyTin)
+
+  list.forEach((a, i) => {
+    const inv = a.invoice
+    perInvoice[inv.id] = (perInvoice[inv.id] || 0) + 1
+    const ttnNumber = `${inv.invoiceNumber}-${perInvoice[inv.id]}`
+    ttnNumbers.push(ttnNumber)
+    const items = itemsOf(a)
+    const groupQty = items.reduce((t, it) => t + (Number(it.quantity) || 0), 0)
+    const unloadOblast = String(a.address.oblastCode || '1726')
+    const distance = oblastDistance(loadOblast, unloadOblast)
+    const perKm = (a.vehicle.ownerType || 'own') === 'third_party' && !digits(a.vehicle.customerTin) ? costPerKm : 1
+    const buyer = numOrEmpty(inv.buyerTin)
+    const driver = numOrEmpty(a.vehicle.driverPinfl)
+
+    items.forEach((it, k) => {
+      const ratio = groupQty > 0 ? (Number(it.quantity) || 0) / groupQty : 1 / items.length
+      const qty = Math.round(a.quantity * ratio * 1000) / 1000
+      const price = Number(it.price) || 0
+      const row: (string | number)[] = new Array(COLS).fill('')
+      const set = (col: string, v: string | number) => { row[colIndex(col)] = v }
+      set('A', i + 1); set('B', 2); set('C', ttnNumber); set('D', dmy(a.ttnDate || inv.invoiceDate))
+      set('E', String(inv.contractNumber || '')); set('F', dmy(inv.contractDate))
+      set('G', sellerTin); set('I', buyer); set('K', buyer); set('M', numOrEmpty(carrierTinFor(a, s))); set('S', buyer)
+      set('W', 1); set('X', normalizePlate(a.vehicle.plateNumber)); set('Y', String(a.vehicle.vehicleModel || '').trim())
+      if (String(a.vehicle.trailerPlate || '').trim()) { set('AA', normalizePlate(a.vehicle.trailerPlate)); set('AB', String(a.vehicle.trailerModel || '').trim()) }
+      set('AE', driver); set('AF', driver)
+      set('AG', 1)
+      set('AH', didoxRegionId(loadOblast) ?? ''); set('AI', didoxDistrictId(loadOblast, s.loadingRayon) ?? ''); set('AJ', load)
+      if (digits(s.loadingResponsiblePinfl)) set('AM', numOrEmpty(s.loadingResponsiblePinfl))
+      set('AN', didoxRegionId(unloadOblast) ?? ''); set('AO', didoxDistrictId(unloadOblast, a.address.rayonCode) ?? '')
+      set('AP', formatStreetHouse(resolveStreetHouse(a.address)))
+      set('AX', k + 1)
+      set('AZ', digits(it.productMxik) || DEFAULT_MXIK); set('BA', String(it.productName || 'Sement'))
+      set('BB', numOrEmpty(unitCodeFor(it, s))); set('BC', qty); set('BD', price); set('BE', Math.round(qty * price * 100) / 100)
+      set('BF', qty); set('BG', qty)
+      set('BH', distance); set('BI', perKm); set('BJ', Math.round(distance * perKm * 100) / 100)
+      rows.push(row)
+    })
+  })
+  return { rows, ttnNumbers }
+}

@@ -4081,6 +4081,8 @@ model BuxSettings {
   elexLastSyncAt    DateTime?
   elexSyncCount     Int      @default(0)
   ttnBackdateDays   Int      @default(5) // TTY ortga sana chegarasi (kalendar kun)
+  loadingResponsiblePinfl String? // Didox: yuk jo'natuvchi mas'ul shaxs JShShIR
+  unitCodes         Json     @default("{}") // Didox: IKPU -> o'lchov birligi kodi (Soliq tasnifi)
   updatedAt         DateTime @updatedAt
 
   @@index([elexTokenHash])

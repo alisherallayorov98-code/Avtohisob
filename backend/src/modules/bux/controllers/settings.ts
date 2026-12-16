@@ -2,6 +2,7 @@
 
 import { Response, NextFunction } from 'express'
 import { resolveStreetHouse } from '../lib/streetHouse'
+import { DEFAULT_UNIT_CODES } from '../lib/didoxRows'
 import { prisma } from '../../../lib/prisma'
 import { BuxRequest } from '../middleware/buxAuth'
 import { testSoliq, soliqConfigured, resolveSoliq } from '../lib/soliqApi'
@@ -10,16 +11,38 @@ import { digitsOnly, num, uzToday, DAY_RE } from '../lib/buxCommon'
 
 const clip = (v: unknown, n = 300) => (v === undefined || v === null ? null : String(v).trim().slice(0, n) || null)
 
+/** IKPU (17 raqam) -> o'lchov birligi kodi (raqam) */
+export function cleanUnitCodes(v: unknown): Record<string, string> {
+  const out: Record<string, string> = {}
+  if (!v || typeof v !== 'object') return out
+  for (const [k, c] of Object.entries(v as Record<string, unknown>).slice(0, 300)) {
+    const ikpu = digitsOnly(k), code = digitsOnly(c)
+    if (ikpu.length === 17 && code && code.length <= 12) out[ikpu] = code
+  }
+  return out
+}
+
 export async function loadSettings(orgId: string) {
   return (await (prisma as any).buxSettings.findUnique({ where: { orgId } }))
-    ?? { orgId, loadingOblast: '1726', loadingRayon: '13', deliveryCostPerKm: 1, soliqApiUrl: null, soliqApiKey: null, companyName: null, companyTin: null, loadingAddress: null, ttnBackdateDays: 5 }
+    ?? { orgId, loadingOblast: '1726', loadingRayon: '13', deliveryCostPerKm: 1, soliqApiUrl: null, soliqApiKey: null, companyName: null, companyTin: null, loadingAddress: null, ttnBackdateDays: 5, loadingResponsiblePinfl: null, unitCodes: {} }
 }
 
 export async function getSettings(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
   try {
     const s = await loadSettings(req.buxUser!.orgId)
+    // Didox TTN: fakturalardagi IKPU'lar va ularning o'lchov birligi kodi (qo'lda / ELEX'dan o'rganilgan / standart)
+    const invs = await (prisma as any).buxInvoice.findMany({ where: { orgId: req.buxUser!.orgId }, select: { items: true }, orderBy: { invoiceDate: 'desc' }, take: 3000 })
+    const names = new Map<string, string>()
+    for (const inv of invs) for (const it of (inv.items as any[]) || []) {
+      const ikpu = digitsOnly(it?.productMxik)
+      if (ikpu.length === 17 && !names.has(ikpu)) names.set(ikpu, String(it?.productName || '').slice(0, 120))
+    }
+    const own = ((s as any).unitCodes || {}) as Record<string, string>
+    const unitCodeRows = [...new Set([...names.keys(), ...Object.keys(own)])].sort().map(ikpu => ({
+      ikpu, name: names.get(ikpu) || '', code: own[ikpu] || DEFAULT_UNIT_CODES[ikpu] || '', saved: Boolean(own[ikpu]),
+    }))
     const { soliqApiKey, elexTokenHash: _e, ...rest } = s as any
-    res.json({ success: true, data: { ...rest, deliveryCostPerKm: num(s.deliveryCostPerKm), hasSoliqKey: Boolean(soliqApiKey), soliqUsable: soliqConfigured(s), soliqSource: soliqConfigured(s) ? resolveSoliq(s).source : 'none', loading: resolveStreetHouse({ addressText: s.loadingAddress }) } })
+    res.json({ success: true, data: { ...rest, deliveryCostPerKm: num(s.deliveryCostPerKm), hasSoliqKey: Boolean(soliqApiKey), soliqUsable: soliqConfigured(s), soliqSource: soliqConfigured(s) ? resolveSoliq(s).source : 'none', loading: resolveStreetHouse({ addressText: s.loadingAddress }), unitCodeRows } })
   } catch (err) { next(err) }
 }
 
@@ -33,6 +56,12 @@ export async function saveSettings(req: BuxRequest, res: Response, next: NextFun
       loadingAddress: clip(b.loadingAddress), deliveryCostPerKm: Math.max(0, num(b.deliveryCostPerKm)),
       soliqApiUrl: clip(b.soliqApiUrl, 500),
     }
+    if (b.loadingResponsiblePinfl !== undefined) {
+      const p = digitsOnly(b.loadingResponsiblePinfl)
+      if (p && p.length !== 14) { res.status(422).json({ success: false, error: "Mas'ul shaxs JShShIR'i 14 raqam bo'lishi kerak" }); return }
+      data.loadingResponsiblePinfl = p || null
+    }
+    if (b.unitCodes !== undefined) data.unitCodes = cleanUnitCodes(b.unitCodes)
     if (b.ttnBackdateDays !== undefined) data.ttnBackdateDays = Math.min(30, Math.max(0, Math.floor(num(b.ttnBackdateDays))))
     // Kalit faqat yangisi yozilsa almashadi; null — o'chirish; bo'sh/undefined — o'zgarmaydi
     if (b.soliqApiKey === null) data.soliqApiKey = null

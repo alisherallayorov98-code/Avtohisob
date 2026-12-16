@@ -15,7 +15,7 @@ const sample = {
   },
   productList: {
     products: [
-      { name: 'Портландцемент ЦЕМ II 42,5Н (қопда)', catalogCode: '02523002001236011', count: '25.000', summa: '650000', deliverySum: '16250000', deliverySumWithVat: '18200000', vatRate: '12', vatSum: '1950000', packageName: 'тонна' },
+      { name: 'Портландцемент ЦЕМ II 42,5Н (қопда)', catalogCode: '02523002001236011', count: '25.000', summa: '650000', deliverySum: '16250000', deliverySumWithVat: '18200000', vatRate: '12', vatSum: '1950000', packageName: 'тонна', packageCode: '1775719' },
       { name: 'Портландцемент навал', catalogCode: '02523002001236004', count: '5.5', summa: '600000', deliverySumWithVat: '3696000', vatRate: '12', vatSum: '396000', packageName: 'тонна' },
     ],
   },
@@ -35,6 +35,7 @@ describe('roamingFactura', () => {
     const r = parseRoamingFactura(sample)!
     expect(r.buyerOblastCode).toBe('1718')
     expect(r.buyerRayonCode).toBe('14')
+    expect(r.items.map(it => it.unitCode)).toEqual(['1775719', null])
     expect(r.buyerDetails).toEqual({ director: 'NAMUNA DIREKTOR', accountant: 'NAMUNA HISOBCHI', phone: '+998900000000', account: '20208000900123456001', mfo: '00873', vatCode: '326010012345' })
   })
   it("shahar va tuman bir nomda bo'lsa — to'g'risi tanlanadi", () => {

@@ -6,7 +6,8 @@ import { prisma } from '../../../lib/prisma'
 import { BuxRequest } from '../middleware/buxAuth'
 import { BuxError, handleBuxError, num, uzToday, DAY_RE } from '../lib/buxCommon'
 import { bulkAutoDispatch, isAvailable } from '../lib/splitter'
-import { buildEttnRows, validateAllocations, EttnAllocation, ELEX_SHEET, isoDate } from '../lib/ettnRows'
+import { validateAllocations, EttnAllocation, isoDate } from '../lib/ettnRows'
+import { buildDidoxRows, validateDidox, DIDOX_SHEET, DIDOX_HEADER, DIDOX_MERGES, DIDOX_DATA_ROW, DidoxSettings } from '../lib/didoxRows'
 import { planTtnDate, checkTtnDate, DEFAULT_BACKDATE_DAYS } from '../lib/ttnDate'
 import { buildReport, PACKAGING_LABEL } from '../lib/ttnReport'
 import { Packaging } from '../lib/cargoType'
@@ -190,7 +191,10 @@ export async function generateEttn(req: BuxRequest, res: Response, next: NextFun
           id: inv.id, invoiceNumber: inv.invoiceNumber, invoiceDate: inv.invoiceDate, contractNumber: inv.contractNumber, contractDate: inv.contractDate,
           buyerTin: inv.buyerTin, quantity: num(inv.quantity), packaging: inv.packaging, items: inv.items || [],
         },
-        vehicle: { plateNumber: v.plateNumber, trailerPlate: v.trailerPlate, driverPinfl: v.driverPinfl, ownerType: v.ownerType },
+        vehicle: {
+          plateNumber: v.plateNumber, trailerPlate: v.trailerPlate, driverPinfl: v.driverPinfl, ownerType: v.ownerType,
+          vehicleModel: v.vehicleModel, trailerModel: v.trailerModel, carrierTin: v.carrierTin, customerTin: v.customerTin,
+        },
         quantity: r3(num(a.quantity)),
         packaging: pkgOf(a.packaging),
         address: { oblastCode: a.address?.oblastCode || '1726', rayonCode: a.address?.rayonCode || '1', addressText: String(a.address?.addressText || '').slice(0, 300), ...resolveStreetHouse(a.address) },
@@ -198,7 +202,12 @@ export async function generateEttn(req: BuxRequest, res: Response, next: NextFun
       }
     })
 
-    const errors = validateAllocations(list)
+    const didoxSettings: DidoxSettings = {
+      companyTin: settings.companyTin, loadingOblast: settings.loadingOblast, loadingRayon: settings.loadingRayon,
+      loadingAddress: settings.loadingAddress, loadingResponsiblePinfl: settings.loadingResponsiblePinfl,
+      deliveryCostPerKm: num(settings.deliveryCostPerKm), unitCodes: settings.unitCodes || {},
+    }
+    const errors = [...validateAllocations(list), ...validateDidox(list, didoxSettings)]
     for (const a of list) {
       const n = `Faktura № ${a.invoice.invoiceNumber}`
       if (!a.address.street && !a.address.addressText) errors.push(`${n}: tushirish manzili kiritilmagan`)
@@ -229,23 +238,25 @@ export async function generateEttn(req: BuxRequest, res: Response, next: NextFun
     if (backdated.length && !req.body?.confirmBackdate) {
       res.status(409).json({ success: false, code: 'BACKDATE', error: `TTY sanasi bugundan ${backdateDays} kundan ko'p orqada — faqat mijoz rozi bo'lsa yozing`, details: backdated }); return
     }
-    const built = buildEttnRows(list, { ...settings, deliveryCostPerKm: num(settings.deliveryCostPerKm) })
+    const built = buildDidoxRows(list, didoxSettings)
 
+    // Didox TTN import fayli: asl shablon sarlavhasi (3 qator, birlashtirilgan kataklar), ma'lumot 5-qatordan
     const wb = new ExcelJS.Workbook()
     wb.creator = 'AutoHisob Buxgalteriya'
-    const ws = wb.addWorksheet(ELEX_SHEET)
-    ws.addRow(built.header)
-    ws.addRow(built.notes)
-    const textCols = new Set(built.textCols)
-    for (const r of built.rows) ws.addRow(r.map((v, i) => (textCols.has(i) && v !== '' ? String(v) : v)))
-    for (const c of built.textCols) ws.getColumn(c + 1).numFmt = '@'
-    ws.getRow(1).font = { bold: true }
-    ws.columns.forEach((col, i) => { col.width = Math.min(40, Math.max(12, String(built.header[i] || '').length + 2)) })
+    const ws = wb.addWorksheet(DIDOX_SHEET)
+    const cells = (r: (string | number)[]) => r.map(v => (v === '' ? null : v)) // bo'sh katak — haqiqatan bo'sh (Didox '' ni qiymat deb o'qimasin)
+    for (const h of DIDOX_HEADER) ws.addRow(cells(h))
+    while (ws.rowCount < DIDOX_DATA_ROW - 1) ws.addRow([])
+    for (const r of built.rows) ws.addRow(cells(r))
+    for (const m of DIDOX_MERGES) ws.mergeCells(m)
+    for (let r = 1; r < DIDOX_DATA_ROW - 1; r++) { const row = ws.getRow(r); row.font = { bold: true }; row.alignment = { wrapText: true, vertical: 'middle', horizontal: 'center' } }
+    ws.columns.forEach(col => { col.width = 16 })
+    for (const c of ['D', 'F', 'E', 'C']) ws.getColumn(c).numFmt = '@'
     const buffer = Buffer.from(await wb.xlsx.writeBuffer())
 
     const totalTons = r3(list.reduce((s, a) => s + a.quantity, 0))
     const stamp = today.split('-').reverse().join('.')
-    const fileName = `ETTN_${stamp}_${list.length}reys.xlsx`
+    const fileName = `TTN_Didox_${stamp}_${list.length}reys.xlsx`
 
     const batch = await prisma.$transaction(async (tx: any) => {
       const b = await tx.buxEttnBatch.create({

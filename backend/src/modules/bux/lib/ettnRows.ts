@@ -1,14 +1,10 @@
-// Buxgalteriya / ETTN — ELEX/Didox import shablonining "ТТН" varag'i qatorlari (pure).
-// AvtoETTN excel-generator.js porti: 1-qator sarlavha, 2-qator izoh, 3-qatordan ma'lumot.
-// Bir reys = bitta TTN hujjati; ko'p tovarli hujjatda sarlavha maydonlari faqat birinchi qatorda.
-// Shablon sarlavhalari elexTemplate.json'da (asl ELEX-import-template.oz.xlsx'dan ko'chirilgan).
+// Buxgalteriya / ETTN — reys (TTN) umumiy turlari va yordamchilari (pure): masofa, davlat raqami, sana, majburiy maydonlar.
+// Excel fayl Didox formatida — lib/didoxRows.ts (ELEX import shabloni 2026-12-15 dan ishlatilmaydi).
 
-import template from './elexTemplate.json'
-import { resolveStreetHouse, formatStreetHouse } from './streetHouse'
 import soato from './soato.json'
-import { effectivePackaging, Packaging } from './cargoType'
+import { Packaging } from './cargoType'
 
-export interface EttnItem { productName?: string | null; productMxik?: string | null; unitName?: string | null; quantity: number; price?: number | null; packaging?: string | null }
+export interface EttnItem { productName?: string | null; productMxik?: string | null; unitName?: string | null; quantity: number; price?: number | null; packaging?: string | null; /** Soliq tasnifi o'lchov birligi kodi (ELEX fakturasidan) */ unitCode?: string | null }
 export interface EttnInvoice {
   id: string
   invoiceNumber: string
@@ -20,12 +16,13 @@ export interface EttnInvoice {
   packaging?: string | null
   items: EttnItem[]
 }
-export interface EttnVehicle { plateNumber: string; trailerPlate?: string | null; driverPinfl?: string | null; ownerType?: string | null }
+export interface EttnVehicle {
+  plateNumber: string; trailerPlate?: string | null; driverPinfl?: string | null; ownerType?: string | null
+  vehicleModel?: string | null; trailerModel?: string | null; carrierTin?: string | null; customerTin?: string | null
+}
 export interface UnloadingAddress { oblastCode?: string | null; rayonCode?: string | null; addressText?: string | null; street?: string | null; house?: string | null }
 export interface EttnAllocation { invoice: EttnInvoice; vehicle: EttnVehicle; quantity: number; packaging: Packaging; address: UnloadingAddress; /** TTY sanasi 'YYYY-MM-DD' (yo'q bo'lsa faktura sanasi) */ ttnDate?: string | null }
-export interface EttnSettings { loadingOblast?: string | null; loadingRayon?: string | null; loadingAddress?: string | null; deliveryCostPerKm?: number | null }
 
-export const ELEX_SHEET = template.sheet as string
 export const DEFAULT_MXIK = '02523002001236004'
 
 // Viloyatlar orasidagi taxminiy yo'l masofasi (km), SOATO kodlari bo'yicha
@@ -62,12 +59,14 @@ export function districtName(oblast?: string | null, rayon?: string | null): str
   return d ? d.name : (rayon ? String(rayon) : '')
 }
 
-/** 01A123BC → "01 A 123 BC", 30156UBA → "30 156 UBA" (ELEX formati) */
+/** 01A123BC → "01 A 123 BC", 30156UBA → "30 156 UBA", tirkama 308088AA → "30 8088 AA" */
 export function normalizePlate(raw: unknown): string {
   const p = String(raw || '').replace(/\s+/g, '').toUpperCase()
   let m = p.match(/^(\d{2})([A-Z])(\d{3})([A-Z]{2})$/)
   if (m) return `${m[1]} ${m[2]} ${m[3]} ${m[4]}`
   m = p.match(/^(\d{2})(\d{3})([A-Z]{3})$/)
+  if (m) return `${m[1]} ${m[2]} ${m[3]}`
+  m = p.match(/^(\d{2})(\d{4})([A-Z]{2})$/)
   if (m) return `${m[1]} ${m[2]} ${m[3]}`
   return String(raw || '').trim()
 }
@@ -98,99 +97,4 @@ export function validateAllocations(list: EttnAllocation[]): string[] {
     }
   }
   return [...new Set(errors)]
-}
-
-// Ustunlar shablon sarlavhasi bo'yicha topiladi (tartib o'zgarsa ham ishlaydi)
-const FIELD_HEADERS: Record<string, string> = {
-  seq: 'т/р №', number: 'ттн рақами', date: 'ттн санаси', type: 'ташув тури',
-  contractNo: 'шартнома №', contractDate: 'шартнома санаси', receiver: 'юк қабул қилувчи',
-  driver: 'ҳайдовчи жшшири', plate: 'машина давлат', trailer: 'тиркама', responsible: 'масъул шахс',
-  loadRegion: 'юклаш вилояти', loadDistrict: 'юклаш тумани', loadAddr: 'юклаш манзили',
-  unloadRegion: 'тушириш вилояти', unloadDistrict: 'тушириш тумани', unloadAddr: 'тушириш манзили',
-  distance: 'масофа', pricePerKm: '1 км нархи', product: 'товар номи', ikpu: 'икпу',
-  pack: 'код упаковки', qty: 'миқдор', price: 'нарх', gross: 'брутто', net: 'нетто',
-}
-
-export function columnMap(header: string[]): Record<string, number> {
-  const norm = (h: string) => String(h || '').toLowerCase().replace(/\*/g, '').replace(/\s+/g, ' ').trim()
-  const heads = header.map(norm)
-  const map: Record<string, number> = {}
-  for (const [k, text] of Object.entries(FIELD_HEADERS)) {
-    const i = heads.findIndex(h => h.startsWith(text))
-    if (i >= 0) map[k] = i
-  }
-  return map
-}
-
-/** Matn sifatida saqlanadigan raqamli maydonlar (STIR/JShShIR — Excel 3.05E+08 qilmasin) */
-export const TEXT_FIELDS = ['receiver', 'driver'] as const
-
-export interface EttnRowsResult { header: string[]; notes: string[]; rows: (string | number)[][]; textCols: number[]; ttnNumbers: string[] }
-
-/**
- * Taqsimotdan ELEX qatorlari. Har faktura reyslari ketma-ket raqamlanadi: "<faktura>-1", "-2"...
- * Reys qopli/sochma bo'lsa — TTNga faqat shu turdagi tovarlar, miqdor tovarlarga ulush bo'yicha.
- */
-export function buildEttnRows(list: EttnAllocation[], settings: EttnSettings): EttnRowsResult {
-  const header = template.header as string[]
-  const notes = template.notes as string[]
-  const col = columnMap(header)
-  const COLS = header.length
-  const perInvoice: Record<string, number> = {}
-  const rows: (string | number)[][] = []
-  const ttnNumbers: string[] = []
-  const loadOblast = String(settings.loadingOblast || '1726')
-  const costPerKm = Number(settings.deliveryCostPerKm) || 1
-  const isTon = (it: EttnItem) => ['tonna', 'т', 'тонна', 't', 'тн', 'tn'].includes(String(it.unitName || 'tonna').trim().toLowerCase())
-
-  list.forEach((a, i) => {
-    const inv = a.invoice
-    perInvoice[inv.id] = (perInvoice[inv.id] || 0) + 1
-    const ttnNumber = `${inv.invoiceNumber}-${perInvoice[inv.id]}`
-    ttnNumbers.push(ttnNumber)
-    const all = inv.items.length ? inv.items : [{ productName: 'Sement', productMxik: DEFAULT_MXIK, unitName: 'tonna', quantity: inv.quantity, price: 0 }]
-    const wanted = a.packaging
-    const filtered = wanted === 'bag' || wanted === 'bulk' ? all.filter(it => effectivePackaging(inv, it) === wanted) : all
-    const items = filtered.length ? filtered : all
-    const groupQty = items.reduce((s, it) => s + (Number(it.quantity) || 0), 0)
-    const unloadOblast = String(a.address.oblastCode || '1726')
-    const thirdParty = (a.vehicle.ownerType || 'own') === 'third_party'
-
-    items.forEach((it, k) => {
-      const ratio = groupQty > 0 ? (Number(it.quantity) || 0) / groupQty : 1 / items.length
-      const qty = Math.round(a.quantity * ratio * 1000) / 1000
-      const kg = isTon(it) ? Math.round(qty * 1000 * 100) / 100 : qty
-      const row: (string | number)[] = new Array(COLS).fill('')
-      const set = (key: string, v: string | number) => { if (col[key] !== undefined) row[col[key]] = v }
-      if (k === 0) {
-        set('seq', i + 1)
-        set('number', ttnNumber)
-        set('date', a.ttnDate || isoDate(inv.invoiceDate))
-        set('type', 2) // sotuvchidan xaridorga
-        set('contractNo', inv.contractNumber || '')
-        set('contractDate', isoDate(inv.contractDate))
-        set('receiver', digits(inv.buyerTin))
-        set('driver', digits(a.vehicle.driverPinfl))
-        set('plate', normalizePlate(a.vehicle.plateNumber))
-        set('trailer', normalizePlate(a.vehicle.trailerPlate))
-        set('loadRegion', regionName(loadOblast))
-        set('loadDistrict', districtName(loadOblast, settings.loadingRayon))
-        // "Кўча, уй" — ELEX vergul bo'yicha ikkiga bo'ladi (elektron TTY: ko'cha va uy alohida majburiy maydon)
-        set('loadAddr', formatStreetHouse(resolveStreetHouse({ addressText: settings.loadingAddress })))
-        set('unloadRegion', regionName(unloadOblast))
-        set('unloadDistrict', districtName(unloadOblast, a.address.rayonCode))
-        set('unloadAddr', formatStreetHouse(resolveStreetHouse(a.address)))
-        set('distance', oblastDistance(loadOblast, unloadOblast))
-        set('pricePerKm', thirdParty ? costPerKm : 0)
-      }
-      set('product', it.productName || 'Sement')
-      set('ikpu', digits(it.productMxik) || DEFAULT_MXIK)
-      set('qty', qty)
-      set('price', Number(it.price) || 0)
-      set('gross', kg)
-      set('net', kg)
-      rows.push(row)
-    })
-  })
-  return { header, notes, rows, textCols: TEXT_FIELDS.map(f => col[f]).filter(c => c !== undefined), ttnNumbers }
 }

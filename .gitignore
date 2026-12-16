@@ -40,3 +40,6 @@ Thumbs.db
 
 # Vite cache
 frontend/node_modules/.vite/
+
+# Mijoz namunaviy fayllari (real ma`lumot) — repoga tushmasin
+shablon/

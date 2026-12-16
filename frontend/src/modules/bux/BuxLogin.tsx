@@ -32,7 +32,7 @@ export default function BuxLogin() {
   const features = [
     { icon: FileText, title: 'PDF fakturadan avtomatik', text: "Didox/Roaming hisob-fakturalari (ZIP ham) bir zumda o'qiladi" },
     { icon: Truck, title: "Aqlli taqsimot", text: "Yuk mashinalarga sig'im, reys limiti va yuk turiga qarab bo'linadi" },
-    { icon: FileSpreadsheet, title: 'Tayyor ETTN fayli', text: 'ELEX/Didox importiga mos Excel — bitta tugma bilan' },
+    { icon: FileSpreadsheet, title: 'Tayyor ETTN fayli', text: 'Didox TTN importiga mos Excel — bitta tugma bilan' },
   ]
 
   return (

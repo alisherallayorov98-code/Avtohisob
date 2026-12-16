@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { Settings, Building2, MapPin, KeyRound, HardDriveDownload, CheckCircle2, XCircle, Upload, Save, Loader2, PlugZap, Copy, Download, Unplug } from 'lucide-react'
+import { Settings, Building2, MapPin, KeyRound, Ruler, HardDriveDownload, CheckCircle2, XCircle, Upload, Save, Loader2, PlugZap, Copy, Download, Unplug } from 'lucide-react'
 import buxApi, { errMsg } from '../lib/buxApi'
 import { Card, PageHeader, Button, Input, Field, Modal, Spinner } from '../ui/kit'
 import AddressPicker, { Address } from '../ui/AddressPicker'
 import { fmtDateTime } from '../lib/format'
 
-interface S { companyName: string | null; companyTin: string | null; loadingOblast: string; loadingRayon: string; loadingAddress: string | null; deliveryCostPerKm: number; ttnBackdateDays: number; soliqApiUrl: string | null; hasSoliqKey: boolean; soliqUsable: boolean; soliqSource?: 'org' | 'env' | 'none'; loading?: { street: string; house: string } }
+interface S { companyName: string | null; companyTin: string | null; loadingOblast: string; loadingRayon: string; loadingAddress: string | null; deliveryCostPerKm: number; ttnBackdateDays: number; soliqApiUrl: string | null; hasSoliqKey: boolean; soliqUsable: boolean; soliqSource?: 'org' | 'env' | 'none'; loading?: { street: string; house: string }; loadingResponsiblePinfl?: string | null; unitCodeRows?: { ikpu: string; name: string; code: string; saved: boolean }[] }
 
 function Section({ icon, title, text, children }: { icon: React.ReactNode; title: string; text: string; children: React.ReactNode }) {
   return (
@@ -27,7 +27,8 @@ function Section({ icon, title, text, children }: { icon: React.ReactNode; title
 export default function SettingsPage() {
   const qc = useQueryClient()
   const { data, isLoading } = useQuery<S>({ queryKey: ['bux', 'settings'], queryFn: async () => (await buxApi.get('/settings')).data.data })
-  const [f, setF] = useState({ companyName: '', companyTin: '', deliveryCostPerKm: '1', ttnBackdateDays: '5', soliqApiUrl: '', soliqApiKey: '' })
+  const [f, setF] = useState({ companyName: '', companyTin: '', deliveryCostPerKm: '1', ttnBackdateDays: '5', soliqApiUrl: '', soliqApiKey: '', loadingResponsiblePinfl: '' })
+  const [codes, setCodes] = useState<{ ikpu: string; name: string; code: string }[]>([])
   const [loading, setLoading] = useState<Address>({ oblastCode: '1726', rayonCode: '', addressText: '' })
   const [saving, setSaving] = useState(false)
   const [testTin, setTestTin] = useState('')
@@ -36,14 +37,16 @@ export default function SettingsPage() {
 
   useEffect(() => {
     if (!data) return
-    setF({ companyName: data.companyName || '', companyTin: data.companyTin || '', deliveryCostPerKm: String(data.deliveryCostPerKm ?? 1), ttnBackdateDays: String(data.ttnBackdateDays ?? 5), soliqApiUrl: data.soliqApiUrl || '', soliqApiKey: '' })
+    setF({ companyName: data.companyName || '', companyTin: data.companyTin || '', deliveryCostPerKm: String(data.deliveryCostPerKm ?? 1), ttnBackdateDays: String(data.ttnBackdateDays ?? 5), soliqApiUrl: data.soliqApiUrl || '', soliqApiKey: '', loadingResponsiblePinfl: data.loadingResponsiblePinfl || '' })
+    setCodes((data.unitCodeRows || []).map(r => ({ ikpu: r.ikpu, name: r.name, code: r.code })))
     setLoading({ oblastCode: data.loadingOblast || '1726', rayonCode: data.loadingRayon || '', addressText: data.loadingAddress || '', street: data.loading?.street || '', house: data.loading?.house || '' })
   }, [data])
 
   async function save() {
     setSaving(true)
     try {
-      await buxApi.put('/settings', { ...f, deliveryCostPerKm: Number(f.deliveryCostPerKm), ttnBackdateDays: Number(f.ttnBackdateDays), loadingOblast: loading.oblastCode, loadingRayon: loading.rayonCode, loadingAddress: loading.addressText })
+      await buxApi.put('/settings', { ...f, deliveryCostPerKm: Number(f.deliveryCostPerKm), ttnBackdateDays: Number(f.ttnBackdateDays), loadingOblast: loading.oblastCode, loadingRayon: loading.rayonCode, loadingAddress: loading.addressText,
+        unitCodes: Object.fromEntries(codes.filter(c => c.ikpu.length === 17 && c.code).map(c => [c.ikpu, c.code])) })
       toast.success('Sozlamalar saqlandi'); setF(x => ({ ...x, soliqApiKey: '' })); qc.invalidateQueries({ queryKey: ['bux'] })
     } catch (err) { toast.error(errMsg(err)) } finally { setSaving(false) }
   }
@@ -63,8 +66,11 @@ export default function SettingsPage() {
       <Section icon={<Building2 className="w-5 h-5" />} title="Korxona" text="Yuk jo'natuvchi korxona ma'lumotlari">
         <div className="grid sm:grid-cols-[1fr_220px] gap-4">
           <Field label="Korxona nomi"><Input value={f.companyName} onChange={e => setF({ ...f, companyName: e.target.value })} placeholder='"DAVR-SU" MCHJ' /></Field>
-          <Field label="STIR"><Input value={f.companyTin} onChange={e => setF({ ...f, companyTin: e.target.value.replace(/\D/g, '').slice(0, 9) })} inputMode="numeric" /></Field>
+          <Field label="STIR *" hint="Didox TTN'da yuk jo'natuvchi — majburiy"><Input value={f.companyTin} onChange={e => setF({ ...f, companyTin: e.target.value.replace(/\D/g, '').slice(0, 9) })} inputMode="numeric" /></Field>
         </div>
+        <Field label="Yuk jo'natuvchi mas'ul shaxs JShShIR'i" hint="Didox TTN'da yozish uchun (ixtiyoriy): omborchi yoki jo'natishga javobgar xodim" className="mt-4 max-w-xs">
+          <Input value={f.loadingResponsiblePinfl} onChange={e => setF({ ...f, loadingResponsiblePinfl: e.target.value.replace(/\D/g, '').slice(0, 14) })} inputMode="numeric" placeholder="14 raqam" className="tabular-nums" />
+        </Field>
       </Section>
 
       <Section icon={<MapPin className="w-5 h-5" />} title="Yuklash manzili" text="Har bir ETTN'da yuk ortiladigan joy (zavod, ombor). Masofa shu viloyatdan hisoblanadi.">
@@ -75,6 +81,22 @@ export default function SettingsPage() {
         <Field label="TTY ortga sana chegarasi (kalendar kun)" hint="Faktura shundan eski bo'lsa TTY bugungi sana bilan yoziladi va “Kechikkan” belgisi qo'yiladi" className="mt-4 max-w-xs">
           <Input type="number" min={0} max={30} value={f.ttnBackdateDays} onChange={e => setF({ ...f, ttnBackdateDays: e.target.value })} />
         </Field>
+      </Section>
+
+      <Section icon={<Ruler className="w-5 h-5" />} title="O'lchov birligi kodlari" text="Didox TTN'da har bir tovar (IKPU) uchun Soliq tasnifidagi o'lchov birligi kodi majburiy. ELEX fakturalaridan o'zi to'ladi; sement kodlari tayyor.">
+        {codes.length === 0 ? <p className="text-sm text-slate-500">Faktura yuklanganda IKPU'lar shu yerda chiqadi.</p> : (
+          <div className="space-y-2">
+            {codes.map((c, i) => (
+              <div key={c.ikpu} className="grid grid-cols-[170px_1fr_130px] gap-2 items-center">
+                <span className="text-xs tabular-nums text-slate-600">{c.ikpu}</span>
+                <span className="text-sm text-slate-700 truncate" title={c.name}>{c.name || '—'}</span>
+                <Input value={c.code} onChange={e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); setCodes(xs => xs.map((x, j) => (j === i ? { ...x, code: v } : x))) }}
+                  placeholder="kod" inputMode="numeric" className={c.code ? 'tabular-nums' : 'tabular-nums ring-amber-300 bg-amber-50/40'} />
+              </div>
+            ))}
+            <p className="text-xs text-slate-400 pt-1">Kod bo'sh bo'lsa shu tovarli TTN yaratilmaydi. Kodni Didox'da tovar tanlaganda «Ед. изм» maydonidan yoki tasnif.soliq.uz'dan olish mumkin.</p>
+          </div>
+        )}
       </Section>
 
       <Section icon={<KeyRound className="w-5 h-5" />} title="Soliq API" text="STIR bo'yicha mijoz nomi va manzilini avtomatik topish uchun (ixtiyoriy).">

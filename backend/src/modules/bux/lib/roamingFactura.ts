@@ -11,6 +11,8 @@ const SOATO = soato as Soato
 
 export interface RoamingItem {
   productName: string; productMxik: string; packaging: 'bag' | 'bulk' | null; unitName: string
+  /** Soliq tasnifi o'lchov birligi kodi (Didox TTN "Ед. изм") */
+  unitCode: string | null
   quantity: number; price: number; vatRate: number; vatSum: number; totalSum: number
 }
 export interface RoamingInvoice {
@@ -57,6 +59,7 @@ export function parseRoamingFactura(raw: any): RoamingInvoice | null {
     return {
       productName: name, productMxik: str(g(p, 'catalogCode')).replace(/\D/g, ''),
       packaging: pk === 'unknown' ? null : pk, unitName: str(g(p, 'packageName')) || 'tonna',
+      unitCode: str(g(p, 'packageCode')).replace(/\D/g, '') || null,
       quantity, price: n(g(p, 'summa')), vatRate: n(g(p, 'vatRate')), vatSum: n(g(p, 'vatSum')), totalSum,
     }
   }).filter(it => it.quantity > 0)

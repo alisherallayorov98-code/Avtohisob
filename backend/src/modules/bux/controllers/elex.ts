@@ -87,6 +87,7 @@ export async function connectorIngest(req: ConnectorRequest, res: Response, next
     const settings = await loadSettings(orgId)
     let companyTin = settings.companyTin as string | null
     const stats = { added: 0, updated: 0, skipped: 0, notOurs: 0, invalid: 0 }
+    const learnedCodes: [string, string][] = []
 
     for (const d of docs) {
       const inv = parseRoamingFactura(d?.factura)
@@ -96,6 +97,7 @@ export async function connectorIngest(req: ConnectorRequest, res: Response, next
         await (prisma as any).buxSettings.upsert({ where: { orgId }, create: { orgId, companyTin }, update: { companyTin } })
       }
       if (companyTin && inv.sellerTin && inv.sellerTin !== companyTin) { stats.notOurs++; continue }
+      for (const it of inv.items) if (it.productMxik.length === 17 && it.unitCode) learnedCodes.push([it.productMxik, it.unitCode])
       const documentId = String(d?.documentId || '').slice(0, 64) || null
 
       const existing = await (prisma as any).buxInvoice.findFirst({ where: { orgId, roamingId: inv.roamingId } })
@@ -131,7 +133,14 @@ export async function connectorIngest(req: ConnectorRequest, res: Response, next
       stats.added++
     }
 
-    await (prisma as any).buxSettings.update({ where: { orgId }, data: { elexLastSyncAt: new Date(), elexSyncCount: { increment: stats.added } } }).catch(() => null)
+    // ELEX fakturasidagi o'lchov birligi kodlari Didox TTN uchun o'rganiladi (qo'lda kiritilgani bosilmaydi)
+    const cur = await (prisma as any).buxSettings.findUnique({ where: { orgId }, select: { unitCodes: true } }).catch(() => null)
+    const codes: Record<string, string> = { ...((cur?.unitCodes as Record<string, string>) || {}) }
+    let learned = false
+    for (const code of learnedCodes) if (!codes[code[0]]) { codes[code[0]] = code[1]; learned = true }
+    await (prisma as any).buxSettings.update({
+      where: { orgId }, data: { elexLastSyncAt: new Date(), elexSyncCount: { increment: stats.added }, ...(learned ? { unitCodes: codes } : {}) },
+    }).catch(() => null)
     res.json({ success: true, data: stats })
   } catch (err) { if (!handleBuxError(err, res)) next(err) }
 }
