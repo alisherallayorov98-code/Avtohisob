@@ -4,7 +4,10 @@
 import { detectPackaging } from './cargoType'
 
 export interface ParsedItem {
+  /** Sotuvchi yozgan haqiqiy tovar nomi ("Маҳсулот номи" ustuni) */
   productName: string
+  /** MXIK katalog nomi ("Ягона электрон миллий каталог … коди ва номи") — haqiqiy nom topilmasa shu ishlatiladi */
+  catalogName?: string
   productMxik: string
   packaging: 'bag' | 'bulk' | 'unknown'
   unitName: string
@@ -62,6 +65,25 @@ export function parseRowValues(rowText: string) {
 
 const UNIT_HINTS = ['тонна', 'tonna', 'тн', 'tn', 'кг', 'kg', 'шт', 'dona', 'м³', 'м3', 'литр', 'litr', 'метр', 'metr', 'дона', 'сони']
 
+/**
+ * Haqiqiy tovar nomi — jadvalda tartib raqami ("1") bilan MXIK qatori orasidagi qatorlar:
+ *   1 / Композиционный / портландцемент ЦЕМ / II/B-K 42,5H в мешках / 02523002001236011 - Портландцемент ...
+ * Topilmasa '' (eski/boshqa ko'rinishdagi PDF — chaqiruvchi katalog nomini ishlatadi).
+ */
+export function findRealName(lines: string[], mxIdx: number, minIdx: number): string {
+  const parts: string[] = []
+  for (let k = mxIdx - 1; k >= Math.max(minIdx, mxIdx - 8); k--) {
+    const t = lines[k].trim()
+    if (!t) continue
+    if (/^\d{1,3}$/.test(t)) return parts.reverse().join(' ').replace(/\s+/g, ' ').trim()
+    const lead = t.match(/^(\d{1,3})\s+(\D.*)$/) // "1 Композиционный ..." — raqam va nom bir qatorda
+    if (lead && !/^\d+(\s+\d+)+$/.test(t)) { parts.push(lead[2]); return parts.reverse().join(' ').replace(/\s+/g, ' ').trim() }
+    if (/^\d+(\s+\d+){3,}$/.test(t) || /^\d{4,}$/.test(t) || t.includes('%') || t.includes(':') || /\d{17}/.test(t)) return '' // ustun raqamlari / oldingi tovar — tartib raqami topilmadi
+    parts.push(t)
+  }
+  return ''
+}
+
 export function parseInvoiceText(raw: string): ParsedInvoice {
   const text = raw.replace(/ /g, ' ')
   let invoiceDate = ''
@@ -81,11 +103,14 @@ export function parseInvoiceText(raw: string): ParsedInvoice {
   const items: ParsedItem[] = []
   let totalQuantity = 0
   let totalSum = 0
+  let lastEnd = 0 // oldingi tovar qatori tugagan joy — haqiqiy nom shundan keyin qidiriladi
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim()
     const mx = line.match(/(\d{17})/)
     if (!mx) continue
-    let productName = line.replace(mx[1], '').replace(/^\s*-\s*/, '').trim()
+    const ownName = line.slice(0, mx.index).replace(/^\d{1,3}(\s+|$)/, '').trim() // "1 Nomi 0252..." — tartib raqamisiz
+    const realName = ownName || findRealName(lines, i, lastEnd)
+    let productName = line.slice((mx.index || 0) + mx[1].length).replace(/^\s*-\s*/, '').trim()
     let valueRow: string | null = null
     let j = i + 1
     for (; j < Math.min(i + 10, lines.length); j++) {
@@ -102,14 +127,17 @@ export function parseInvoiceText(raw: string): ParsedInvoice {
     if (!valueRow) continue
     const v = parseRowValues(valueRow)
     if (!v) continue
-    const name = productName.replace(/\s+/g, ' ').trim()
+    const catalogName = productName.replace(/\s+/g, ' ').trim()
+    const name = realName || catalogName
+    const pk = detectPackaging(name)
     items.push({
-      productName: name, productMxik: mx[1], packaging: detectPackaging(name), unitName: v.unitName,
+      productName: name, catalogName, productMxik: mx[1], packaging: pk !== 'unknown' ? pk : detectPackaging(catalogName), unitName: v.unitName,
       quantity: v.quantity, price: v.price, vatRate: v.vatRate, vatSum: v.vatSum, totalSum: v.totalSum,
     })
     totalQuantity += v.quantity
     totalSum += v.totalSum
     i = j
+    lastEnd = j + 1
   }
 
   return {

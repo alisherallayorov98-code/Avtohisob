@@ -80,6 +80,31 @@ export async function listInvoices(req: BuxRequest, res: Response, next: NextFun
 }
 
 /** PDF yoki ZIP fayllarni yuklash: matn ajratiladi, takrorlar aniqlanadi, yangilari saqlanadi */
+/**
+ * Avval yuklangan faktura PDF'i qayta yuklansa — tovar nomlari yangilanadi (eski o'qigich MXIK katalog nomini olardi).
+ * Faqat tovarlar soni, MXIK va miqdori AYNAN mos bo'lsa; miqdor/narx/holat o'zgarmaydi.
+ * Qopli/sochma belgisi faqat kutilayotgan fakturada va belgi bo'sh bo'lsa to'ldiriladi.
+ */
+async function refreshItemNames(orgId: string, id: string, fresh: any[], pending: boolean): Promise<boolean> {
+  const inv = await (prisma as any).buxInvoice.findFirst({ where: { orgId, id, source: 'pdf' }, select: { items: true } })
+  const old: any[] = Array.isArray(inv?.items) ? inv.items : []
+  if (!old.length || old.length !== fresh.length) return false
+  const same = old.every((o, i) => String(o.productMxik || '') === String(fresh[i].productMxik || '') && Math.abs(Number(o.quantity) - Number(fresh[i].quantity)) < 0.0005)
+  if (!same) return false
+  let changed = false
+  const items = old.map((o, i) => {
+    const f = fresh[i]
+    const next = { ...o }
+    if (f.productName && f.productName !== o.productName) { next.productName = f.productName; changed = true }
+    if (f.catalogName && f.catalogName !== o.catalogName) { next.catalogName = f.catalogName; changed = true }
+    if (pending && !o.packaging && (f.packaging === 'bag' || f.packaging === 'bulk')) { next.packaging = f.packaging; changed = true }
+    return next
+  })
+  if (!changed) return false
+  await (prisma as any).buxInvoice.updateMany({ where: { orgId, id }, data: { items } })
+  return true
+}
+
 export async function uploadInvoices(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
   try {
     const { orgId, id: userId } = req.buxUser!
@@ -117,7 +142,7 @@ export async function uploadInvoices(req: BuxRequest, res: Response, next: NextF
       where: { orgId }, select: { id: true, roamingId: true, buyerTin: true, invoiceNumber: true, invoiceDate: true, written: true },
     })
     const statuses = classifyInvoices(parsed, existing)
-    const result = { added: [] as any[], pending: [] as any[], written: [] as any[], duplicates: 0, failed }
+    const result = { added: [] as any[], pending: [] as any[], written: [] as any[], duplicates: 0, renamed: 0, failed }
     for (let i = 0; i < parsed.length; i++) {
       const p = parsed[i], st = statuses[i]
       const brief = { invoiceNumber: p.invoiceNumber, invoiceDate: p.invoiceDate, buyerName: p.buyerName, quantity: p.quantity, fileName: p.fileName }
@@ -126,6 +151,7 @@ export async function uploadInvoices(req: BuxRequest, res: Response, next: NextF
       if (st.existingId && p.buyerAddress) {
         await (prisma as any).buxInvoice.updateMany({ where: { orgId, id: st.existingId, buyerAddress: null }, data: { buyerAddress: p.buyerAddress.slice(0, 300) } })
       }
+      if (st.existingId && await refreshItemNames(orgId, st.existingId, p.items, st.status === 'pending')) result.renamed++
       if (st.status !== 'new') {
         // Avval yuklangan faktura — mijoz rekvizitlari baribir yangilanadi (eski mijozlarni to'ldirish uchun)
         await upsertCustomer(orgId, p.buyerTin, p.buyerName, null, 'invoice', {
@@ -154,7 +180,7 @@ export async function uploadInvoices(req: BuxRequest, res: Response, next: NextF
     ensureUnitCodes(orgId, parsed.flatMap((p: any) => p.items || [])).catch(() => null)
     res.json({
       success: true, data: result,
-      message: `${result.added.length} ta yangi faktura qo'shildi` + (result.pending.length + result.written.length ? `, ${result.pending.length + result.written.length} tasi avval yuklangan` : '') + (failed.length ? `, ${failed.length} ta fayl o'qilmadi` : ''),
+      message: `${result.added.length} ta yangi faktura qo'shildi` + (result.pending.length + result.written.length ? `, ${result.pending.length + result.written.length} tasi avval yuklangan` : '') + (result.renamed ? `, ${result.renamed} ta fakturada tovar nomi tuzatildi` : '') + (failed.length ? `, ${failed.length} ta fayl o'qilmadi` : ''),
     })
   } catch (err) { if (!handleBuxError(err, res)) next(err) }
 }

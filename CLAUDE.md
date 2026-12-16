@@ -91,7 +91,7 @@ mavjud to'lovlar grafikni summa bo'yicha yopadi; `sales.priceOverride` + audit).
 `savdoReconciliation.ts` (mijoz akt-sverka: debet/kredit/qoldiq, controller `customerReconciliation.ts`, `payments.viewAll`).
 **Buxgalteriya** (`backend/src/modules/bux`, frontend `modules/bux`, `/bux/*`, alohida kirish `/bux/login` + AutoHisob admini
 soya-kirish, Savdo patternida). Hozircha bitta bo'lim — **ETTN** (desktop AvtoETTN `C:\AVTO T T Y` porti, 1Uz Firebird YO'Q):
-yadrolar `lib/`: `invoiceText.ts` (Didox/Roaming PDF matni → faktura; pdf-parse v2 `PDFParse`), `invoiceDedupe.ts`
+yadrolar `lib/`: `invoiceText.ts` (Didox/Roaming PDF matni → faktura; pdf-parse v2 `PDFParse`; tovar nomi — haqiqiy "Маҳсулот номи" (tartib raqami bilan MXIK qatori orasida), MXIK katalog nomi `catalogName`da; PDF qayta yuklansa eski fakturada nomlar yangilanadi), `invoiceDedupe.ts`
 (Roaming ID yoki STIR+raqam+sana), `cargoType.ts` (qopli/sochma), `splitter.ts` (`bulkAutoDispatch` — sig'im, kunlik reys
 limiti, ta'mir `pausedUntil`, mijoz mashinasi `customerTin`, eng kam reysliga ustunlik), `ettnRows.ts` (reys turlari, masofa SOATO viloyat jadvali, davlat raqami/sana yordamchilari), `didoxRows.ts` (**ETTN Excel = Didox TTN import** — ELEX shabloni 2026-12-15 dan ISHLATILMAYDI: "Лист1" 62 ustun, sarlavha `didoxTemplate.json`, viloyat ID = SOATO oxirgi 2 raqam, tuman ID — `didoxRegions.json` moslik jadvali (Qorasuv Didox'da yo'q), tashuvchi STIR: o'z mashinasi — korxona, yollangan — `carrierTin`, mijoz mashinasi — mijoz; IKPU → o'lchov birligi kodi `bux_settings.unitCodes` (qo'lda > ELEX fakturasi > Soliq tasnifi API `lib/tasnifUnit.ts` avtomatik, faqat IKPU yuboriladi)),
 `didoxReconcile.ts` (**Didox bilan solishtirish** — Didox'dan yuklab olingan yuborilgan TTY ro'yxati ↔ fayl reyslari; ustunlar NOMIDAN EMAS, ma'lumotdan topiladi: raqam/sana/xaridor STIR/korxona STIR/holat; begona — boshqa korxona yoki bu faylda yo'q raqam, shubhali — raqam mos-u sana/xaridor boshqa, ikkalasi ham "yuborilgan" qilmaydi; saytning o'z import fayli rad etiladi; natija `bux_trips.didoxStatus` (sent/draft/rejected, faqat OSHADI); "O'tmay qolganlar" Excel — saqlangan asl fayldan AYNAN o'sha qatorlar, yangi reys yaratilmaydi; controller `controllers/didoxCheck.ts`),
@@ -106,7 +106,7 @@ hujjatlarni `GetDocument` bilan olib, faktura JSON'ini `/api/bux/connector/*`ga 
 Router global cors'dan OLDIN ulanadi (faqat `chrome-extension://`). Parse — `lib/roamingFactura.ts` (SOATO viloyat/tuman `mapRegion`).
 Imzo kerak emas — ELEX'da Excel bilan buxgalter o'zi imzolaydi.
 Menyudan olingan (sahifa/route qolgan): Zakazlar (`/savdo/orders`), Smena tarixi (Kassa sahifasidagi tugma orqali).
-Jami 2017 test (butun backend), `cd backend && npm test`.
+Jami 2018 test (butun backend), `cd backend && npm test`.
 **To'lov yozish yagona yadrosi**: `modules/ekohisob/services/paymentService.ts` (`recordEkoPayment`) —
 veb (`controllers/payments.ts`) ham, Telegram dala-boti (`services/ekoFieldBot.ts`) ham SHU
 funksiyani chaqiradi. Ichida: FIFO taqsimot, bitta tranzaksiya, talon yopish, kvitansiya,

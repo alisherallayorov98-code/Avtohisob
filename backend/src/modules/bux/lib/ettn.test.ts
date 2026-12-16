@@ -214,6 +214,26 @@ describe('invoiceText', () => {
     expect(parseInvoiceText('Сотиб олувчи: "VABKENT LIDER GROUP"\nMCHJ\nМанзил: Buxoro').buyerName).toBe('"VABKENT LIDER GROUP" MCHJ')
     expect(parseInvoiceText(text)).toMatchObject({ buyerAccount: '', buyerMfo: '', buyerVatCode: '' })
   })
+  it("tovar nomi — haqiqiy nom (Маҳсулот номи), MXIK katalog nomi emas; bir necha tovar", () => {
+    const t = [
+      '19.05.2026 даги 1400-сонли', 'Ҳисобварақ-фактура', 'Хавф даражаси: ПАСТ', '№ Маҳсулот номи', '(хизматлар)',
+      'Ўлчов', 'бирлиги Миқдор Нарҳ Етказиб бериш', '1 2 3 4 5 6 7 8 9 10',
+      '1', 'Композиционный', 'портландцемент ЦЕМ', 'II/B-K 42,5H в мешках',
+      '02523002001236011 - Портландцемент NAMUNA CEMENT ЦЕМ II/B-K', '42,5H ГОСТ 31108-2020',
+      'тонна 9.230000 679 074.45 6 267 857.14 12% 752 142.86 7 020 000.00 Олди-сотди',
+      '2', 'Портландцемент навалом ЦЕМ I 42,5',
+      '02523002001236011 - Портландцемент NAMUNA CEMENT', 'ГОСТ 31108-2020',
+      'тонна 5.000000 459 821.43 2 299 107.14 12% 275 892.86 2 575 000.00 Олди-сотди',
+      'Жами 8 566 964.28',
+    ].join('\n')
+    const r = parseInvoiceText(t)
+    expect(r.items).toHaveLength(2)
+    expect(r.items[0]).toMatchObject({ productName: 'Композиционный портландцемент ЦЕМ II/B-K 42,5H в мешках', packaging: 'bag', quantity: 9.23 })
+    expect(r.items[0].catalogName).toBe('Портландцемент NAMUNA CEMENT ЦЕМ II/B-K 42,5H ГОСТ 31108-2020')
+    expect(r.items[1]).toMatchObject({ productName: 'Портландцемент навалом ЦЕМ I 42,5', quantity: 5 })
+    // haqiqiy nom ustuni bo'lmagan PDF — katalog nomi (avvalgidek)
+    expect(parseInvoiceText(text).items[0].productName).toBe('Портландцемент CEM II ГОСТ 31108-2020')
+  })
   it('qiymat qatori: butun % ham', () => {
     expect(parseRowValues('тонна 1.000000 100.00 100.00 12% 12.00 112.00')).toMatchObject({ quantity: 1, vatRate: 12, totalSum: 112 })
     expect(parseRowValues('matn')).toBeNull()
