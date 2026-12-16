@@ -145,6 +145,10 @@ describe('ettnRows', () => {
       address: { oblastCode: '1703', rayonCode: '17', street: 'A', house: '1' },
     })], { ...settings, companyTin: '', unitCodes: {} })
     for (const re of [/korxona STIR/, /tushirish tumani Didox/, /modeli kiritilmagan/, /tirkama modeli/, /tashuvchi/, /o'lchov birligi kodi/]) expect(errs.some(e => re.test(e))).toBe(true)
+    // o'z mashinasi (korxona balansida) — korxona STIR'i yo'q bo'lsa ham "yollangan" xatosi chiqmaydi
+    const ownErrs = validateDidox([alloc()], { ...settings, companyTin: '' })
+    expect(ownErrs).toEqual(["Sozlamalarda korxona STIR'i kiritilmagan (Didox: yuk jo'natuvchi)"])
+    expect(validateDidox([alloc({ vehicle: { plateNumber: '01a123bc', driverPinfl: '31708931590013', vehicleModel: 'X', ownerType: 'third_party', carrierTin: '301596856' } })], settings)).toEqual([])
     expect(unitCodeFor({ productMxik: '02523002001236011', quantity: 1 }, {})).toBe('1775719') // standart tasnif kodi
     expect(unitCodeFor({ productMxik: '02523002001236011', quantity: 1, unitCode: '9' }, {})).toBe('9') // ELEX fakturasidagi ustun
     expect(didoxRegionId('1726')).toBe(26)

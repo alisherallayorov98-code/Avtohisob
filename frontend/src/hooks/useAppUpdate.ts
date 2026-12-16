@@ -35,10 +35,20 @@ export function useAppUpdate() {
 
       // Poke the SW registration every hour so the browser notices new sw.js
       // files sooner than its default 24-hour check interval.
-      const swCheck = setInterval(() => {
-        navigator.serviceWorker.ready.then(r => r.update()).catch(() => {})
-      }, 60 * 60 * 1000) // every 1 hour
+      const checkSw = () => { navigator.serviceWorker.ready.then(r => r.update()).catch(() => {}) }
+      const swCheck = setInterval(checkSw, 60 * 60 * 1000) // every 1 hour
       cleanups.push(() => clearInterval(swCheck))
+      // Also check right after load and whenever the user returns to the tab,
+      // so a fresh deploy reaches them without a manual hard refresh.
+      checkSw()
+      let lastCheck = Date.now()
+      const onVisibleCheck = () => {
+        if (document.visibilityState !== 'visible' || Date.now() - lastCheck < 60 * 1000) return
+        lastCheck = Date.now()
+        checkSw()
+      }
+      document.addEventListener('visibilitychange', onVisibleCheck)
+      cleanups.push(() => document.removeEventListener('visibilitychange', onVisibleCheck))
     }
 
     // ── Daily auto-reload when the user returns to the tab ────────────────

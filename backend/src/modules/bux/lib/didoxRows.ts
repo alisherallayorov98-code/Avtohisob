@@ -93,7 +93,11 @@ export function validateDidox(list: EttnAllocation[], s: DidoxSettings): string[
     }
     if (!String(a.vehicle.vehicleModel || '').trim()) errors.push(`${plate}: mashina modeli kiritilmagan (Mashinalar bo'limi)`)
     if (String(a.vehicle.trailerPlate || '').trim() && !String(a.vehicle.trailerModel || '').trim()) errors.push(`${plate}: tirkama modeli kiritilmagan`)
-    if (![9, 14].includes(carrierTinFor(a, s).length)) errors.push(`${plate}: yollangan mashina egasining (tashuvchi) STIR'i kiritilmagan`)
+    // O'z mashinasi (korxona balansida) — tashuvchi korxonaning o'zi, uning STIR xatosi yuqorida bitta
+    const v = a.vehicle
+    if (!digits(v.customerTin) && (v.ownerType || 'own') === 'third_party' && ![9, 14].includes(digits(v.carrierTin).length)) {
+      errors.push(`${plate}: yollangan mashina — egasining (tashuvchi) STIR'ini kiriting yoki mashina korxona balansida bo'lsa, Mashinalar bo'limida "O'zimizniki" deb belgilang`)
+    }
     for (const it of itemsOf(a)) {
       if (!unitCodeFor(it, s)) errors.push(`IKPU ${digits(it.productMxik) || DEFAULT_MXIK} ("${it.productName || ''}"): o'lchov birligi kodi yo'q — Sozlamalarda kiriting`)
     }

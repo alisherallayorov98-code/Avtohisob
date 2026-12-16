@@ -155,8 +155,8 @@ function VehicleModal({ vehicle, onClose }: { vehicle: Partial<Vehicle>; onClose
         <H>Egalik va holat</H>
         <Field label="Egasi">
           <Select value={f.ownerType} onChange={e => set('ownerType', e.target.value)}>
-            <option value="own">O'zimizniki</option>
-            <option value="third_party">Yollangan (uchinchi shaxs) — km narxi qo'yiladi</option>
+            <option value="own">O'zimizniki (korxona balansida)</option>
+            <option value="third_party">Yollangan (boshqa egasi bor) — km narxi qo'yiladi</option>
           </Select>
         </Field>
         <Field label="Mijozning o'z mashinasi" hint="STIR kiritilsa — faqat shu mijoz yukiga ishlatiladi">
