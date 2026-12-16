@@ -220,7 +220,7 @@ export async function printInstallment(req: SavdoRequest, res: Response, next: N
       </div>
       <div class="foot"><span>Holat ${formatUzDate(new Date())} kuni bo'yicha</span><span>${esc(sale.warehouse?.name || '')}</span></div>`
     res.setHeader('Content-Type', 'text/html; charset=utf-8')
-    res.send(printPage(`To'lov grafigi ${sale.documentNumber}`, body, { theme: 'formal' }))
+    res.send(printPage(`To'lov grafigi ${sale.documentNumber}`, body))
   } catch (err) { next(err) }
 }
 

@@ -2,8 +2,8 @@
 // inventarizatsiya). receiptPrint.ts bilan bir xil sabab: pdfkit o'zbekcha
 // belgilarni chizmaydi, shuning uchun brauzerda Ctrl+P -> PDF.
 
-// Rasmiy biznes hujjat uslubi (rassrochka grafigi): faqat to'q ko'k-kulrang, qora matn, ingichka chiziqlar —
-// rangli "chip"lar, yumaloq burchak va emoji yo'q. Odatiy uslub ustidan yoziladi.
+// Rasmiy biznes hujjat uslubi (barcha savdo hujjatlari): faqat to'q ko'k-kulrang, qora matn, ingichka
+// chiziqlar — sariq/jigarrang, yumaloq burchak va emoji yo'q. Asosiy uslub ustidan yoziladi.
 const FORMAL_CSS = `
   body { font-family: Arial, "Helvetica Neue", Helvetica, sans-serif; color: #111827; background: #e5e7eb; font-size: 9.5pt; }
   .sheet { border: 1px solid #d1d5db; border-radius: 0; padding: 14mm 14mm 10mm; }
@@ -48,10 +48,33 @@ const FORMAL_CSS = `
   .f-sign .ln em { font-style: normal; font-size: 8pt; color: #4b5563; }
   .f-sign .cap { text-align: left; color: #6b7280; font-size: 7.5pt; margin-top: .8mm; }
   .foot { border-top: 1px solid #d1d5db; padding-top: 1.5mm; color: #6b7280; }
+  h1 { font-size: 14pt; color: #0f172a; text-transform: uppercase; letter-spacing: 1px; }
+  .sub { color: #374151; }
+  .muted { color: #6b7280; }
+  .head { border-bottom: 2px solid #1e293b; }
+  .head h1 { font-size: 14pt; color: #0f172a; letter-spacing: 1px; text-transform: uppercase; }
+  .head .no { color: #4b5563; }
+  .head .no b { color: #0f172a; }
+  .meta { border: 1px solid #9ca3af; padding: 2.5mm 3.5mm; }
+  .meta div span { color: #4b5563; }
+  .parties { gap: 0; border: 1px solid #9ca3af; }
+  .party { padding: 3mm 3.5mm; }
+  .party + .party { border-left: 1px solid #9ca3af; }
+  .chip { border: 1px solid #9ca3af; background: #fff; border-radius: 0; }
+  .chip span { color: #4b5563; }
+  .chip b { color: #0f172a; }
+  .chip.main { background: #1e293b; border-color: #1e293b; }
+  .chip.main small { color: #cbd5e1; }
+  .chip small { color: #6b7280; }
+  .box { background: #f3f4f6; border: 1px solid #9ca3af; border-radius: 0; }
+  .box .big { color: #0f172a; }
+  .terms { color: #1f2937; }
+  .terms b { color: #0f172a; }
+  .line { border-bottom-color: #374151; }
+  .cap { color: #6b7280; }
 `
 
-export function printPage(title: string, body: string, opts: { landscape?: boolean; theme?: 'formal' } = {}): string {
-  const formal = opts.theme === 'formal'
+export function printPage(title: string, body: string, opts: { landscape?: boolean } = {}): string {
   const size = opts.landscape ? 'A4 landscape' : 'A4'
   const maxW = opts.landscape ? '277mm' : '190mm'
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -111,10 +134,10 @@ export function printPage(title: string, body: string, opts: { landscape?: boole
   table.items tr { page-break-inside: avoid; }
   .btn { display: block; width: 100%; margin: 0 auto 5mm; max-width: 190mm; padding: 3mm; font-size: 11pt; font-weight: 600;
     color: #fff; background: #b45309; border: 0; border-radius: 6px; cursor: pointer; }
-  ${formal ? FORMAL_CSS : ''}
+  ${FORMAL_CSS}
   @media print { body { background: #fff; padding: 0; } .sheet { border: 0; border-radius: 0; padding: 0; max-width: none; } .btn { display: none; } }
 </style></head><body>
-<button class="btn" onclick="window.print()">${formal ? 'Chop etish / PDF saqlash' : '🖨 Chop etish / PDF saqlash'}</button>
+<button class="btn" onclick="window.print()">Chop etish / PDF saqlash</button>
 <div class="sheet">${body}</div>
 </body></html>`
 }

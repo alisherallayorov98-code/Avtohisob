@@ -126,44 +126,45 @@ function renderInvoiceHtml(sale: any, settings: any, qr: string, verifyUrl: stri
   @page { size: A4; margin: 12mm; }
   * { box-sizing: border-box; }
   body {
-    font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-    margin: 0; padding: 12mm; color: #1c1917; background: #f5f5f4;
+    font-family: Arial, "Helvetica Neue", Helvetica, sans-serif;
+    margin: 0; padding: 12mm; color: #111827; background: #e5e7eb;
     -webkit-print-color-adjust: exact; print-color-adjust: exact;
   }
-  .sheet { max-width: 190mm; margin: 0 auto; background: #fff; padding: 12mm; border: 1px solid #e7e5e4; border-radius: 6px; }
-  h1 { font-size: 16pt; margin: 0 0 1mm; text-align: center; }
-  .sub { text-align: center; color: #78716c; font-size: 9pt; margin-bottom: 6mm; }
-  .num { text-align: center; font-size: 12pt; font-weight: 700; color: #92400e;
-    border: 1.5px dashed #fcd34d; border-radius: 6px; padding: 2mm; margin-bottom: 6mm; }
-  .parties { display: flex; gap: 8mm; margin-bottom: 6mm; }
-  .party { flex: 1; }
-  .party h3 { font-size: 9pt; color: #78716c; text-transform: uppercase; margin: 0 0 2mm; }
+  .sheet { max-width: 190mm; margin: 0 auto; background: #fff; padding: 14mm; border: 1px solid #d1d5db; }
+  h1 { font-size: 15pt; margin: 0 0 1mm; text-align: center; color: #0f172a; letter-spacing: 1.2px; }
+  .sub { text-align: center; color: #4b5563; font-size: 9pt; margin-bottom: 3mm; }
+  .num { text-align: center; font-size: 11pt; font-weight: 700; color: #0f172a;
+    border-top: 2px solid #1e293b; border-bottom: 1px solid #9ca3af; padding: 2mm; margin-bottom: 6mm; }
+  .parties { display: flex; gap: 0; margin-bottom: 6mm; border: 1px solid #9ca3af; }
+  .party { flex: 1; padding: 3mm 3.5mm; }
+  .party + .party { border-left: 1px solid #9ca3af; }
+  .party h3 { font-size: 8pt; color: #1e293b; text-transform: uppercase; letter-spacing: .8px; margin: 0 0 2mm; padding-bottom: 1mm; border-bottom: 1px solid #d1d5db; }
   table.info { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
   table.info td { padding: 1mm 0; vertical-align: top; }
-  table.info td.k { color: #78716c; width: 30%; }
+  table.info td.k { color: #4b5563; width: 30%; }
   table.info td.v { font-weight: 600; }
   table.items { width: 100%; border-collapse: collapse; font-size: 9.5pt; margin-top: 3mm; }
-  table.items th { background: #fef3c7; color: #92400e; padding: 2mm; text-align: left; border: 1px solid #fde68a; }
-  table.items td { padding: 2mm; border: 1px solid #e7e5e4; }
+  table.items th { background: #1e293b; color: #fff; padding: 1.8mm 2mm; text-align: center; border: 1px solid #1e293b; font-size: 8pt; text-transform: uppercase; letter-spacing: .3px; }
+  table.items td { padding: 1.6mm 2mm; border: 1px solid #9ca3af; font-variant-numeric: tabular-nums; }
   table.items td.c { text-align: center; }
   table.items td.r { text-align: right; }
-  .muted { color: #a8a29e; font-size: 8pt; }
-  .amount { margin: 5mm 0; padding: 3mm; background: #fffbeb; border-radius: 6px; text-align: center; }
-  .amount .big { font-size: 15pt; font-weight: 800; color: #92400e; }
-  .amount .words { font-size: 8.5pt; color: #57534e; margin-top: 1mm; font-style: italic; }
+  .muted { color: #6b7280; font-size: 8pt; }
+  .amount { margin: 5mm 0; padding: 3mm; border: 1px solid #1e293b; border-left: 4px solid #1e293b; text-align: right; }
+  .amount .big { font-size: 13pt; font-weight: 700; color: #0f172a; }
+  .amount .words { font-size: 8.5pt; color: #374151; margin-top: 1mm; font-style: italic; }
   .verify { display: flex; gap: 4mm; align-items: center; margin-top: 6mm;
-    border-top: 1px solid #e7e5e4; padding-top: 4mm; }
+    border-top: 1px solid #d1d5db; padding-top: 4mm; }
   .verify img { width: 22mm; height: 22mm; }
-  .verify .txt { font-size: 7.5pt; color: #78716c; line-height: 1.45; }
-  .verify .txt b { color: #92400e; font-size: 8.5pt; }
+  .verify .txt { font-size: 7.5pt; color: #4b5563; line-height: 1.45; }
+  .verify .txt b { color: #0f172a; font-size: 8.5pt; }
   .verify .url { word-break: break-all; }
   .sign { margin-top: 10mm; display: flex; justify-content: space-between; font-size: 9pt; }
   .sign div { width: 45%; }
-  .line { border-bottom: 1px solid #a8a29e; height: 8mm; }
-  .cap { font-size: 8pt; color: #78716c; text-align: center; margin-top: 1mm; }
+  .line { border-bottom: 1px solid #374151; height: 8mm; }
+  .cap { font-size: 8pt; color: #6b7280; text-align: center; margin-top: 1mm; }
   .btn { display: block; width: 100%; margin: 0 auto 5mm; max-width: 190mm;
-    padding: 3mm; font-size: 11pt; font-weight: 600; color: #fff; background: #b45309;
-    border: 0; border-radius: 6px; cursor: pointer; }
+    padding: 3mm; font-size: 11pt; font-weight: 600; color: #fff; background: #1e293b;
+    border: 0; cursor: pointer; }
   @media print {
     body { background: #fff; padding: 0; }
     .sheet { border: 0; border-radius: 0; padding: 0; max-width: none; }
@@ -172,7 +173,7 @@ function renderInvoiceHtml(sale: any, settings: any, qr: string, verifyUrl: stri
 </style>
 </head>
 <body>
-<button class="btn" onclick="window.print()">🖨 Chop etish / PDF saqlash</button>
+<button class="btn" onclick="window.print()">Chop etish / PDF saqlash</button>
 <div class="sheet">
   <h1>HISOB-FAKTURA</h1>
   <div class="sub">Savdo va ombor hisobi</div>
