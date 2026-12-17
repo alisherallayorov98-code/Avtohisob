@@ -55,9 +55,9 @@ function invoiceDidox(groups: string[]): 'problem' | 'waiting' | 'sent' | null {
   return groups.every(g => g === 'sent') ? 'sent' : 'waiting'
 }
 
-export async function listInvoices(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
-  try {
-    const { orgId } = req.buxUser!
+/** Ro'yxat filtri (ro'yxat ham, "filtr bo'yicha hammasini tanlash" ham shu bilan — bir xil natija) */
+async function invoiceWhere(orgId: string, query: any): Promise<any> {
+    const req = { query }
     const status = String(req.query.status || 'all')
     const didox = String(req.query.didox || '')
     const tty = ttyWhere(String(req.query.tty || ''))
@@ -82,6 +82,16 @@ export async function listInvoices(req: BuxRequest, res: Response, next: NextFun
       { buyerTin: { contains: q } },
       { contractNumber: { contains: q, mode: 'insensitive' } },
     ]
+    // Yuklangan kun (UZT) — noto'g'ri yuklanganlarni ajratish uchun
+    const up = String(req.query.uploaded || '')
+    if (DAY_RE.test(up)) { const start = new Date(`${up}T00:00:00+05:00`); where.createdAt = { gte: start, lt: new Date(start.getTime() + 86400_000) } }
+    return where
+}
+
+export async function listInvoices(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { orgId } = req.buxUser!
+    const where = await invoiceWhere(orgId, req.query)
     const take = Math.min(500, Math.max(1, parseInt(String(req.query.limit)) || 200))
     const [rows, total, counts] = await Promise.all([
       (prisma as any).buxInvoice.findMany({ where, orderBy: [{ invoiceDate: 'desc' }, { createdAt: 'desc' }], take }),
@@ -306,14 +316,48 @@ export async function setWritten(req: BuxRequest, res: Response, next: NextFunct
  * O'chirish — faqat tanlangan id'lar, shu tashkilot ichida. TTN yozilgan faktura o'chirilmaydi
  * (reyslar jurnali va yaratilgan fayl unga tayangan) — avval "yozilmagan" qilish kerak.
  */
-export async function deleteInvoices(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
+/** GET /invoices/ids — filtr bo'yicha hamma faktura ID'lari ("filtr bo'yicha hammasini tanlash"), 5000 tagacha */
+export async function listInvoiceIds(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
   try {
     const { orgId } = req.buxUser!
-    const ids: string[] = Array.isArray(req.body?.ids) ? req.body.ids.map(String).slice(0, 1000) : []
+    const where = await invoiceWhere(orgId, req.query)
+    const rows = await (prisma as any).buxInvoice.findMany({ where, select: { id: true }, orderBy: [{ invoiceDate: 'desc' }, { createdAt: 'desc' }], take: MAX_DELETE + 1 })
+    res.json({ success: true, data: { ids: rows.slice(0, MAX_DELETE).map((r: any) => r.id), truncated: rows.length > MAX_DELETE } })
+  } catch (err) { if (!handleBuxError(err, res)) next(err) }
+}
+
+const MAX_DELETE = 5000
+export const DELETE_PHRASE = "O'CHIRISH"
+/** Shundan ko'p faktura o'chirilsa — tasdiq so'zi kerak */
+export const DELETE_CONFIRM_OVER = 50
+
+/**
+ * Ommaviy o'chirish — faqat aniq ID ro'yxati bo'yicha. Saytda TTY (reys) yaratilgan faktura o'chmaydi (reyslar va Didox'dagi
+ * raqamlar unga bog'langan) — "yozilgan" belgisi bo'lsa-yu reysi yo'q bo'lsa (qo'lda / Didox arxividan) o'chadi.
+ * 50 tadan ko'p — confirmPhrase; har o'chirish jurnalga yoziladi (bux_audit_logs).
+ */
+export async function deleteInvoices(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { orgId, id: userId, name: userName } = req.buxUser!
+    const ids: string[] = Array.isArray(req.body?.ids) ? [...new Set(req.body.ids.map(String))].slice(0, MAX_DELETE) as string[] : []
     if (!ids.length) throw new BuxError('Fakturalarni tanlang')
-    const r = await (prisma as any).buxInvoice.deleteMany({ where: { orgId, id: { in: ids }, written: false } })
-    const blocked = ids.length - r.count
-    res.json({ success: true, data: { deleted: r.count, blocked }, message: `${r.count} ta faktura o'chirildi` + (blocked ? ` (${blocked} tasi TTN yozilgani uchun qoldi)` : '') })
+    if (ids.length > DELETE_CONFIRM_OVER && String(req.body?.confirmPhrase || '').trim().toUpperCase() !== DELETE_PHRASE) {
+      res.status(409).json({ success: false, code: 'CONFIRM_PHRASE', error: `${ids.length} ta faktura o'chiriladi — tasdiqlash uchun "${DELETE_PHRASE}" deb yozing` }); return
+    }
+    const withTrips = new Set<string>(((await (prisma as any).buxTrip.findMany({ where: { orgId, invoiceId: { in: ids } }, select: { invoiceId: true }, distinct: ['invoiceId'] })) as any[]).map(t => t.invoiceId))
+    const deletable = ids.filter(id => !withTrips.has(id))
+    const doomed = deletable.length ? await (prisma as any).buxInvoice.findMany({ where: { orgId, id: { in: deletable } }, select: { id: true, invoiceNumber: true, invoiceDate: true, buyerTin: true } }) : []
+    const blockedRows = withTrips.size ? await (prisma as any).buxInvoice.findMany({ where: { orgId, id: { in: [...withTrips] } }, select: { invoiceNumber: true } }) : []
+    const r = await prisma.$transaction(async (tx: any) => {
+      const del = await tx.buxInvoice.deleteMany({ where: { orgId, id: { in: doomed.map((d: any) => d.id) } } })
+      if (del.count) await tx.buxAuditLog.create({ data: { orgId, userId, userName, action: 'invoices.delete', details: { count: del.count, invoices: doomed.slice(0, 2000).map((d: any) => `${d.invoiceNumber} ${d.invoiceDate} ${d.buyerTin}`) } } })
+      return del
+    })
+    const blocked = blockedRows.map((b: any) => b.invoiceNumber)
+    res.json({
+      success: true, data: { deleted: r.count, blocked: blocked.length, blockedNumbers: blocked.slice(0, 50) },
+      message: `${r.count} ta faktura o'chirildi` + (blocked.length ? ` · ${blocked.length} tasiga saytda TTY yaratilgan — o'chirilmadi (avval TTY'ni bekor qiling)` : ''),
+    })
   } catch (err) { if (!handleBuxError(err, res)) next(err) }
 }
 

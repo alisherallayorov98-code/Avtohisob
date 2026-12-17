@@ -9,7 +9,7 @@ import { listUsers, createUser, updateUser } from '../controllers/users'
 import { getSettings, saveSettings, testSoliqHandler, importDesktop } from '../controllers/settings'
 import { listVehicles, createVehicle, updateVehicle, deleteVehicle, listFleetCandidates, importFromFleet } from '../controllers/vehicles'
 import { listCustomers, saveCustomer, deleteCustomer, lookupCustomer, confirmCustomerAddress, autoFixCustomers } from '../controllers/customers'
-import { listInvoices, uploadInvoices, createInvoice, updateInvoice, setPackaging, setWritten, deleteInvoices } from '../controllers/invoices'
+import { listInvoices, listInvoiceIds, uploadInvoices, createInvoice, updateInvoice, setPackaging, setWritten, deleteInvoices } from '../controllers/invoices'
 import {
   planEttn, generateEttn, listBatches, getBatch, downloadBatch, cancelBatch, getReport, exportReportXlsx, getDashboard,
 } from '../controllers/ettn'
@@ -45,6 +45,7 @@ router.get('/dashboard', view, getDashboard)
 // ── Fakturalar ──
 router.get('/invoices', view, listInvoices)
 router.get('/invoices/tty-export', view, exportInvoiceTty)
+router.get('/invoices/ids', manage, listInvoiceIds)
 router.post('/invoices/upload', manage, pdfUpload.array('files', 100), uploadInvoices)
 router.post('/invoices', manage, createInvoice)
 router.put('/invoices/:id', manage, updateInvoice)

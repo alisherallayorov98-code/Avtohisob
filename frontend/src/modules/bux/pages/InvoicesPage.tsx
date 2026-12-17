@@ -52,21 +52,25 @@ export default function InvoicesPage() {
   const [dragOver, setDragOver] = useState(false)
   const [menu, setMenu] = useState<string | null>(null)
   const [del, setDel] = useState<string[] | null>(null)
+  const [phrase, setPhrase] = useState('')
+  const [deleting, setDeleting] = useState(false)
+  const [uploaded, setUploaded] = useState('')
+  const [allIds, setAllIds] = useState<string[] | null>(null) // "filtr bo'yicha hammasi" tanlangan
   const fileRef = useRef<HTMLInputElement>(null)
   const lastFiles = useRef<File[]>([])
 
   useEffect(() => { const t = setTimeout(() => setDebounced(q.trim()), 300); return () => clearTimeout(t) }, [q])
   useEffect(() => { if (params.get('upload') === '1') { setParams({}, { replace: true }); setTimeout(() => fileRef.current?.click(), 50) } }, []) // eslint-disable-line
-  useEffect(() => { setSelected(new Set()) }, [status, debounced])
+  useEffect(() => { setSelected(new Set()); setAllIds(null) }, [status, debounced, uploaded])
   useEffect(() => { const close = () => setMenu(null); window.addEventListener('click', close); return () => window.removeEventListener('click', close) }, [])
 
   const { data, isLoading } = useQuery<ListRes>({
-    queryKey: ['bux', 'invoices', status, debounced],
+    queryKey: ['bux', 'invoices', status, debounced, uploaded],
     queryFn: async () => (await buxApi.get('/invoices', { params: {
       status: ['problem', 'notty', 'partial', 'void'].includes(status) ? 'all' : status,
       didox: status === 'problem' ? 'problem' : undefined,
       tty: status === 'notty' ? 'none' : status === 'partial' ? 'partial' : status === 'void' ? 'void' : undefined,
-      q: debounced || undefined, limit: 500,
+      q: debounced || undefined, uploaded: uploaded || undefined, limit: 500,
     } })).data,
   })
   const rows = data?.data || []
@@ -97,12 +101,28 @@ export default function InvoicesPage() {
     } catch (err) { toast.error(errMsg(err)) }
   }
 
-  async function doDelete() {
+  const filterParams = () => ({
+    status: ['problem', 'notty', 'partial', 'void'].includes(status) ? 'all' : status,
+    didox: status === 'problem' ? 'problem' : undefined,
+    tty: status === 'notty' ? 'none' : status === 'partial' ? 'partial' : status === 'void' ? 'void' : undefined,
+    q: debounced || undefined, uploaded: uploaded || undefined,
+  })
+  async function selectAllFiltered() {
     try {
-      const res = await buxApi.post('/invoices/delete', { ids: del })
-      toast.success(res.data.message)
-      setSelected(new Set()); setDel(null); qc.invalidateQueries({ queryKey: ['bux'] })
+      const r = await buxApi.get('/invoices/ids', { params: filterParams() })
+      setAllIds(r.data.data.ids)
+      if (r.data.data.truncated) toast(`Birinchi ${r.data.data.ids.length} tasi tanlandi (bir martada 5000 tagacha)`)
     } catch (err) { toast.error(errMsg(err)) }
+  }
+  const clearSel = () => { setSelected(new Set()); setAllIds(null) }
+  const needPhrase = (del?.length || 0) > 50
+  async function doDelete() {
+    setDeleting(true)
+    try {
+      const res = await buxApi.post('/invoices/delete', { ids: del, confirmPhrase: needPhrase ? phrase : undefined }, { timeout: 120000 })
+      toast.success(res.data.message, { duration: res.data.data.blocked ? 8000 : 4000 })
+      clearSel(); setDel(null); setPhrase(''); qc.invalidateQueries({ queryKey: ['bux'] })
+    } catch (err) { toast.error(errMsg(err)) } finally { setDeleting(false) }
   }
 
   const toggle = (id: string) => setSelected(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
@@ -146,6 +166,8 @@ export default function InvoicesPage() {
             { value: 'all', label: 'Hammasi' },
           ]} />
           <div className="flex items-center gap-2">
+          <Input type="date" value={uploaded} onChange={e => setUploaded(e.target.value)} className="w-[150px]" title="Yuklangan kun — noto'g'ri yuklanganlarni ajratish uchun" />
+          {uploaded && <Button size="sm" variant="ghost" icon={<X className="w-3.5 h-3.5" />} onClick={() => setUploaded('')}>Yuklangan kun</Button>}
           {(status === 'notty' || status === 'partial') && <Button size="sm" icon={<Download className="w-3.5 h-3.5" />}
             onClick={async () => { try { await downloadFile('/invoices/tty-export', 'TTY_qamrovi.xlsx', { tty: status === 'notty' ? 'none' : 'partial' }) } catch (e) { toast.error(await errorText(e)) } }}>Excel</Button>}
           <div className="relative md:w-80">
@@ -154,6 +176,12 @@ export default function InvoicesPage() {
           </div>
           </div>
         </div>
+        {uploaded && <p className="px-4 py-2 text-xs text-indigo-700 bg-indigo-50/60 border-b border-indigo-100">Faqat {fmtDay(uploaded)} kuni saytga yuklangan fakturalar</p>}
+        {manage && !allIds && allChecked && (data?.total || 0) > rows.length && (
+          <p className="px-4 py-2 text-sm text-slate-700 bg-amber-50/70 border-b border-amber-100">
+            Ekrandagi {rows.length} tasi tanlandi. <button className="font-medium text-indigo-600 hover:underline" onClick={selectAllFiltered}>Filtr bo'yicha hammasini tanlash ({data?.total} ta)</button>
+          </p>
+        )}
         {status === 'void' && <p className="px-4 py-2 text-xs text-slate-500 bg-slate-50/60 border-b border-slate-100">
           Didox fakturalar ro'yxatida rad etilgan yoki bekor qilingan fakturalar — ularga TTY yozilmaydi va “Kutilmoqda”da ko'rinmaydi. Holat har safar ro'yxat yuklanganda yangilanadi.
         </p>}
@@ -221,7 +249,7 @@ export default function InvoicesPage() {
                           {r.written
                             ? <MenuItem icon={<RotateCcw className="w-4 h-4" />} onClick={() => { setMenu(null); markWritten([r.id], false) }}>Qayta yozishga qaytarish</MenuItem>
                             : <MenuItem icon={<Check className="w-4 h-4" />} onClick={() => { setMenu(null); markWritten([r.id], true) }}>Yozilgan deb belgilash</MenuItem>}
-                          {!r.written && <MenuItem danger icon={<Trash2 className="w-4 h-4" />} onClick={() => { setMenu(null); setDel([r.id]) }}>O'chirish</MenuItem>}
+                          {!r.tripCount && <MenuItem danger icon={<Trash2 className="w-4 h-4" />} onClick={() => { setMenu(null); setDel([r.id]) }}>O'chirish</MenuItem>}
                         </div>
                       )}
                     </td>
@@ -233,14 +261,26 @@ export default function InvoicesPage() {
         )}
       </Card>
 
-      {sel.length > 0 && (
+      {allIds && allIds.length > 0 && (
+        <div className="fixed bottom-6 left-1/2 md:left-[calc(50%+128px)] -translate-x-1/2 z-30 bux-pop">
+          <div className="flex items-center gap-3 pl-5 pr-2 py-2 rounded-2xl bg-slate-900 text-white shadow-2xl shadow-slate-900/30 ring-1 ring-white/10">
+            <span className="text-sm whitespace-nowrap"><b className="tabular-nums">{allIds.length}</b> ta — filtr bo'yicha hammasi</span>
+            <button onClick={clearSel} className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10"><X className="w-4 h-4" /></button>
+            <div className="w-px h-6 bg-white/15" />
+            <Button size="sm" className="bg-white/10 text-rose-200 ring-white/15 hover:bg-rose-500/20 shadow-none" icon={<Trash2 className="w-3.5 h-3.5" />} onClick={() => setDel(allIds)}>O'chirish</Button>
+          </div>
+        </div>
+      )}
+      {!allIds && sel.length > 0 && (
         <div className="fixed bottom-6 left-1/2 md:left-[calc(50%+128px)] -translate-x-1/2 z-30 bux-pop">
           <div className="flex items-center gap-3 pl-5 pr-2 py-2 rounded-2xl bg-slate-900 text-white shadow-2xl shadow-slate-900/30 ring-1 ring-white/10">
             <span className="text-sm whitespace-nowrap"><b className="tabular-nums">{sel.length}</b> ta · <b className="tabular-nums">{tons(selTons)}</b> t</span>
-            <button onClick={() => setSelected(new Set())} className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10"><X className="w-4 h-4" /></button>
+            <button onClick={clearSel} className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10"><X className="w-4 h-4" /></button>
             <div className="w-px h-6 bg-white/15" />
             {sel.some(r => !r.written) && <Button size="sm" className="bg-white/10 text-white ring-white/15 hover:bg-white/20 shadow-none" onClick={() => markWritten(sel.map(r => r.id), true)}>Yozilgan deb belgilash</Button>}
-            {sel.every(r => !r.written) && <Button size="sm" className="bg-white/10 text-rose-200 ring-white/15 hover:bg-rose-500/20 shadow-none" onClick={() => setDel(sel.map(r => r.id))}>O'chirish</Button>}
+            {sel.some(r => !r.tripCount) && <Button size="sm" className="bg-white/10 text-rose-200 ring-white/15 hover:bg-rose-500/20 shadow-none" icon={<Trash2 className="w-3.5 h-3.5" />}
+              title={sel.some(r => r.tripCount) ? "TTY yaratilgan fakturalar o'chirilmaydi" : undefined}
+              onClick={() => setDel(sel.filter(r => !r.tripCount).map(r => r.id))}>O'chirish{sel.some(r => r.tripCount) ? ` (${sel.filter(r => !r.tripCount).length} / ${sel.length})` : ''}</Button>}
             <Button variant="primary" icon={<Sparkles className="w-4 h-4" />} onClick={() => setDispatchIds(sel.map(r => r.id))}>ETTN yaratish</Button>
           </div>
         </div>
@@ -254,12 +294,23 @@ export default function InvoicesPage() {
           </div>
         </Modal>
       )}
-      {result && <UploadResult r={result} files={lastFiles.current} onClose={() => setResult(null)} />}
+      {result && <UploadResult r={result} files={lastFiles.current} onClose={() => setResult(null)} onUndo={ids => { setResult(null); setDel(ids) }} />}
       {dispatchIds && <DispatchModal invoiceIds={dispatchIds} onClose={() => { setDispatchIds(null); setSelected(new Set()) }} />}
       {didoxCheck && <DidoxCheckModal onClose={() => setDidoxCheck(false)} />}
       {form && <InvoiceFormModal invoice={form.invoice} onClose={() => setForm(null)} />}
-      <Confirm open={!!del} danger title="Fakturalarni o'chirish" confirmText="O'chirish" onClose={() => setDel(null)} onConfirm={doDelete}
-        text={<>Tanlangan <b>{del?.length}</b> ta faktura o'chiriladi. TTN yozilgan fakturalar o'chirilmaydi.</>} />
+      <Modal open={!!del} onClose={() => { setDel(null); setPhrase('') }} size="sm" title="Fakturalarni o'chirish"
+        footer={<>
+          <Button variant="ghost" onClick={() => { setDel(null); setPhrase('') }}>Bekor qilish</Button>
+          <Button variant="danger" loading={deleting} disabled={needPhrase && phrase.trim().toUpperCase() !== "O'CHIRISH"} onClick={doDelete}>O'chirish ({del?.length})</Button>
+        </>}>
+        <div className="text-sm text-slate-600 space-y-3">
+          <p><b>{del?.length}</b> ta faktura o'chiriladi. Saytda TTY yaratilgan fakturalar o'chirilmaydi (avval TTY nazoratida TTY'ni bekor qiling). Kim o'chirgani jurnalga yoziladi.</p>
+          {needPhrase && <>
+            <p className="text-rose-700">Ko'p faktura o'chirilmoqda — tasdiqlash uchun <b>O'CHIRISH</b> deb yozing:</p>
+            <Input value={phrase} onChange={e => setPhrase(e.target.value)} placeholder="O'CHIRISH" autoFocus />
+          </>}
+        </div>
+      </Modal>
     </div>
   )
 }
@@ -290,13 +341,16 @@ function openFailedPdf(f: FailedFile, files: File[]) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
-function UploadResult({ r, files, onClose }: { r: UploadRes; files: File[]; onClose: () => void }) {
+function UploadResult({ r, files, onClose, onUndo }: { r: UploadRes; files: File[]; onClose: () => void; onUndo: (ids: string[]) => void }) {
   const old = [...r.pending.map(x => ({ ...x, st: 'pending' })), ...r.written.map(x => ({ ...x, st: 'written' }))]
   const [manual, setManual] = useState<FailedFile | null>(null)
   const [done, setDone] = useState<Set<string>>(new Set())
   const canOpen = (f: FailedFile) => Boolean(f.pdf) || files.some(x => x.name === f.fileName)
   return (
-    <Modal open onClose={onClose} size="lg" title="Yuklash natijasi" footer={<Button variant="primary" onClick={onClose}>Tayyor</Button>}>
+    <Modal open onClose={onClose} size="lg" title="Yuklash natijasi" footer={<>
+      {r.added.length > 0 && <Button variant="ghost" className="text-rose-600 hover:bg-rose-50 mr-auto" icon={<Trash2 className="w-4 h-4" />} onClick={() => onUndo(r.added.map((a: any) => a.id))}>Bu yuklashni bekor qilish ({r.added.length})</Button>}
+      <Button variant="primary" onClick={onClose}>Tayyor</Button>
+    </>}>
       <div className="grid grid-cols-3 gap-3 mb-5">
         <div className="rounded-2xl bg-emerald-50 ring-1 ring-emerald-100 p-4"><p className="text-2xl font-semibold text-emerald-700 tabular-nums">{r.added.length}</p><p className="text-xs text-emerald-700/80 mt-1">yangi qo'shildi</p></div>
         <div className="rounded-2xl bg-slate-50 ring-1 ring-slate-200 p-4"><p className="text-2xl font-semibold text-slate-700 tabular-nums">{old.length + r.duplicates}</p><p className="text-xs text-slate-500 mt-1">avval yuklangan / takror</p></div>

@@ -4181,6 +4181,20 @@ model BuxInvoice {
   @@map("bux_invoices")
 }
 
+// Buxgalteriya: xavfli amallar jurnali (ommaviy o'chirish va h.k.)
+model BuxAuditLog {
+  id        String   @id @default(uuid())
+  orgId     String
+  userId    String?
+  userName  String?
+  action    String
+  details   Json     @default("{}")
+  createdAt DateTime @default(now())
+
+  @@index([orgId, createdAt])
+  @@map("bux_audit_logs")
+}
+
 // Yaratilgan ETTN Excel fayli (qayta yuklab olish uchun) va uning reyslari
 model BuxEttnBatch {
   id            String   @id @default(uuid())
