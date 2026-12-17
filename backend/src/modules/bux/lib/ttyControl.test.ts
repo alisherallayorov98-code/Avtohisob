@@ -25,6 +25,10 @@ describe('TTY nazorati', () => {
     const ao = didoxDistrictId('1718', '2')!
     expect(reverseDidoxAddress(18, ao, 'Ингичка, 2')).toMatchObject({ oblastCode: '1718', rayonCode: '2', street: 'Ингичка', house: '2' })
     expect(reverseDidoxAddress('', 1, 'x')).toBeNull()
+    // sayt yozgan "ko'cha, uy" — oxirgi vergul bo'yicha, uy raqami har qanday shaklda
+    expect(reverseDidoxAddress(18, ao, 'Namuna tumani Bog\'ishamol MFY, 13-a-uy')).toMatchObject({ street: "Namuna tumani Bog'ishamol MFY", house: '13-a-uy' })
+    expect(reverseDidoxAddress(18, ao, 'A.Navoiy, 15 uy')).toMatchObject({ street: 'A.Navoiy', house: '15 uy' })
+    expect(reverseDidoxAddress(18, ao, 'Kattaqo\'rg\'on tumani Namuna qishlog\'i, 2')).toMatchObject({ house: '2' })
   })
   it("tekshirilgan TTY'lar — davr ichidagilar; davr bo'lmasa topilgan fayllar", () => {
     const trips = [{ id: 'a', date: '2026-12-10', batchId: 'B1' }, { id: 'b', date: '2026-12-12', batchId: 'B1' }, { id: 'c', date: '2026-12-20', batchId: 'B2' }]

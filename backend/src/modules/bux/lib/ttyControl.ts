@@ -57,8 +57,12 @@ export function reverseDidoxAddress(an: unknown, ao: unknown, ap: unknown): { ob
   const key = Object.keys(REGIONS).find(k => k.startsWith(`${oblastCode}:`) && REGIONS[k] === dis)
   if (!key) return null
   const text = String(ap ?? '').trim()
-  const sh = splitStreetHouse(text)
-  return { oblastCode, rayonCode: key.split(':')[1], street: sh.street, house: sh.house, addressText: text }
+  // AP'ni sayt o'zi yozgan (formatStreetHouse — aniq "ko'cha, uy"): oxirgi vergul bo'yicha, taxminsiz
+  // ("…tumani …, 13-a-uy" kabi shakllarni umumiy ajratgich noto'g'ri bo'lardi)
+  const i = text.lastIndexOf(',')
+  const street = i > 0 ? text.slice(0, i).trim() : splitStreetHouse(text).street
+  const house = i > 0 ? text.slice(i + 1).trim() : splitStreetHouse(text).house
+  return { oblastCode, rayonCode: key.split(':')[1], street, house, addressText: text }
 }
 
 /**
