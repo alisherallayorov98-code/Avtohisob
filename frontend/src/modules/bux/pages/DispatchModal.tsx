@@ -40,12 +40,13 @@ const r3 = (n: number) => Math.round(n * 1000) / 1000
 const addDaysIso = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400_000).toISOString().slice(0, 10)
 const isoDay = (d: string) => (/^\d{2}\.\d{2}\.\d{4}$/.test(d) ? d.split('.').reverse().join('-') : d.slice(0, 10))
 const worksOn = (v: PlanVehicle, day: string) => v.isActive !== false && !(v.pausedUntil && v.pausedUntil >= day)
-const CONFIRM: Record<string, { title: string; flag: 'confirmPartial' | 'confirmRewrite' | 'confirmBackdate' }> = {
+const CONFIRM: Record<string, { title: string; flag: 'confirmPartial' | 'confirmRewrite' | 'confirmBackdate' | 'confirmRisk' }> = {
   PARTIAL: { title: "To'liq taqsimlanmagan", flag: 'confirmPartial' },
   ALREADY_WRITTEN: { title: 'TTN avval yozilgan', flag: 'confirmRewrite' },
   BACKDATE: { title: 'Sana chegaradan orqada', flag: 'confirmBackdate' },
+  DIDOX_RISK: { title: "Didox'dan o'tmasligi mumkin", flag: 'confirmRisk' },
 }
-type Flags = { confirmPartial?: boolean; confirmRewrite?: boolean; confirmBackdate?: boolean }
+type Flags = { confirmPartial?: boolean; confirmRewrite?: boolean; confirmBackdate?: boolean; confirmRisk?: boolean }
 
 export default function DispatchModal({ invoiceIds, onClose }: { invoiceIds: string[]; onClose: () => void }) {
   const qc = useQueryClient()

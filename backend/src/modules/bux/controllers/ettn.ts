@@ -7,7 +7,8 @@ import { BuxRequest } from '../middleware/buxAuth'
 import { BuxError, handleBuxError, num, uzToday, DAY_RE } from '../lib/buxCommon'
 import { bulkAutoDispatch, isAvailable } from '../lib/splitter'
 import { validateAllocations, EttnAllocation, isoDate } from '../lib/ettnRows'
-import { buildDidoxRows, validateDidox, DidoxSettings } from '../lib/didoxRows'
+import { buildDidoxRows, validateDidox, didoxWarnings, DidoxSettings } from '../lib/didoxRows'
+import { preflightFor } from './ttyAnalysis'
 import { writeDidoxWorkbook, batchTripWhere } from './didoxCheck'
 import { ttyState, ttyGroup, waitingDays } from '../lib/ttyControl'
 import { planTtnDate, checkTtnDate, DEFAULT_BACKDATE_DAYS } from '../lib/ttnDate'
@@ -246,6 +247,13 @@ export async function generateEttn(req: BuxRequest, res: Response, next: NextFun
       .map((i: any) => `№ ${i.invoiceNumber}: TTY ${ttnDates[i.id].date.split('-').reverse().join('.')}`)
     if (backdated.length && !req.body?.confirmBackdate) {
       res.status(409).json({ success: false, code: 'BACKDATE', error: `TTY sanasi bugundan ${backdateDays} kundan ko'p orqada — faqat mijoz rozi bo'lsa yozing`, details: backdated }); return
+    }
+    // Farq tahlili: avval Didox'dan o'tmagan mashina/tashuvchi/mijoz, o'rganilgan Didox xatolari, ko'p tovarli TTY
+    if (!req.body?.confirmRisk) {
+      const risks = [...await preflightFor(orgId, list.map((a, i) => ({ a, vehicleId: String(raw[i].vehicleId) })), didoxSettings).catch(() => [] as string[]), ...didoxWarnings(list)]
+      if (risks.length) {
+        res.status(409).json({ success: false, code: 'DIDOX_RISK', error: "Didox bu TTY'larni qabul qilmasligi mumkin — avval tuzatish tavsiya etiladi (TTY nazorati → Farq tahlili)", details: risks.slice(0, 60) }); return
+      }
     }
     const built = buildDidoxRows(list, didoxSettings)
 

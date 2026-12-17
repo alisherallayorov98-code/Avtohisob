@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import {
-  ShieldCheck, Upload, Download, Search, X, RefreshCw, CheckCheck, Undo2, Trash2, AlertTriangle, Wrench, CheckCircle2, Clock, Settings2,
+  ShieldCheck, Upload, Download, Search, X, RefreshCw, CheckCheck, Undo2, Trash2, AlertTriangle, Wrench, CheckCircle2, Clock, Settings2, Sparkles, MessageSquareWarning,
 } from 'lucide-react'
 import buxApi, { downloadFile, errMsg, errorText, saveBlob } from '../lib/buxApi'
 import { fmtDay, fmtDateTime, tons, uzToday } from '../lib/format'
@@ -19,7 +19,11 @@ interface Tty {
   plateNumber: string; vehicleId: string | null; quantity: number; state: State; days: number; attempts: number
   batch: { id: string; fileName: string; kind: string } | null; retryBatch: { id: string; fileName: string } | null; retriedAt: string | null
   didoxSource: string | null; didoxNote: string | null; markedBy: string | null; markedAt: string | null; reasons?: Reason[]
+  didoxError?: string | null; didoxErrorBy?: string | null
 }
+interface Hint extends Reason { code: string; weight: number }
+interface Pattern { code: string; text: string; count: number; total: number; keys: string[]; fix: Reason['fix']; weight: number }
+interface Analysis { hints: Record<string, Hint[]>; patterns: Pattern[]; sentCount: number; problemCount: number }
 interface ListRes { data: Tty[]; total: number; counts: { problem: number; waiting: number; sent: number; all: number; waitingOld: number }; settingsErrors: Reason[] }
 
 export const STATE: Record<State, { label: string; cls: string }> = {
@@ -54,6 +58,7 @@ export default function TtyPage() {
   const [retry, setRetry] = useState<string[] | null>(null)
   const [mark, setMark] = useState<string[] | null>(null)
   const [cancel, setCancel] = useState<string[] | null>(null)
+  const [errFor, setErrFor] = useState<string[] | null>(null)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => { const t = setTimeout(() => setDebounced(q.trim()), 300); return () => clearTimeout(t) }, [q])
@@ -63,6 +68,11 @@ export default function TtyPage() {
   const { data, isLoading, isFetching } = useQuery<ListRes>({
     queryKey: ['bux', 'tty', filters],
     queryFn: async () => (await buxApi.get('/tty', { params: filters })).data,
+  })
+  const { data: an } = useQuery<Analysis>({
+    queryKey: ['bux', 'tty-analysis'],
+    queryFn: async () => (await buxApi.get('/tty/analysis')).data.data,
+    enabled: group === 'problem' || group === 'all',
   })
   const rows = data?.data || []
   const sel = useMemo(() => rows.filter(r => selected.has(r.id)), [rows, selected])
@@ -109,6 +119,8 @@ export default function TtyPage() {
           <Button size="sm" className="mt-3" onClick={() => nav('/bux/sozlamalar')}>Sozlamalarni ochish</Button>
         </div>
       )}
+
+      {group === 'problem' && an && an.patterns.length > 0 && <AnalysisPanel an={an} onFix={(to) => nav(to)} />}
 
       <Card>
         <div className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-100">
@@ -172,8 +184,20 @@ export default function TtyPage() {
                           ) })}
                         </ul>
                       )}
-                      {r.reasons && r.reasons.length === 0 && r.state === 'missing' && (
-                        <p className="text-xs text-emerald-700">Ma'lumot to'g'ri — Didox import xatosi bo'lishi mumkin, qayta yuboring</p>
+                      {r.didoxError && <p className="text-xs text-rose-800 bg-rose-50 rounded-lg px-2 py-1 mb-1"><b>Didox:</b> “{r.didoxError}”{r.didoxErrorBy ? ` — ${r.didoxErrorBy}` : ''}</p>}
+                      {(an?.hints[r.id] || []).length > 0 && (
+                        <ul className="space-y-1 mt-1">
+                          {an!.hints[r.id].slice(0, 3).map((x, i) => { const l = fixLink(x); return (
+                            <li key={i} className="text-xs text-amber-800 flex items-start gap-1.5">
+                              <Sparkles className="w-3 h-3 mt-0.5 shrink-0 text-amber-500" />
+                              <span className="flex-1">{x.text}</span>
+                              {x.code !== 'text' && <button onClick={() => nav(l.to)} className="shrink-0 inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-800 font-medium"><Wrench className="w-3 h-3" />{l.label}</button>}
+                            </li>
+                          ) })}
+                        </ul>
+                      )}
+                      {r.reasons && r.reasons.length === 0 && r.state === 'missing' && !(an?.hints[r.id] || []).length && (
+                        <p className="text-xs text-emerald-700">Ma'lumot to'g'ri, boshqalardan farqi topilmadi — Didox xato matnini yozing (tizim o'rganadi) yoki qayta yuboring</p>
                       )}
                       {r.state === 'draft' && <p className="text-xs text-amber-700">Didox'da qoralama turibdi — Didox'ning o'zida yuboring</p>}
                       {r.retryBatch && r.state === 'waiting' && <p className="text-xs text-slate-500">Qayta yuborildi: {r.retryBatch.fileName}</p>}
@@ -197,6 +221,7 @@ export default function TtyPage() {
               <Button size="sm" className="bg-white/10 text-white ring-white/15 hover:bg-white/20 shadow-none" icon={<Undo2 className="w-3.5 h-3.5" />} onClick={() => unmark(sel.map(r => r.id))}>Belgini olish</Button>}
             {sel.some(r => r.state !== 'sent') && <>
               <Button size="sm" className="bg-white/10 text-rose-200 ring-white/15 hover:bg-rose-500/20 shadow-none" icon={<Trash2 className="w-3.5 h-3.5" />} onClick={() => setCancel(sel.map(r => r.id))}>Bekor qilish</Button>
+              <Button size="sm" className="bg-white/10 text-white ring-white/15 hover:bg-white/20 shadow-none" icon={<MessageSquareWarning className="w-3.5 h-3.5" />} onClick={() => setErrFor(sel.filter(r => r.state !== 'sent').map(r => r.id))}>Didox xatosi</Button>
               <Button size="sm" className="bg-white/10 text-white ring-white/15 hover:bg-white/20 shadow-none" icon={<CheckCheck className="w-3.5 h-3.5" />} onClick={() => setMark(sel.filter(r => r.state !== 'sent').map(r => r.id))}>Yuborilgan deb belgilash</Button>
               <Button variant="primary" icon={<RefreshCw className="w-4 h-4" />} onClick={() => setRetry(sel.filter(r => r.state !== 'sent').map(r => r.id))}>Qayta yuborish fayli</Button>
             </>}
@@ -206,6 +231,7 @@ export default function TtyPage() {
 
       {check && <DidoxCheckModal onClose={() => setCheck(false)} />}
       {retry && <RetryDialog ids={retry} onClose={() => setRetry(null)} onDone={() => { setRetry(null); setSelected(new Set()); refresh() }} />}
+      {errFor && <ErrorDialog ids={errFor} initial={rows.find(r => r.id === errFor[0])?.didoxError || ''} onClose={() => setErrFor(null)} onDone={() => { setErrFor(null); setSelected(new Set()); refresh() }} />}
       {mark && <MarkDialog ids={mark} onClose={() => setMark(null)} onDone={() => { setMark(null); setSelected(new Set()); refresh() }} />}
       <Confirm open={!!cancel} danger loading={busy} title="TTY'larni bekor qilish" confirmText="Bekor qilish" onClose={() => setCancel(null)} onConfirm={doCancel}
         text={<>Tanlangan <b>{cancel?.length}</b> ta TTY o'chiriladi va boshqa TTY'si qolmagan fakturalar <b>“Kutilmoqda”</b>ga qaytadi — boshqa mashina yoki manzil bilan qayta taqsimlashingiz mumkin. Didox'da yuborilgan TTY'lar tegilmaydi.</>} />
@@ -317,6 +343,53 @@ function MarkDialog({ ids, onClose, onDone }: { ids: string[]; onClose: () => vo
       footer={<><Button variant="ghost" onClick={onClose}>Bekor</Button><Button variant="primary" loading={busy} disabled={note.trim().length < 3} onClick={save}>Belgilash</Button></>}>
       <p className="text-sm text-slate-600 mb-3">TTY Didox'da borligini o'zingiz tekshirgan bo'lsangiz (masalan, Didox'ning o'zida qo'lda yuborgan bo'lsangiz). Izoh va kim belgilagani saqlanadi, belgini keyin olib tashlash mumkin.</p>
       <Textarea value={note} onChange={e => setNote(e.target.value)} rows={3} placeholder="Izoh" />
+    </Modal>
+  )
+}
+
+/** Farq tahlili: o'tmagan TTY'larning o'tganlardan umumiy farqlari (eng ko'p takrorlangani birinchi) */
+function AnalysisPanel({ an, onFix }: { an: Analysis; onFix: (to: string) => void }) {
+  const page: Record<Reason['fix'], { to: string; label: string }> = {
+    vehicle: { to: '/bux/ettn/mashinalar', label: 'Mashinalar' }, customer: { to: '/bux/ettn/mijozlar', label: 'Mijozlar' },
+    settings: { to: '/bux/sozlamalar', label: 'Sozlamalar' }, invoice: { to: '/bux/ettn/fakturalar', label: 'Fakturalar' },
+  }
+  return (
+    <div className="mb-4 rounded-2xl bg-gradient-to-br from-amber-50 to-white ring-1 ring-amber-200 p-4">
+      <p className="font-medium text-slate-900 flex items-center gap-2"><Sparkles className="w-4 h-4 text-amber-500" /> Farq tahlili</p>
+      <p className="text-xs text-slate-500 mt-0.5 mb-3">
+        {an.problemCount} ta muammoli TTY {an.sentCount} ta o'tgan TTY bilan solishtirildi. Didox arxivi qancha ko'p tekshirilsa va Didox xato matnlari kiritilsa, tahlil shuncha aniq bo'ladi.
+      </p>
+      <ul className="space-y-2">
+        {an.patterns.slice(0, 6).map(p => (
+          <li key={p.code} className="flex items-start gap-3 text-sm">
+            <span className="shrink-0 w-14 text-right tabular-nums font-semibold text-amber-700">{p.count}/{p.total}</span>
+            <span className="flex-1 text-slate-800">{p.text}</span>
+            {p.code !== 'text' && <button onClick={() => onFix(page[p.fix].to)} className="shrink-0 inline-flex items-center gap-1 text-xs text-indigo-600 hover:text-indigo-800 font-medium"><Wrench className="w-3 h-3" />{page[p.fix].label}</button>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/** Didox bergan xato matni — tizim shundan o'rganadi (shu mashina/tashuvchi/mijozda keyingi faylda ogohlantiradi) */
+function ErrorDialog({ ids, initial, onClose, onDone }: { ids: string[]; initial: string; onClose: () => void; onDone: () => void }) {
+  const [text, setText] = useState(initial)
+  const [busy, setBusy] = useState(false)
+  async function save(value: string) {
+    setBusy(true)
+    try { const r = await buxApi.post('/tty/error', { ids, text: value }); toast.success(r.data.message, { duration: 6000 }); onDone() }
+    catch (e) { toast.error(errMsg(e)) } finally { setBusy(false) }
+  }
+  return (
+    <Modal open onClose={onClose} size="sm" title="Didox bergan xato" subtitle={`${ids.length} ta TTY`}
+      footer={<>
+        {initial && <Button variant="ghost" onClick={() => save('')} loading={busy}>O'chirish</Button>}
+        <Button variant="ghost" onClick={onClose}>Bekor</Button>
+        <Button variant="primary" loading={busy} disabled={text.trim().length < 3} onClick={() => save(text)}>Saqlash</Button>
+      </>}>
+      <p className="text-sm text-slate-600 mb-3">Didox import natijasidagi yoki rad etish sababidagi matnni ko'chirib qo'ying. Tizim uni eslab qoladi: shu mashina, tashuvchi yoki mijoz keyingi faylda bo'lsa — fayl yaratishdan oldin ogohlantiradi. Ular Didox'dan o'tgach ogohlantirish o'zi yo'qoladi.</p>
+      <Textarea value={text} onChange={e => setText(e.target.value)} rows={4} placeholder="Masalan: Перевозчик не зарегистрирован…" />
     </Modal>
   )
 }

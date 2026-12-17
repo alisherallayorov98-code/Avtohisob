@@ -15,6 +15,7 @@ import {
 } from '../controllers/ettn'
 import { didoxCheck } from '../controllers/didoxCheck'
 import { listTty, checkAllTty, retryTty, markTty, cancelTty, exportTty } from '../controllers/ttyControl'
+import { analyzeTty, setTtyError } from '../controllers/ttyAnalysis'
 import { elexStatus, createElexToken, revokeElexToken } from '../controllers/elex'
 
 const router = Router()
@@ -63,6 +64,8 @@ router.post('/tty/didox-check', manage, xlsxUpload.array('files', 10), checkAllT
 router.post('/tty/retry', manage, retryTty)
 router.post('/tty/mark', manage, markTty)
 router.post('/tty/cancel', manage, cancelTty)
+router.get('/tty/analysis', view, analyzeTty)
+router.post('/tty/error', manage, setTtyError)
 router.get('/ettn/report', view, getReport)
 router.get('/ettn/report/xlsx', view, exportReportXlsx)
 

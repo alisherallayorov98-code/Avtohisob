@@ -12,6 +12,7 @@ import regions from './didoxRegions.json'
 import { resolveStreetHouse, formatStreetHouse } from './streetHouse'
 import { effectivePackaging } from './cargoType'
 import { EttnAllocation, EttnItem, DEFAULT_MXIK, normalizePlate, oblastDistance, regionName, districtName } from './ettnRows'
+import { cleanText, latinPlate, splitQty, weightTons } from './ttyAnomaly'
 
 export const DIDOX_SHEET = template.sheet as string
 export const DIDOX_HEADER = template.header as string[][]
@@ -71,7 +72,7 @@ const dmy = (iso?: string | null) => {
   return m ? `${m[3]}.${m[2]}.${m[1]}` : t
 }
 
-function itemsOf(a: EttnAllocation): EttnItem[] {
+export function itemsOf(a: EttnAllocation): EttnItem[] {
   const inv = a.invoice
   const all = inv.items.length ? inv.items : [{ productName: 'Sement', productMxik: DEFAULT_MXIK, unitName: 'tonna', quantity: inv.quantity, price: 0 }]
   const filtered = a.packaging === 'bag' || a.packaging === 'bulk' ? all.filter(it => effectivePackaging(inv, it) === a.packaging) : all
@@ -91,7 +92,7 @@ export function validateDidox(list: EttnAllocation[], s: DidoxSettings): string[
     if (didoxDistrictId(a.address.oblastCode, a.address.rayonCode) === null) {
       errors.push(`${tag}: tushirish tumani Didox ma'lumotnomasida yo'q (${regionName(a.address.oblastCode)}, ${districtName(a.address.oblastCode, a.address.rayonCode)})`)
     }
-    if (!String(a.vehicle.vehicleModel || '').trim()) errors.push(`${plate}: mashina modeli kiritilmagan (Mashinalar bo'limi)`)
+    if (!cleanText(a.vehicle.vehicleModel)) errors.push(`${plate}: mashina modeli kiritilmagan (Mashinalar bo'limi)`)
     if (String(a.vehicle.trailerPlate || '').trim() && !String(a.vehicle.trailerModel || '').trim()) errors.push(`${plate}: tirkama modeli kiritilmagan`)
     // O'z mashinasi (korxona balansida) — tashuvchi korxonaning o'zi, uning STIR xatosi yuqorida bitta
     const v = a.vehicle
@@ -103,6 +104,25 @@ export function validateDidox(list: EttnAllocation[], s: DidoxSettings): string[
     }
   }
   return [...new Set(errors)]
+}
+
+/**
+ * Bloklamaydigan ogohlantirishlar (ko'p tovarli TTY): reys fakturaning bir qismi bo'lsa-yu tovarlar har xil
+ * o'lchov birligida — nisbat bo'yicha bo'lish taxminiy; o'lchov birligi tonna/kg emas — brutto/netto miqdorga teng yoziladi.
+ */
+export function didoxWarnings(list: EttnAllocation[]): string[] {
+  const out: string[] = []
+  for (const a of list) {
+    const items = itemsOf(a)
+    if (items.length < 2) continue
+    const tag = `Faktura № ${a.invoice.invoiceNumber || '?'} (${a.vehicle.plateNumber || 'mashina'})`
+    const units = new Set(items.map(it => cleanText(it.unitName).toLowerCase() || 'tonna'))
+    const groupQty = items.reduce((t, it) => t + (Number(it.quantity) || 0), 0)
+    if (units.size > 1 && Math.abs(groupQty - a.quantity) > 0.001) out.push(`${tag}: tovarlar har xil o'lchov birligida (${[...units].join(', ')}) va faktura bir necha mashinaga bo'lingan — har tovar miqdorini faylda tekshiring`)
+    const odd = items.filter(it => weightTons(it.unitName, 1) === null).map(it => cleanText(it.unitName))
+    if (odd.length) out.push(`${tag}: o'lchov birligi "${[...new Set(odd)].join(', ')}" — brutto/netto og'irligi miqdorga teng yoziladi, Didox'da tekshiring`)
+  }
+  return [...new Set(out)]
 }
 
 /** Excel ustun harfi → indeks (A=0) */
@@ -127,7 +147,8 @@ export function buildDidoxRows(list: EttnAllocation[], s: DidoxSettings): DidoxR
     const ttnNumber = a.ttnNumber || `${inv.invoiceNumber}-${perInvoice[inv.id]}`
     ttnNumbers.push(ttnNumber)
     const items = itemsOf(a)
-    const groupQty = items.reduce((t, it) => t + (Number(it.quantity) || 0), 0)
+    // Yaxlitlash qoldig'i oxirgi tovarga — yig'indi reys miqdoriga aniq teng
+    const qtys = splitQty(a.quantity, items.map(it => Number(it.quantity) || 0))
     const unloadOblast = String(a.address.oblastCode || '1726')
     const distance = oblastDistance(loadOblast, unloadOblast)
     const perKm = (a.vehicle.ownerType || 'own') === 'third_party' && !digits(a.vehicle.customerTin) ? costPerKm : 1
@@ -135,26 +156,26 @@ export function buildDidoxRows(list: EttnAllocation[], s: DidoxSettings): DidoxR
     const driver = numOrEmpty(a.vehicle.driverPinfl)
 
     items.forEach((it, k) => {
-      const ratio = groupQty > 0 ? (Number(it.quantity) || 0) / groupQty : 1 / items.length
-      const qty = Math.round(a.quantity * ratio * 1000) / 1000
+      const qty = qtys[k]
+      const weight = weightTons(it.unitName, qty) ?? qty
       const price = Number(it.price) || 0
       const row: (string | number)[] = new Array(COLS).fill('')
       const set = (col: string, v: string | number) => { row[colIndex(col)] = v }
       set('A', i + 1); set('B', 2); set('C', ttnNumber); set('D', dmy(a.ttnDate || inv.invoiceDate))
-      set('E', String(inv.contractNumber || '')); set('F', dmy(inv.contractDate))
+      set('E', cleanText(inv.contractNumber)); set('F', dmy(inv.contractDate))
       set('G', sellerTin); set('I', buyer); set('K', buyer); set('M', numOrEmpty(carrierTinFor(a, s))); set('S', buyer)
-      set('W', 1); set('X', normalizePlate(a.vehicle.plateNumber)); set('Y', String(a.vehicle.vehicleModel || '').trim())
-      if (String(a.vehicle.trailerPlate || '').trim()) { set('AA', normalizePlate(a.vehicle.trailerPlate)); set('AB', String(a.vehicle.trailerModel || '').trim()) }
+      set('W', 1); set('X', normalizePlate(latinPlate(a.vehicle.plateNumber))); set('Y', cleanText(a.vehicle.vehicleModel))
+      if (cleanText(a.vehicle.trailerPlate)) { set('AA', normalizePlate(latinPlate(a.vehicle.trailerPlate))); set('AB', cleanText(a.vehicle.trailerModel)) }
       set('AE', driver); set('AF', driver)
       set('AG', 1)
-      set('AH', didoxRegionId(loadOblast) ?? ''); set('AI', didoxDistrictId(loadOblast, s.loadingRayon) ?? ''); set('AJ', load)
+      set('AH', didoxRegionId(loadOblast) ?? ''); set('AI', didoxDistrictId(loadOblast, s.loadingRayon) ?? ''); set('AJ', cleanText(load))
       if (digits(s.loadingResponsiblePinfl)) set('AM', numOrEmpty(s.loadingResponsiblePinfl))
       set('AN', didoxRegionId(unloadOblast) ?? ''); set('AO', didoxDistrictId(unloadOblast, a.address.rayonCode) ?? '')
-      set('AP', formatStreetHouse(resolveStreetHouse(a.address)))
+      set('AP', cleanText(formatStreetHouse(resolveStreetHouse(a.address))))
       set('AX', k + 1)
-      set('AZ', digits(it.productMxik) || DEFAULT_MXIK); set('BA', String(it.productName || 'Sement'))
+      set('AZ', digits(it.productMxik) || DEFAULT_MXIK); set('BA', cleanText(it.productName) || 'Sement')
       set('BB', numOrEmpty(unitCodeFor(it, s))); set('BC', qty); set('BD', price); set('BE', Math.round(qty * price * 100) / 100)
-      set('BF', qty); set('BG', qty)
+      set('BF', weight); set('BG', weight)
       set('BH', distance); set('BI', perKm); set('BJ', Math.round(distance * perKm * 100) / 100)
       rows.push(row)
     })

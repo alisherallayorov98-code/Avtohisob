@@ -4208,6 +4208,9 @@ model BuxTrip {
   didoxNote     String?
   didoxMarkedByName String?
   didoxMarkedAt DateTime?
+  didoxError    String? // Didox bergan xato matni (foydalanuvchi kiritadi) — Farq tahlili o'rganadi
+  didoxErrorAt  DateTime?
+  didoxErrorByName String?
   attempts      Int      @default(1) // nechanchi yuborish (qayta yuborishda +1)
   retryBatchId  String? // oxirgi qayta yuborish fayli
   retriedAt     DateTime?

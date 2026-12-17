@@ -149,6 +149,7 @@ export async function listTty(req: BuxRequest, res: Response, next: NextFunction
         quantity: num(t.quantity), state: st, days, attempts: t.attempts ?? 1, lateDays: t.lateDays,
         batch: names.get(t.batchId) || null, retryBatch: t.retryBatchId ? names.get(t.retryBatchId) || null : null, retriedAt: t.retriedAt,
         didoxSource: t.didoxSource, didoxNote: t.didoxNote, markedBy: t.didoxMarkedByName, markedAt: t.didoxMarkedAt,
+        didoxError: t.didoxError, didoxErrorBy: t.didoxErrorByName,
         reasons: reasons.get(t.id),
       })),
     })
