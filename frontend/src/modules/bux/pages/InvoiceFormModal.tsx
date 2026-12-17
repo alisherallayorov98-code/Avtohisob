@@ -14,7 +14,7 @@ const blankItem = (): Item => ({ productName: 'Sement', productMxik: '0252300200
  * onOpenPdf — shu PDF'ni yonida ochib ko'rish.
  */
 export default function InvoiceFormModal({ invoice: editing, prefill, onClose, onSaved, onOpenPdf }: {
-  invoice?: any; prefill?: any; onClose: () => void; onSaved?: () => void; onOpenPdf?: () => void
+  invoice?: any; prefill?: any; onClose: () => void; onSaved?: (invoice: any) => void; onOpenPdf?: () => void
 }) {
   const qc = useQueryClient()
   const invoice = editing || prefill
@@ -49,12 +49,11 @@ export default function InvoiceFormModal({ invoice: editing, prefill, onClose, o
   async function save() {
     setSaving(true)
     try {
-      const body = { ...f, items: items.map(it => ({ ...it, quantity: Number(it.quantity) || 0, price: Number(it.price) || 0, packaging: it.packaging || null })) }
-      if (editing) await buxApi.put(`/invoices/${editing.id}`, body)
-      else await buxApi.post('/invoices', body)
-      toast.success(editing ? 'Faktura yangilandi' : "Faktura qo'shildi")
+      const body = { ...f, ...(prefill?.fileName && !editing ? { fileName: prefill.fileName } : {}), items: items.map(it => ({ ...it, quantity: Number(it.quantity) || 0, price: Number(it.price) || 0, packaging: it.packaging || null })) }
+      const res = editing ? await buxApi.put(`/invoices/${editing.id}`, body) : await buxApi.post('/invoices', body)
+      toast.success(editing ? 'Faktura yangilandi' : `Faktura № ${body.invoiceNumber} qo'shildi — “Kutilmoqda” ro'yxatida`)
       qc.invalidateQueries({ queryKey: ['bux'] })
-      onSaved?.()
+      onSaved?.(res.data?.data)
       onClose()
     } catch (err) { toast.error(errMsg(err)) } finally { setSaving(false) }
   }

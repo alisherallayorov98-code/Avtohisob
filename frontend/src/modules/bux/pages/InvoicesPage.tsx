@@ -56,6 +56,13 @@ export default function InvoicesPage() {
   const [deleting, setDeleting] = useState(false)
   const [uploaded, setUploaded] = useState('')
   const [allIds, setAllIds] = useState<string[] | null>(null) // "filtr bo'yicha hammasi" tanlangan
+  const [highlight, setHighlight] = useState<string | null>(null) // yangi qo'lda kiritilgan faktura — ro'yxat tepasida
+  /** Qo'lda saqlangan faktura ro'yxatda albatta ko'rinsin: Kutilmoqda, filtrlarsiz, tepada belgilangan */
+  const showSaved = (inv: any) => {
+    if (!inv?.id) return
+    setStatus('pending'); setQ(''); setDebounced(''); setUploaded(''); setHighlight(inv.id)
+    setTimeout(() => setHighlight(h => (h === inv.id ? null : h)), 15000)
+  }
   const fileRef = useRef<HTMLInputElement>(null)
   const lastFiles = useRef<File[]>([])
 
@@ -73,7 +80,11 @@ export default function InvoicesPage() {
       q: debounced || undefined, uploaded: uploaded || undefined, limit: 500,
     } })).data,
   })
-  const rows = data?.data || []
+  const rows = useMemo(() => {
+    const list = data?.data || []
+    const h = highlight ? list.find(r => r.id === highlight) : undefined
+    return h ? [h, ...list.filter(r => r.id !== highlight)] : list
+  }, [data, highlight])
   const sel = useMemo(() => rows.filter(r => selected.has(r.id)), [rows, selected])
   const selTons = sel.reduce((s, r) => s + r.quantity, 0)
   const allChecked = rows.length > 0 && rows.every(r => selected.has(r.id))
@@ -204,11 +215,11 @@ export default function InvoicesPage() {
               </thead>
               <tbody>
                 {rows.map(r => (
-                  <tr key={r.id} className={cx(selected.has(r.id) && '!bg-indigo-50/60', 'cursor-pointer')} onClick={() => manage && toggle(r.id)}>
+                  <tr key={r.id} className={cx(selected.has(r.id) && '!bg-indigo-50/60', r.id === highlight && '!bg-emerald-50 ring-2 ring-inset ring-emerald-300', 'cursor-pointer')} onClick={() => manage && toggle(r.id)}>
                     {manage && <td onClick={e => e.stopPropagation()}><input type="checkbox" className="rounded accent-indigo-600" checked={selected.has(r.id)} onChange={() => toggle(r.id)} /></td>}
                     <td>
                       <p className="font-medium text-slate-900">№ {r.invoiceNumber}</p>
-                      <p className="text-xs text-slate-500">{fmtDay(r.invoiceDate)}{r.source === 'manual' ? ' · qo\'lda' : r.source === 'import' ? ' · import' : r.source === 'elex' ? ' · ELEX' : r.source === 'didox' ? ' · Didox arxivi' : ''}</p>
+                      <p className="text-xs text-slate-500">{fmtDay(r.invoiceDate)}{r.source === 'manual' ? (r.fileName ? " · qo'lda (PDF o'qilmagan)" : " · qo'lda") : r.source === 'import' ? ' · import' : r.source === 'elex' ? ' · ELEX' : r.source === 'didox' ? ' · Didox arxivi' : ''}</p>
                     </td>
                     <td className="max-w-[280px]">
                       <p className="text-slate-800 truncate">{r.buyerName || '—'}</p>
@@ -294,10 +305,10 @@ export default function InvoicesPage() {
           </div>
         </Modal>
       )}
-      {result && <UploadResult r={result} files={lastFiles.current} onClose={() => setResult(null)} onUndo={ids => { setResult(null); setDel(ids) }} />}
+      {result && <UploadResult r={result} files={lastFiles.current} onClose={() => setResult(null)} onUndo={ids => { setResult(null); setDel(ids) }} onManualSaved={showSaved} />}
       {dispatchIds && <DispatchModal invoiceIds={dispatchIds} onClose={() => { setDispatchIds(null); setSelected(new Set()) }} />}
       {didoxCheck && <DidoxCheckModal onClose={() => setDidoxCheck(false)} />}
-      {form && <InvoiceFormModal invoice={form.invoice} onClose={() => setForm(null)} />}
+      {form && <InvoiceFormModal invoice={form.invoice} onClose={() => setForm(null)} onSaved={inv => { if (!form.invoice) showSaved(inv) }} />}
       <Modal open={!!del} onClose={() => { setDel(null); setPhrase('') }} size="sm" title="Fakturalarni o'chirish"
         footer={<>
           <Button variant="ghost" onClick={() => { setDel(null); setPhrase('') }}>Bekor qilish</Button>
@@ -305,6 +316,23 @@ export default function InvoicesPage() {
         </>}>
         <div className="text-sm text-slate-600 space-y-3">
           <p><b>{del?.length}</b> ta faktura o'chiriladi. Saytda TTY yaratilgan fakturalar o'chirilmaydi (avval TTY nazoratida TTY'ni bekor qiling). Kim o'chirgani jurnalga yoziladi.</p>
+          {(() => {
+            const known = (data?.data || []).filter(r => del?.includes(r.id))
+            if (!known.length) return null
+            const manualN = known.filter(r => r.source === 'manual').length
+            return <>
+              {manualN > 0 && <p className="text-amber-700 bg-amber-50 ring-1 ring-amber-200 rounded-lg px-3 py-2">Diqqat: {manualN} tasi <b>qo'lda kiritilgan</b> — o'chirilsa qayta kiritishga to'g'ri keladi.</p>}
+              <ul className="max-h-48 overflow-y-auto rounded-lg ring-1 ring-slate-200 divide-y divide-slate-100">
+                {known.slice(0, 40).map(r => (
+                  <li key={r.id} className={cx('px-3 py-1.5 flex justify-between gap-3', r.source === 'manual' && 'bg-amber-50/60')}>
+                    <span className="truncate">№ {r.invoiceNumber} · {fmtDay(r.invoiceDate)} · {r.buyerName}</span>
+                    <span className="shrink-0 text-xs text-slate-500">{r.source === 'manual' ? "qo'lda" : `${tons(r.quantity)} t`}</span>
+                  </li>
+                ))}
+              </ul>
+              {(del?.length || 0) > known.slice(0, 40).length && <p className="text-xs text-slate-500">… va yana {(del?.length || 0) - known.slice(0, 40).length} ta</p>}
+            </>
+          })()}
           {needPhrase && <>
             <p className="text-rose-700">Ko'p faktura o'chirilmoqda — tasdiqlash uchun <b>O'CHIRISH</b> deb yozing:</p>
             <Input value={phrase} onChange={e => setPhrase(e.target.value)} placeholder="O'CHIRISH" autoFocus />
@@ -341,7 +369,10 @@ function openFailedPdf(f: FailedFile, files: File[]) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
-function UploadResult({ r, files, onClose, onUndo }: { r: UploadRes; files: File[]; onClose: () => void; onUndo: (ids: string[]) => void }) {
+function UploadResult({ r: base, files, onClose, onUndo, onManualSaved }: { r: UploadRes; files: File[]; onClose: () => void; onUndo: (ids: string[]) => void; onManualSaved: (inv: any) => void }) {
+  // Qo'lda kiritilganlar shu yuklashning "yangi fakturalari"ga qo'shiladi (hisob, ro'yxat, bekor qilish)
+  const [extra, setExtra] = useState<any[]>([])
+  const r = { ...base, added: [...base.added, ...extra] }
   const old = [...r.pending.map(x => ({ ...x, st: 'pending' })), ...r.written.map(x => ({ ...x, st: 'written' }))]
   const [manual, setManual] = useState<FailedFile | null>(null)
   const [done, setDone] = useState<Set<string>>(new Set())
@@ -392,7 +423,10 @@ function UploadResult({ r, files, onClose, onUndo }: { r: UploadRes; files: File
         <InvoiceFormModal
           prefill={{ ...(manual.partial || {}), fileName: manual.fileName, items: (manual.partial?.items || []).map((it: any) => ({ ...it, packaging: it.packaging === 'unknown' ? null : it.packaging })) }}
           onOpenPdf={canOpen(manual) ? () => openFailedPdf(manual, files) : undefined}
-          onSaved={() => setDone(d => new Set(d).add(manual.fileName))}
+          onSaved={inv => {
+            setDone(d => new Set(d).add(manual.fileName))
+            if (inv?.id) { setExtra(x => [...x, { id: inv.id, invoiceNumber: inv.invoiceNumber, invoiceDate: inv.invoiceDate, buyerName: inv.buyerName, quantity: inv.quantity }]); onManualSaved(inv) }
+          }}
           onClose={() => setManual(null)} />
       )}
     </Modal>

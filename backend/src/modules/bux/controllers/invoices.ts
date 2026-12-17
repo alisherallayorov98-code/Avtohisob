@@ -250,6 +250,8 @@ function manualData(b: any) {
     totalSum: items.reduce((s: number, it: any) => s + it.totalSum, 0) || Math.max(0, num(b.totalSum)),
     packaging: ['bag', 'bulk'].includes(b.packaging) ? b.packaging : null,
     items,
+    // O'qilmagan PDF'dan qo'lda kiritilgan bo'lsa — qaysi fayldan ekani (ro'yxatda belgi)
+    ...(b.fileName ? { fileName: String(b.fileName).trim().slice(0, 200) } : {}),
   }
 }
 
