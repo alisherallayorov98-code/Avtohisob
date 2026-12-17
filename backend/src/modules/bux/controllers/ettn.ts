@@ -9,6 +9,8 @@ import { bulkAutoDispatch, isAvailable } from '../lib/splitter'
 import { validateAllocations, EttnAllocation, isoDate } from '../lib/ettnRows'
 import { buildDidoxRows, validateDidox, didoxWarnings, DidoxSettings } from '../lib/didoxRows'
 import { preflightFor } from './ttyAnalysis'
+import { ACTIVE_DOC } from './invoiceTty'
+import { NO_TTY_STATUSES, DOC_STATUS_LABEL } from '../lib/invoiceStatus'
 import { writeDidoxWorkbook, batchTripWhere } from './didoxCheck'
 import { ttyState, ttyGroup, waitingDays } from '../lib/ttyControl'
 import { planTtnDate, checkTtnDate, DEFAULT_BACKDATE_DAYS } from '../lib/ttnDate'
@@ -240,6 +242,11 @@ export async function generateEttn(req: BuxRequest, res: Response, next: NextFun
     if (sentOld.length) {
       res.status(409).json({ success: false, error: `Bu fakturalarning TTY'lari Didox'da yuborilgan (${sentOld.slice(0, 10).map((t: any) => t.ttnNumber).join(', ')}${sentOld.length > 10 ? '…' : ''}) — qayta yozib bo'lmaydi. Muammoli TTY'larni "TTY nazorati"da qayta yuboring` }); return
     }
+    // Didox'da rad etilgan / bekor qilingan fakturaga TTY yozilmaydi
+    const voided = invoices.filter((i: any) => NO_TTY_STATUSES.includes(i.didoxDocStatus))
+    if (voided.length) {
+      res.status(409).json({ success: false, error: `Didox'da ${voided.map((i: any) => `№ ${i.invoiceNumber} — ${(DOC_STATUS_LABEL as any)[i.didoxDocStatus].toLowerCase()}`).join('; ')}. Bunday fakturaga TTY yozilmaydi — tanlovdan olib tashlang` }); return
+    }
     // Didox'ning o'zida yaratilgan TTY'lar (saytdagi reyslar emas): to'liq bo'lsa — qayta yozilmaydi, qisman — tasdiq bilan
     const ownNums = new Set(((await (prisma as any).buxTrip.findMany({ where: { orgId, invoiceId: { in: ids } }, select: { ttnNumber: true } })) as any[]).map(t => String(t.ttnNumber)))
     const didoxOnly = (i: any) => (Array.isArray(i.ttyNumbers) ? i.ttyNumbers as string[] : []).filter(n => !ownNums.has(String(n)))
@@ -467,7 +474,7 @@ export async function getDashboard(req: BuxRequest, res: Response, next: NextFun
     const d14 = uzToday(new Date(Date.now() - 13 * 86400_000))
     const monthStart = today.slice(0, 8) + '01'
     const [pending, vehicles, trips14, monthTrips, batches, customers] = await Promise.all([
-      (prisma as any).buxInvoice.aggregate({ where: { orgId, written: false }, _count: { _all: true }, _sum: { quantity: true } }),
+      (prisma as any).buxInvoice.aggregate({ where: { orgId, written: false, AND: [ACTIVE_DOC] }, _count: { _all: true }, _sum: { quantity: true } }),
       (prisma as any).buxVehicle.findMany({ where: { orgId }, select: { id: true, isActive: true, pausedUntil: true, didoxBlocked: true } }),
       (prisma as any).buxTrip.findMany({ where: { orgId, date: { gte: d14 < monthStart ? d14 : monthStart } }, select: { date: true, quantity: true, packaging: true, vehicleId: true } }),
       (prisma as any).buxTrip.aggregate({ where: { orgId, date: { gte: monthStart, lte: today } }, _count: { _all: true }, _sum: { quantity: true } }),
@@ -486,7 +493,7 @@ export async function getDashboard(req: BuxRequest, res: Response, next: NextFun
       else if (g === 'waiting') { tty.waiting++; if (waitingDays(t, today) >= 3) tty.waitingOld++ }
     }
     // Faktura ↔ Didox TTY: TTY yozilmagan (saytda ham) va qisman yozilgan fakturalar
-    const noTty = await (prisma as any).buxInvoice.findMany({ where: { orgId, OR: [{ ttyStatus: 'none', written: false }, { ttyStatus: 'partial' }] }, select: { ttyStatus: true, invoiceDate: true } })
+    const noTty = await (prisma as any).buxInvoice.findMany({ where: { orgId, OR: [{ ttyStatus: 'none', written: false }, { ttyStatus: 'partial' }], AND: [ACTIVE_DOC] }, select: { ttyStatus: true, invoiceDate: true } })
     const invoiceTty = { none: 0, noneOld: 0, partial: 0 }
     for (const i of noTty) {
       if (i.ttyStatus === 'partial') invoiceTty.partial++

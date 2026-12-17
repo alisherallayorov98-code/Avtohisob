@@ -60,7 +60,7 @@ export async function storedRows(file: Buffer): Promise<(string | number | null)
 }
 
 /** Bitta jadval fayli (xlsx yoki csv) qatorlari — har varaq ketma-ket */
-async function sheetRows(name: string, buf: Buffer): Promise<Cell[][]> {
+export async function sheetRows(name: string, buf: Buffer): Promise<Cell[][]> {
   const low = name.toLowerCase()
   if (low.endsWith('.xls')) throw new BuxError(`${name}: eski .xls formati — Excel'da "xlsx" qilib saqlab, qayta yuklang`)
   if (low.endsWith('.csv')) {

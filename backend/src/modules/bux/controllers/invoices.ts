@@ -11,7 +11,8 @@ import { classifyInvoices } from '../lib/invoiceDedupe'
 import { packagingGroups } from '../lib/cargoType'
 import { upsertCustomer } from './customers'
 import { ensureUnitCodes } from './settings'
-import { ttyWhere } from './invoiceTty'
+import { ttyWhere, ACTIVE_DOC } from './invoiceTty'
+import { NO_TTY_STATUSES } from '../lib/invoiceStatus'
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { PDFParse } = require('pdf-parse')
@@ -63,7 +64,8 @@ export async function listInvoices(req: BuxRequest, res: Response, next: NextFun
     const q = String(req.query.q || '').trim()
     const from = String(req.query.from || ''), to = String(req.query.to || '')
     const where: any = { orgId }
-    if (status === 'pending') where.written = false
+    // Kutilmoqda — rad etilgan / bekor qilingan fakturalarsiz (ularga TTY yozilmaydi, alohida bo'lim)
+    if (status === 'pending') { where.written = false; where.AND = [ACTIVE_DOC] }
     if (status === 'written') where.written = true
     if (tty) Object.assign(where, tty)
     if (DAY_RE.test(from) || DAY_RE.test(to)) where.invoiceDate = { ...(DAY_RE.test(from) ? { gte: from } : {}), ...(DAY_RE.test(to) ? { lte: to } : {}) }
@@ -84,8 +86,9 @@ export async function listInvoices(req: BuxRequest, res: Response, next: NextFun
     const [rows, total, counts] = await Promise.all([
       (prisma as any).buxInvoice.findMany({ where, orderBy: [{ invoiceDate: 'desc' }, { createdAt: 'desc' }], take }),
       (prisma as any).buxInvoice.count({ where }),
-      (prisma as any).buxInvoice.groupBy({ by: ['written'], where: { orgId }, _count: { _all: true }, _sum: { quantity: true } }),
+      (prisma as any).buxInvoice.groupBy({ by: ['written'], where: { orgId, AND: [ACTIVE_DOC] }, _count: { _all: true }, _sum: { quantity: true } }),
     ])
+    const voidCount = await (prisma as any).buxInvoice.count({ where: { orgId, didoxDocStatus: { in: NO_TTY_STATUSES } } })
     const ids = rows.map((r: any) => r.id)
     const tripRows = ids.length ? await (prisma as any).buxTrip.findMany({ where: { orgId, invoiceId: { in: ids } }, select: { invoiceId: true, didoxStatus: true, didoxLookedAt: true } }) : []
     const tripMap = new Map<string, number>()
@@ -94,7 +97,7 @@ export async function listInvoices(req: BuxRequest, res: Response, next: NextFun
       tripMap.set(t.invoiceId, (tripMap.get(t.invoiceId) || 0) + 1)
       groupMap.set(t.invoiceId, [...(groupMap.get(t.invoiceId) || []), ttyGroup(ttyState(t))])
     }
-    const summary = { pending: 0, written: 0, pendingTons: 0, writtenTons: 0 }
+    const summary = { pending: 0, written: 0, pendingTons: 0, writtenTons: 0, void: voidCount }
     for (const c of counts) {
       if (c.written) { summary.written = c._count._all; summary.writtenTons = num(c._sum.quantity) }
       else { summary.pending = c._count._all; summary.pendingTons = num(c._sum.quantity) }

@@ -27,6 +27,8 @@ export interface InvoiceTtyResult {
   period: { from: string; to: string } | null
   counts: { full: number; partial: number; none: number }
   none: InvRow[]; partial: InvRow[]; orphans: { no: string; date: string; buyerTin: string; plate: string; qty: number }[]
+  docStatus?: { rows: number; matched: number; unknown: number; byStatus: Record<string, number>; voidedWithTty: number
+    voided: { id: string; invoiceNumber: string; invoiceDate: string; buyerName: string; quantity: number; status: string; hasSiteTty: boolean }[] } | null
 }
 
 type Tab = 'missing' | 'other' | 'ignored'
@@ -81,7 +83,10 @@ export default function DidoxCheckModal({ batch, onClose }: { batch?: { id: stri
             <li>{batch ? <>Shu fayldagi <b>{batch.tripCount}</b> ta TTY</> : <>Barcha fayllardagi TTY'lar</>} raqami, sanasi va xaridor STIR'i bo'yicha solishtiriladi.</li>
             <li>Arxiv qamragan kunlardagi topilmagan TTY — <b>o'tmay qolgan</b>; boshqa kunlardagilar “tasdiq kutilmoqda”ligicha qoladi.</li>
             {batch ? <li>Arxivdagi hisob-faktura va boshqa hujjatlar o'tkazib yuboriladi — faqat TTY'lar olinadi.</li>
-              : <li>Arxivda <b>hisob-fakturalar</b> ham bo'lsa — har fakturaga TTY yozilganmi, qismanmi yoki umuman yozilmaganmi aniqlanadi; saytda yo'q faktura avtomatik qo'shiladi.</li>}
+              : <>
+                <li>Arxivda <b>hisob-fakturalar</b> ham bo'lsa — har fakturaga TTY yozilganmi, qismanmi yoki umuman yozilmaganmi aniqlanadi; saytda yo'q faktura avtomatik qo'shiladi.</li>
+                <li>Didox'ning <b>fakturalar ro'yxatini (Excel)</b> ham birga tanlang — <b>rad etilgan va bekor qilingan</b> fakturalar ajratiladi, ularga TTY talab qilinmaydi.</li>
+              </>}
             <li>Boshqa korxonaning, eski yoki Didox'ning o'zida yaratilgan TTY'lar <b>hisobga olinmaydi</b> — alohida ko'rsatiladi.</li>
             <li>Natija saqlanadi: keyin yana ro'yxat yuklasangiz, ustiga qo'shiladi. Hech narsa o'chirilmaydi.</li>
             <li>O'tmay qolganlar uchun — asl fayldagi <b>aynan o'sha</b> qatorlardan yangi Excel (raqamlar o'zgarmaydi).</li>
@@ -187,6 +192,7 @@ function InvoiceSummary({ r }: { r: InvoiceTtyResult }) {
         <Box tone={r.counts.none ? 'rose' : 'emerald'} label="TTY yozilmagan" value={r.counts.none} hint={r.counts.none ? 'yordamchi buxgalter yozishi kerak' : 'hammasiga yozilgan'} />
         <Box tone="slate" label="Arxivda" value={r.facturas} hint={`faktura · ${r.waybills} TTY${r.added ? ` · ${r.added} yangi faktura qo'shildi` : ''}`} />
       </div>
+      {r.docStatus && <DocStatusBlock d={r.docStatus} />}
       {(r.notOurs > 0 || r.foreign > 0) && <p className="text-xs text-slate-500">Boshqa korxonaning {r.notOurs} ta fakturasi va {r.foreign} ta TTY'si hisobga olinmadi.</p>}
       <div className="flex gap-1 border-b border-slate-100">
         {([['none', `TTY yozilmagan (${r.counts.none})`], ['partial', `Qisman (${r.counts.partial})`], ['orphans', `Fakturasiz TTY (${r.orphans.length})`]] as ['none' | 'partial' | 'orphans', string][]).map(([k, l]) => (
@@ -219,6 +225,28 @@ function InvoiceSummary({ r }: { r: InvoiceTtyResult }) {
           </table>
         </div>
       ) : <p className="text-sm text-emerald-700 flex items-center gap-2 py-3"><CheckCircle2 className="w-4 h-4" />Hamma TTY fakturaga bog'landi.</p>)}
+    </div>
+  )
+}
+
+const DOC_LABEL: Record<string, string> = { signed: 'imzolangan', pending: 'imzo kutilmoqda', draft: 'qoralama', rejected: 'rad etilgan', cancelled: 'bekor qilingan' }
+
+/** Didox fakturalar ro'yxati: rad etilgan / bekor qilingan fakturalar (TTY talab qilinmaydi) */
+function DocStatusBlock({ d }: { d: NonNullable<InvoiceTtyResult['docStatus']> }) {
+  const voidCount = (d.byStatus.rejected || 0) + (d.byStatus.cancelled || 0)
+  return (
+    <div className="rounded-xl ring-1 ring-slate-200 bg-slate-50/60 p-3 text-sm space-y-2">
+      <p className="text-slate-700">
+        Fakturalar ro'yxati: <b>{d.rows}</b> ta — {Object.entries(d.byStatus).map(([k, n]) => `${n} ${DOC_LABEL[k] || k}`).join(', ')}.
+        {' '}Saytdagi {d.matched} ta fakturaga holat yozildi{d.unknown ? `, ${d.unknown} tasi saytda yo'q (arxivni ham yuklang)` : ''}.
+      </p>
+      {voidCount > 0 && <p className="text-slate-600"><b>{voidCount}</b> ta rad etilgan / bekor qilingan faktura “TTY yozilmagan” va “Kutilmoqda” ro'yxatlaridan chiqarildi.</p>}
+      {d.voidedWithTty > 0 && (
+        <div className="rounded-lg bg-rose-50 ring-1 ring-rose-200 px-3 py-2 text-rose-800">
+          <p className="font-medium flex items-center gap-1.5"><AlertTriangle className="w-4 h-4" /> {d.voidedWithTty} ta rad/bekor qilingan fakturaga saytda TTY yozilgan — TTY nazoratida bekor qiling yoki Didox'da tekshiring:</p>
+          <p className="text-xs mt-1">{d.voided.filter(v => v.hasSiteTty).map(v => `№ ${v.invoiceNumber} (${DOC_LABEL[v.status]})`).join(', ')}</p>
+        </div>
+      )}
     </div>
   )
 }

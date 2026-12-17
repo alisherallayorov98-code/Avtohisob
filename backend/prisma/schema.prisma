@@ -4166,6 +4166,10 @@ model BuxInvoice {
   ttyNumbers     Json?
   ttyMatch       String? // exact | probable
   ttyCheckedAt   DateTime?
+  // Didox fakturalar ro'yxatidan: signed | pending | draft | rejected | cancelled (oxirgi ro'yxat bo'yicha)
+  didoxDocStatus     String?
+  didoxDocStatusText String?
+  didoxDocStatusAt   DateTime?
   createdById    String?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt

@@ -20,10 +20,12 @@ interface Invoice {
   fileName: string | null; tripCount: number; groups: { packaging: string; quantity: number }[]; items: any[]; packaging: string | null
   didox?: 'problem' | 'waiting' | 'sent' | null
   ttyStatus?: 'full' | 'partial' | 'none' | null; ttyQty?: number | null; ttyNumbers?: string[] | null; ttyMatch?: string | null
+  didoxDocStatus?: string | null; didoxDocStatusText?: string | null
 }
-type Status = 'pending' | 'written' | 'problem' | 'notty' | 'partial' | 'all'
+const VOID_LABEL: Record<string, string> = { rejected: 'Didox: rad etilgan', cancelled: 'Didox: bekor qilingan' }
+type Status = 'pending' | 'written' | 'problem' | 'notty' | 'partial' | 'void' | 'all'
 const daysAgo = (d: string) => Math.max(0, Math.round((Date.now() - Date.parse(`${d}T00:00:00+05:00`)) / 86400_000))
-interface ListRes { data: Invoice[]; total: number; summary: { pending: number; written: number; pendingTons: number; writtenTons: number } }
+interface ListRes { data: Invoice[]; total: number; summary: { pending: number; written: number; pendingTons: number; writtenTons: number; void?: number } }
 interface FailedFile { fileName: string; reason: string; partial?: any; pdf?: string }
 interface UploadRes { added: any[]; pending: any[]; written: any[]; duplicates: number; failed: FailedFile[] }
 
@@ -61,9 +63,9 @@ export default function InvoicesPage() {
   const { data, isLoading } = useQuery<ListRes>({
     queryKey: ['bux', 'invoices', status, debounced],
     queryFn: async () => (await buxApi.get('/invoices', { params: {
-      status: ['problem', 'notty', 'partial'].includes(status) ? 'all' : status,
+      status: ['problem', 'notty', 'partial', 'void'].includes(status) ? 'all' : status,
       didox: status === 'problem' ? 'problem' : undefined,
-      tty: status === 'notty' ? 'none' : status === 'partial' ? 'partial' : undefined,
+      tty: status === 'notty' ? 'none' : status === 'partial' ? 'partial' : status === 'void' ? 'void' : undefined,
       q: debounced || undefined, limit: 500,
     } })).data,
   })
@@ -140,6 +142,7 @@ export default function InvoicesPage() {
             { value: 'problem', label: <span className="inline-flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5 text-rose-500" /> Didox muammo</span> },
             { value: 'notty', label: <span className="inline-flex items-center gap-1.5"><FileX className="w-3.5 h-3.5 text-rose-500" /> TTY yozilmagan</span> },
             { value: 'partial', label: 'Qisman' },
+            { value: 'void', label: <span className="inline-flex items-center gap-1.5">Rad / bekor {data?.summary.void ? <span className="text-xs text-slate-400 tabular-nums">{data.summary.void}</span> : null}</span> },
             { value: 'all', label: 'Hammasi' },
           ]} />
           <div className="flex items-center gap-2">
@@ -151,6 +154,9 @@ export default function InvoicesPage() {
           </div>
           </div>
         </div>
+        {status === 'void' && <p className="px-4 py-2 text-xs text-slate-500 bg-slate-50/60 border-b border-slate-100">
+          Didox fakturalar ro'yxatida rad etilgan yoki bekor qilingan fakturalar — ularga TTY yozilmaydi va “Kutilmoqda”da ko'rinmaydi. Holat har safar ro'yxat yuklanganda yangilanadi.
+        </p>}
         {(status === 'notty' || status === 'partial') && <p className="px-4 py-2 text-xs text-slate-500 bg-slate-50/60 border-b border-slate-100">
           Didox arxivi bilan solishtirilgan: {status === 'notty' ? "Didox'da ham, saytda ham TTY yozilmagan fakturalar" : "TTY fakturaning bir qismiga yozilgan — qolgan miqdorga yozish kerak"}. Yangilash uchun “Didox arxivi”ni yuklang.
         </p>}
@@ -196,6 +202,8 @@ export default function InvoicesPage() {
                             {!r.tripCount && r.ttyStatus === 'full' && <div title={(r.ttyNumbers || []).join(', ')}><Badge className="bg-emerald-50 text-emerald-700 ring-emerald-200">Didox'da TTY yozilgan</Badge></div>}
                             {r.ttyStatus === 'partial' && <div title={(r.ttyNumbers || []).join(', ')}><Badge className="bg-amber-50 text-amber-700 ring-amber-200">TTY qisman: {tons(r.ttyQty || 0)} / {tons(r.quantity)}</Badge></div>}
                           </div>
+                        : r.didoxDocStatus && VOID_LABEL[r.didoxDocStatus]
+                        ? <Badge className="bg-slate-100 text-slate-600 ring-slate-300" ><FileX className="w-3 h-3" /> {VOID_LABEL[r.didoxDocStatus]} · TTY kerak emas</Badge>
                         : <div className="space-y-1">
                             <Badge className="bg-amber-50 text-amber-700 ring-amber-200"><Clock className="w-3 h-3" /> Kutilmoqda</Badge>
                             {r.ttyStatus === 'none' && <div><Badge className={cx(daysAgo(r.invoiceDate) >= 3 ? 'bg-rose-50 text-rose-700 ring-rose-200' : 'bg-slate-100 text-slate-600 ring-slate-200')}>Didox: TTY yo'q · {daysAgo(r.invoiceDate)} kun</Badge></div>}
