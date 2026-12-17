@@ -124,7 +124,7 @@ export function buildDidoxRows(list: EttnAllocation[], s: DidoxSettings): DidoxR
   list.forEach((a, i) => {
     const inv = a.invoice
     perInvoice[inv.id] = (perInvoice[inv.id] || 0) + 1
-    const ttnNumber = `${inv.invoiceNumber}-${perInvoice[inv.id]}`
+    const ttnNumber = a.ttnNumber || `${inv.invoiceNumber}-${perInvoice[inv.id]}`
     ttnNumbers.push(ttnNumber)
     const items = itemsOf(a)
     const groupQty = items.reduce((t, it) => t + (Number(it.quantity) || 0), 0)

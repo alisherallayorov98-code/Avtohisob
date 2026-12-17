@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
-import { FileText, Truck, CalendarCheck, Wrench, ArrowRight, Upload, FileSpreadsheet, Download, Sparkles } from 'lucide-react'
+import { FileText, Truck, CalendarCheck, Wrench, ArrowRight, Upload, FileSpreadsheet, Download, Sparkles, AlertTriangle, Clock } from 'lucide-react'
 import buxApi, { downloadFile } from '../lib/buxApi'
 import { fmtDay, fmtDateTime, tons } from '../lib/format'
 import { Card, Stat, Spinner, Button, Empty } from '../ui/kit'
@@ -15,6 +15,7 @@ interface Dash {
   month: { trips: number; tons: number }
   fleet: { total: number; available: number; repair: number }
   customers: number
+  tty?: { problem: number; waiting: number; waitingOld: number }
   days: { date: string; trips: number; tons: number }[]
   recentBatches: { id: string; fileName: string; tripCount: number; totalTons: number; createdByName: string; createdAt: string }[]
 }
@@ -68,6 +69,28 @@ export default function DashboardPage() {
         <Card>
           <Empty icon={<Sparkles className="w-6 h-6" />} title="Boshlash uchun 3 qadam"
             text={<>1) <Link className="text-indigo-600 hover:underline" to="/bux/ettn/mashinalar">Mashinalarni</Link> qo'shing (yoki AutoHisob'dan import qiling) · 2) <Link className="text-indigo-600 hover:underline" to="/bux/sozlamalar">Sozlamalarda</Link> yuklash manzilini kiriting · 3) Hisob-faktura PDF'larini yuklang. Desktop AvtoETTN'dan ko'chayotgan bo'lsangiz — Sozlamalar → Import.</>} />
+        </Card>
+      )}
+
+      {data.tty && (data.tty.problem > 0 || data.tty.waitingOld > 0) && (
+        <Card className="p-4 ring-rose-200 bg-rose-50/60">
+          <div className="flex flex-col md:flex-row md:items-center gap-3 justify-between">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-rose-500 text-white flex items-center justify-center shrink-0"><AlertTriangle className="w-5 h-5" /></div>
+              <div>
+                <p className="font-semibold text-slate-900">Didox: diqqat talab qiladigan TTY'lar</p>
+                <p className="text-sm text-slate-600 mt-0.5">
+                  {data.tty.problem > 0 && <><b className="text-rose-700">{data.tty.problem}</b> ta TTY o'tmagan, rad etilgan yoki qoralamada</>}
+                  {data.tty.problem > 0 && data.tty.waitingOld > 0 && ' · '}
+                  {data.tty.waitingOld > 0 && <span className="inline-flex items-center gap-1"><Clock className="w-3.5 h-3.5" /><b>{data.tty.waitingOld}</b> tasi 3 kundan beri tasdiqlanmagan</span>}
+                </p>
+              </div>
+            </div>
+            <div className="flex gap-2 shrink-0">
+              {data.tty.waitingOld > 0 && <Link to="/bux/ettn/tty?group=waiting"><Button>Kutilayotganlar</Button></Link>}
+              {data.tty.problem > 0 && <Link to="/bux/ettn/tty?group=problem"><Button variant="primary" icon={<ArrowRight className="w-4 h-4" />}>Muammolarni hal qilish</Button></Link>}
+            </div>
+          </div>
         </Card>
       )}
 

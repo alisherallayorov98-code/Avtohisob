@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { Users, Plus, Search, MapPin, Pencil, Trash2, Sparkles, CheckCircle2, AlertTriangle, Wand2, Check, FileText, Building2 } from 'lucide-react'
@@ -45,8 +46,11 @@ export function AddressState({ ok, issue }: { ok: boolean; issue: Issue | null }
 export default function CustomersPage() {
   const qc = useQueryClient()
   const manage = useBuxCan()('ettn.manage')
-  const [q, setQ] = useState('')
-  const [debounced, setDebounced] = useState('')
+  const [params, setParams] = useSearchParams()
+  // TTY nazoratidan "Mijoz manzilini tuzatish" — ?q=<STIR>: qidiruv to'ldiriladi, bitta topilsa tahrirlash oynasi ochiladi
+  const autoOpen = useRef(params.get('q') || '')
+  const [q, setQ] = useState(params.get('q') || '')
+  const [debounced, setDebounced] = useState(params.get('q') || '')
   const [tab, setTab] = useState<Tab>('all')
   const [edit, setEdit] = useState<Partial<Customer> | null>(null)
   const [del, setDel] = useState<Customer | null>(null)
@@ -59,6 +63,12 @@ export default function CustomersPage() {
   })
   const rows = resp?.data || []
   const counts = resp?.counts || { all: 0, ok: 0, check: 0 }
+  useEffect(() => {
+    if (!autoOpen.current || !resp) return
+    if (rows.length === 1 && debounced === autoOpen.current) setEdit(rows[0])
+    autoOpen.current = ''
+    setParams({}, { replace: true })
+  }, [resp]) // eslint-disable-line
   const refresh = () => qc.invalidateQueries({ queryKey: ['bux', 'customers'] })
 
   async function doDelete() {

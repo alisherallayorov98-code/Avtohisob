@@ -1,17 +1,20 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { FolderArchive, Download, FileSpreadsheet, ChevronDown, Undo2, GitCompareArrows } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { FolderArchive, Download, FileSpreadsheet, ChevronDown, Undo2, GitCompareArrows, ShieldCheck, RefreshCw } from 'lucide-react'
 import buxApi, { downloadFile, errMsg, errorText } from '../lib/buxApi'
 import { fmtDateTime, fmtDay, tons, PACKAGING } from '../lib/format'
 import { Card, PageHeader, Button, Badge, Empty, Spinner, Plate, Confirm, cx } from '../ui/kit'
 import { useBuxCan } from '../BuxApp'
 import DidoxCheckModal from './DidoxCheckModal'
+import { STATE } from './TtyPage'
 
-interface Batch { id: string; fileName: string; invoiceCount: number; tripCount: number; totalTons: number; createdByName: string | null; createdAt: string; didoxSent?: number; didoxChecked?: boolean }
+interface Batch { id: string; fileName: string; invoiceCount: number; tripCount: number; totalTons: number; createdByName: string | null; createdAt: string; kind?: string; didoxSent?: number; didoxProblem?: number; didoxChecked?: boolean }
 
 export default function BatchesPage() {
   const qc = useQueryClient()
+  const nav = useNavigate()
   const manage = useBuxCan()('ettn.manage')
   const [open, setOpen] = useState<string | null>(null)
   const [cancel, setCancel] = useState<Batch | null>(null)
@@ -36,12 +39,13 @@ export default function BatchesPage() {
             <Card key={b.id} className="overflow-hidden">
               <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-4">
                 <button onClick={() => setOpen(open === b.id ? null : b.id)} className="flex items-center gap-4 flex-1 min-w-0 text-left">
-                  <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-500 text-white flex items-center justify-center shadow-lg shadow-emerald-500/20 shrink-0"><FileSpreadsheet className="w-5 h-5" /></div>
+                  <div className={cx('w-11 h-11 rounded-2xl bg-gradient-to-br text-white flex items-center justify-center shadow-lg shrink-0', b.kind === 'retry' ? 'from-indigo-500 to-violet-500 shadow-indigo-500/20' : 'from-emerald-500 to-teal-500 shadow-emerald-500/20')}>
+                    {b.kind === 'retry' ? <RefreshCw className="w-5 h-5" /> : <FileSpreadsheet className="w-5 h-5" />}</div>
                   <div className="min-w-0">
-                    <p className="font-medium text-slate-900 truncate">{b.fileName}</p>
+                    <p className="font-medium text-slate-900 truncate">{b.fileName}{b.kind === 'retry' && <Badge className="ml-2 bg-indigo-50 text-indigo-700 ring-indigo-200">Qayta yuborish</Badge>}</p>
                     <p className="text-xs text-slate-500">{fmtDateTime(b.createdAt)}{b.createdByName ? ` · ${b.createdByName}` : ''}
                       {b.didoxChecked && <Badge className={cx('ml-2', b.didoxSent === b.tripCount ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : 'bg-rose-50 text-rose-700 ring-rose-200')}>
-                        Didox: {b.didoxSent}/{b.tripCount}{b.didoxSent !== b.tripCount ? ` · ${b.tripCount - (b.didoxSent || 0)} o'tmagan` : ''}</Badge>}
+                        Didox: {b.didoxSent}/{b.tripCount}{b.didoxProblem ? ` · ${b.didoxProblem} muammoli` : ''}</Badge>}
                     </p>
                   </div>
                   <ChevronDown className={cx('w-4 h-4 text-slate-400 transition-transform ml-auto shrink-0', open === b.id && 'rotate-180')} />
@@ -51,6 +55,7 @@ export default function BatchesPage() {
                   <div className="text-right w-20"><p className="text-sm font-semibold text-slate-900 tabular-nums">{tons(b.totalTons)} t</p></div>
                   <Button size="sm" icon={<Download className="w-3.5 h-3.5" />} onClick={() => downloadFile(`/ettn/batches/${b.id}/download`, b.fileName).catch(async e => toast.error(await errorText(e)))}>Yuklab olish</Button>
                   {manage && <Button size="sm" icon={<GitCompareArrows className="w-3.5 h-3.5" />} onClick={() => setCheck(b)}>Didox bilan solishtirish</Button>}
+                  <button title="TTY nazoratida ochish" onClick={() => nav(`/bux/ettn/tty?group=all&batch=${b.id}`)} className="p-2 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50"><ShieldCheck className="w-4 h-4" /></button>
                   {manage && <button title="Bekor qilish" onClick={() => setCancel(b)} className="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"><Undo2 className="w-4 h-4" /></button>}
                 </div>
               </div>
@@ -61,15 +66,11 @@ export default function BatchesPage() {
       )}
       {check && <DidoxCheckModal batch={check} onClose={() => setCheck(null)} />}
       <Confirm open={!!cancel} danger loading={busy} title="Faylni bekor qilish" confirmText="Bekor qilish" onClose={() => setCancel(null)} onConfirm={doCancel}
-        text={<>Bu fayl reyslari jurnaldan o'chiriladi va fakturalar <b>qayta yozish</b> uchun “Kutilmoqda” holatiga qaytadi. Agar fayl Didox'ga allaqachon yuklangan bo'lsa, u yerdagi TTN'lar o'z-o'zidan bekor bo'lmaydi.</>} />
+        text={cancel?.kind === 'retry'
+          ? <>Qayta yuborish fayli o'chiriladi. TTY'lar o'chmaydi — ular “TTY nazorati”da qoladi.</>
+          : <>Bu fayl reyslari jurnaldan o'chiriladi va fakturalar <b>qayta yozish</b> uchun “Kutilmoqda” holatiga qaytadi. Fayldagi biror TTY Didox'da yuborilgan bo'lsa, bekor qilinmaydi — kerakli TTY'larni “TTY nazorati”da alohida bekor qiling.</>} />
     </div>
   )
-}
-
-const DIDOX: Record<string, { label: string; cls: string }> = {
-  sent: { label: 'Yuborilgan', cls: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },
-  draft: { label: 'Qoralama', cls: 'bg-amber-50 text-amber-700 ring-amber-200' },
-  rejected: { label: 'Rad etilgan', cls: 'bg-rose-50 text-rose-700 ring-rose-200' },
 }
 
 function BatchTrips({ id }: { id: string }) {
@@ -88,7 +89,7 @@ function BatchTrips({ id }: { id: string }) {
               <td><Badge className={PACKAGING[t.packaging]?.cls}>{PACKAGING[t.packaging]?.short}</Badge></td>
               <td><Plate value={t.plateNumber} small /></td>
               <td className="text-right font-semibold tabular-nums">{tons(t.quantity)} t</td>
-              <td>{t.didoxStatus ? <Badge className={DIDOX[t.didoxStatus]?.cls}>{DIDOX[t.didoxStatus]?.label}</Badge> : <span className="text-xs text-slate-400">—</span>}</td>
+              <td>{t.state && STATE[t.state as keyof typeof STATE] ? <Badge className={STATE[t.state as keyof typeof STATE].cls}>{STATE[t.state as keyof typeof STATE].label}</Badge> : <span className="text-xs text-slate-400">—</span>}{t.attempts > 1 && <span className="ml-1 text-[11px] text-indigo-600">{t.attempts}-urinish</span>}</td>
             </tr>
           ))}
         </tbody>

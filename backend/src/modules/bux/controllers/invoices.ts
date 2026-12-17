@@ -3,6 +3,7 @@
 import { Response, NextFunction } from 'express'
 import JSZip from 'jszip'
 import { prisma } from '../../../lib/prisma'
+import { ttyState, ttyGroup } from '../lib/ttyControl'
 import { BuxRequest } from '../middleware/buxAuth'
 import { BuxError, handleBuxError, num, digitsOnly, DAY_RE, uzToday } from '../lib/buxCommon'
 import { parseInvoiceText } from '../lib/invoiceText'
@@ -45,16 +46,31 @@ async function collectPdfs(name: string, buf: Buffer, out: { name: string; buf: 
   }
 }
 
+/** Faktura Didox holati TTY'lari bo'yicha: bittasi muammoli — problem; hammasi yuborilgan — sent; aks holda waiting */
+function invoiceDidox(groups: string[]): 'problem' | 'waiting' | 'sent' | null {
+  if (!groups.length) return null
+  if (groups.includes('problem')) return 'problem'
+  return groups.every(g => g === 'sent') ? 'sent' : 'waiting'
+}
+
 export async function listInvoices(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
   try {
     const { orgId } = req.buxUser!
     const status = String(req.query.status || 'all')
+    const didox = String(req.query.didox || '')
     const q = String(req.query.q || '').trim()
     const from = String(req.query.from || ''), to = String(req.query.to || '')
     const where: any = { orgId }
     if (status === 'pending') where.written = false
     if (status === 'written') where.written = true
     if (DAY_RE.test(from) || DAY_RE.test(to)) where.invoiceDate = { ...(DAY_RE.test(from) ? { gte: from } : {}), ...(DAY_RE.test(to) ? { lte: to } : {}) }
+    // Didox holati bo'yicha filtr (yozilgan fakturalar TTY'lari orqali)
+    if (didox === 'problem' || didox === 'waiting' || didox === 'sent') {
+      const tw = await (prisma as any).buxTrip.findMany({ where: { orgId }, select: { invoiceId: true, didoxStatus: true, didoxLookedAt: true } })
+      const per = new Map<string, string[]>()
+      for (const t of tw) { const g = ttyGroup(ttyState(t)); per.set(t.invoiceId, [...(per.get(t.invoiceId) || []), g]) }
+      where.id = { in: [...per.entries()].filter(([, gs]) => invoiceDidox(gs) === didox).map(([id]) => id) }
+    }
     if (q) where.OR = [
       { invoiceNumber: { contains: q, mode: 'insensitive' } },
       { buyerName: { contains: q, mode: 'insensitive' } },
@@ -68,14 +84,19 @@ export async function listInvoices(req: BuxRequest, res: Response, next: NextFun
       (prisma as any).buxInvoice.groupBy({ by: ['written'], where: { orgId }, _count: { _all: true }, _sum: { quantity: true } }),
     ])
     const ids = rows.map((r: any) => r.id)
-    const tripRows = ids.length ? await (prisma as any).buxTrip.groupBy({ by: ['invoiceId'], where: { orgId, invoiceId: { in: ids } }, _count: { _all: true } }) : []
-    const tripMap = new Map(tripRows.map((t: any) => [t.invoiceId, t._count._all]))
+    const tripRows = ids.length ? await (prisma as any).buxTrip.findMany({ where: { orgId, invoiceId: { in: ids } }, select: { invoiceId: true, didoxStatus: true, didoxLookedAt: true } }) : []
+    const tripMap = new Map<string, number>()
+    const groupMap = new Map<string, string[]>()
+    for (const t of tripRows) {
+      tripMap.set(t.invoiceId, (tripMap.get(t.invoiceId) || 0) + 1)
+      groupMap.set(t.invoiceId, [...(groupMap.get(t.invoiceId) || []), ttyGroup(ttyState(t))])
+    }
     const summary = { pending: 0, written: 0, pendingTons: 0, writtenTons: 0 }
     for (const c of counts) {
       if (c.written) { summary.written = c._count._all; summary.writtenTons = num(c._sum.quantity) }
       else { summary.pending = c._count._all; summary.pendingTons = num(c._sum.quantity) }
     }
-    res.json({ success: true, data: rows.map((r: any) => serializeInvoice(r, (tripMap.get(r.id) as number) || 0)), total, summary })
+    res.json({ success: true, data: rows.map((r: any) => ({ ...serializeInvoice(r, tripMap.get(r.id) || 0), didox: invoiceDidox(groupMap.get(r.id) || []) })), total, summary })
   } catch (err) { next(err) }
 }
 

@@ -4177,6 +4177,7 @@ model BuxEttnBatch {
   invoiceCount  Int
   tripCount     Int
   totalTons     Decimal  @db.Decimal(14, 3)
+  kind          String   @default("main") // main | retry (qayta yuborish fayli)
   createdById   String?
   createdByName String?
   createdAt     DateTime @default(now())
@@ -4202,11 +4203,26 @@ model BuxTrip {
   lateDays      Int      @default(0) // faktura TTY'ga necha kun kech tushdi (chegaradan oshganda), aks holda 0
   didoxStatus   String? // Didox bilan solishtirish: sent | draft | rejected; null — Didox'da hali topilmagan
   didoxCheckedAt DateTime?
+  didoxLookedAt DateTime? // Didox ro'yxati shu TTY sanasini qamragan payt (topilmagan bo'lsa — "o'tmagan")
+  didoxSource   String? // auto | manual
+  didoxNote     String?
+  didoxMarkedByName String?
+  didoxMarkedAt DateTime?
+  attempts      Int      @default(1) // nechanchi yuborish (qayta yuborishda +1)
+  retryBatchId  String? // oxirgi qayta yuborish fayli
+  retriedAt     DateTime?
+  // Tushirish manzili (qayta yuborish faylini hozirgi ma'lumot bilan qurish uchun)
+  addrOblast    String?
+  addrRayon     String?
+  addrStreet    String?
+  addrHouse     String?
+  addrText      String?
   createdByName String?
   createdAt     DateTime @default(now())
 
   @@index([orgId, date])
   @@index([invoiceId])
   @@index([batchId])
+  @@index([retryBatchId])
   @@map("bux_trips")
 }

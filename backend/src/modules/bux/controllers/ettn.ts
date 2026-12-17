@@ -8,7 +8,8 @@ import { BuxError, handleBuxError, num, uzToday, DAY_RE } from '../lib/buxCommon
 import { bulkAutoDispatch, isAvailable } from '../lib/splitter'
 import { validateAllocations, EttnAllocation, isoDate } from '../lib/ettnRows'
 import { buildDidoxRows, validateDidox, DidoxSettings } from '../lib/didoxRows'
-import { writeDidoxWorkbook } from './didoxCheck'
+import { writeDidoxWorkbook, batchTripWhere } from './didoxCheck'
+import { ttyState, ttyGroup, waitingDays } from '../lib/ttyControl'
 import { planTtnDate, checkTtnDate, DEFAULT_BACKDATE_DAYS } from '../lib/ttnDate'
 import { buildReport, PACKAGING_LABEL } from '../lib/ttnReport'
 import { Packaging } from '../lib/cargoType'
@@ -232,6 +233,11 @@ export async function generateEttn(req: BuxRequest, res: Response, next: NextFun
     if (partial.length && !req.body?.confirmPartial) {
       res.status(409).json({ success: false, code: 'PARTIAL', error: "Ba'zi fakturalar to'liq taqsimlanmagan", details: partial }); return
     }
+    // Didox'da yuborilgan TTY'si bor faktura qayta yozilmaydi — o'sha raqamlar Didox'da ikki marta bo'lib qoladi
+    const sentOld = await (prisma as any).buxTrip.findMany({ where: { orgId, invoiceId: { in: ids }, didoxStatus: 'sent' }, select: { ttnNumber: true } })
+    if (sentOld.length) {
+      res.status(409).json({ success: false, error: `Bu fakturalarning TTY'lari Didox'da yuborilgan (${sentOld.slice(0, 10).map((t: any) => t.ttnNumber).join(', ')}${sentOld.length > 10 ? '…' : ''}) — qayta yozib bo'lmaydi. Muammoli TTY'larni "TTY nazorati"da qayta yuboring` }); return
+    }
     const already = invoices.filter((i: any) => i.written).map((i: any) => `№ ${i.invoiceNumber}`)
     if (already.length && !req.body?.confirmRewrite) {
       res.status(409).json({ success: false, code: 'ALREADY_WRITTEN', error: 'Bu fakturalarga TTN avval yozilgan — qayta yozilsa eski reyslar almashtiriladi', details: already }); return
@@ -261,6 +267,9 @@ export async function generateEttn(req: BuxRequest, res: Response, next: NextFun
             orgId, batchId: b.id, date: ttnDates[inv.id].date, lateDays: ttnDates[inv.id].lateDays, invoiceId: inv.id, invoiceNumber: inv.invoiceNumber, ttnNumber: built.ttnNumbers[i],
             buyerTin: inv.buyerTin, buyerName: inv.buyerName, packaging: a.packaging, vehicleId: v.id, plateNumber: v.plateNumber,
             quantity: a.quantity, createdByName: userName,
+            // Tushirish manzili — qayta yuborish faylini hozirgi ma'lumot bilan qurish uchun
+            addrOblast: a.address.oblastCode, addrRayon: a.address.rayonCode, addrStreet: a.address.street || null,
+            addrHouse: a.address.house || null, addrText: a.address.addressText || null,
           }
         }),
       })
@@ -294,20 +303,25 @@ export async function listBatches(req: BuxRequest, res: Response, next: NextFunc
   try {
     const rows = await (prisma as any).buxEttnBatch.findMany({
       where: { orgId: req.buxUser!.orgId }, orderBy: { createdAt: 'desc' }, take: 200,
-      select: { id: true, fileName: true, invoiceCount: true, tripCount: true, totalTons: true, createdByName: true, createdAt: true },
+      select: { id: true, kind: true, fileName: true, invoiceCount: true, tripCount: true, totalTons: true, createdByName: true, createdAt: true },
     })
     // Didox bilan solishtirish holati: nechta TTY Didox'da tasdiqlangan
-    const groups = rows.length ? await (prisma as any).buxTrip.groupBy({
-      by: ['batchId', 'didoxStatus'], where: { orgId: req.buxUser!.orgId, batchId: { in: rows.map((r: any) => r.id) } }, _count: { _all: true },
+    const ids = rows.map((r: any) => r.id)
+    const tripRows = ids.length ? await (prisma as any).buxTrip.findMany({
+      where: { orgId: req.buxUser!.orgId, OR: [{ batchId: { in: ids } }, { retryBatchId: { in: ids } }] },
+      select: { batchId: true, retryBatchId: true, didoxStatus: true, didoxLookedAt: true },
     }) : []
-    const didox = new Map<string, { sent: number; checked: boolean }>()
-    for (const g of groups) {
-      const d = didox.get(g.batchId) || { sent: 0, checked: false }
-      if (g.didoxStatus) d.checked = true
-      if (g.didoxStatus === 'sent') d.sent += g._count._all
-      didox.set(g.batchId, d)
+    const didox = new Map<string, { sent: number; checked: boolean; problem: number }>()
+    const add = (id: string, t: any) => {
+      const d = didox.get(id) || { sent: 0, checked: false, problem: 0 }
+      if (t.didoxStatus || t.didoxLookedAt) d.checked = true
+      const st = ttyState(t)
+      if (st === 'sent') d.sent++
+      if (ttyGroup(st) === 'problem') d.problem++
+      didox.set(id, d)
     }
-    res.json({ success: true, data: rows.map((r: any) => ({ ...r, totalTons: num(r.totalTons), didoxSent: didox.get(r.id)?.sent ?? 0, didoxChecked: didox.get(r.id)?.checked ?? false })) })
+    for (const t of tripRows) { add(t.batchId, t); if (t.retryBatchId) add(t.retryBatchId, t) }
+    res.json({ success: true, data: rows.map((r: any) => ({ ...r, totalTons: num(r.totalTons), didoxSent: didox.get(r.id)?.sent ?? 0, didoxProblem: didox.get(r.id)?.problem ?? 0, didoxChecked: didox.get(r.id)?.checked ?? false })) })
   } catch (err) { next(err) }
 }
 
@@ -316,11 +330,11 @@ export async function getBatch(req: BuxRequest, res: Response, next: NextFunctio
     const { orgId } = req.buxUser!
     const b = await (prisma as any).buxEttnBatch.findFirst({
       where: { id: req.params.id, orgId },
-      select: { id: true, fileName: true, invoiceCount: true, tripCount: true, totalTons: true, createdByName: true, createdAt: true },
+      select: { id: true, kind: true, fileName: true, invoiceCount: true, tripCount: true, totalTons: true, createdByName: true, createdAt: true },
     })
     if (!b) throw new BuxError('Fayl topilmadi', 404)
-    const trips = await (prisma as any).buxTrip.findMany({ where: { orgId, batchId: b.id }, orderBy: [{ invoiceNumber: 'asc' }, { ttnNumber: 'asc' }] })
-    res.json({ success: true, data: { ...b, totalTons: num(b.totalTons), trips: trips.map((t: any) => ({ ...t, quantity: num(t.quantity) })) } })
+    const trips = await (prisma as any).buxTrip.findMany({ where: batchTripWhere(orgId, b), orderBy: [{ invoiceNumber: 'asc' }, { ttnNumber: 'asc' }] })
+    res.json({ success: true, data: { ...b, totalTons: num(b.totalTons), trips: trips.map((t: any) => ({ ...t, quantity: num(t.quantity), state: ttyState(t) })) } })
   } catch (err) { if (!handleBuxError(err, res)) next(err) }
 }
 
@@ -341,8 +355,19 @@ export async function downloadBatch(req: BuxRequest, res: Response, next: NextFu
 export async function cancelBatch(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
   try {
     const { orgId } = req.buxUser!
-    const b = await (prisma as any).buxEttnBatch.findFirst({ where: { id: req.params.id, orgId }, select: { id: true } })
+    const b = await (prisma as any).buxEttnBatch.findFirst({ where: { id: req.params.id, orgId }, select: { id: true, kind: true } })
     if (!b) throw new BuxError('Fayl topilmadi', 404)
+    if (b.kind === 'retry') {
+      // Qayta yuborish fayli — TTY'lar o'chmaydi, faqat shu faylga bog'lanish olib tashlanadi
+      await prisma.$transaction([
+        (prisma as any).buxTrip.updateMany({ where: { orgId, retryBatchId: b.id }, data: { retryBatchId: null } }),
+        (prisma as any).buxEttnBatch.delete({ where: { id: b.id } }),
+      ])
+      res.json({ success: true, message: "Qayta yuborish fayli o'chirildi (TTY'lar TTY nazoratida qoldi)" })
+      return
+    }
+    const sentCount = await (prisma as any).buxTrip.count({ where: { orgId, batchId: b.id, didoxStatus: 'sent' } })
+    if (sentCount) throw new BuxError(`Bu fayldagi ${sentCount} ta TTY Didox'da yuborilgan — faylni butunlay bekor qilib bo'lmaydi. Kerakli TTY'larni "TTY nazorati"da alohida bekor qiling`, 409)
     await prisma.$transaction(async (tx: any) => {
       const trips = await tx.buxTrip.findMany({ where: { orgId, batchId: b.id }, select: { invoiceId: true } })
       const invIds = [...new Set(trips.map((t: any) => t.invoiceId))] as string[]
@@ -429,6 +454,17 @@ export async function getDashboard(req: BuxRequest, res: Response, next: NextFun
       (prisma as any).buxEttnBatch.findMany({ where: { orgId }, orderBy: { createdAt: 'desc' }, take: 5, select: { id: true, fileName: true, tripCount: true, totalTons: true, createdByName: true, createdAt: true } }),
       (prisma as any).buxCustomer.count({ where: { orgId } }),
     ])
+    // TTY nazorati: Didox'dan o'tmagan / uzoq tasdiqlanmagan TTY'lar
+    const openTrips = await (prisma as any).buxTrip.findMany({
+      where: { orgId, OR: [{ didoxStatus: null }, { didoxStatus: { not: 'sent' } }] },
+      select: { didoxStatus: true, didoxLookedAt: true, createdAt: true, retriedAt: true },
+    })
+    const tty = { problem: 0, waiting: 0, waitingOld: 0 }
+    for (const t of openTrips) {
+      const g = ttyGroup(ttyState(t))
+      if (g === 'problem') tty.problem++
+      else if (g === 'waiting') { tty.waiting++; if (waitingDays(t, today) >= 3) tty.waitingOld++ }
+    }
     const days: { date: string; trips: number; tons: number }[] = []
     for (let i = 13; i >= 0; i--) days.push({ date: uzToday(new Date(Date.now() - i * 86400_000)), trips: 0, tons: 0 })
     const dayMap = new Map(days.map(d => [d.date, d]))
@@ -449,6 +485,7 @@ export async function getDashboard(req: BuxRequest, res: Response, next: NextFun
         month: { trips: monthTrips._count._all, tons: num(monthTrips._sum.quantity) },
         fleet: { total: vehicles.length, available, repair: vehicles.filter((v: any) => v.isActive && v.pausedUntil && v.pausedUntil >= today).length },
         customers,
+        tty,
         days,
         recentBatches: batches.map((b: any) => ({ ...b, totalTons: num(b.totalTons) })),
       },

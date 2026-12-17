@@ -14,6 +14,8 @@ export interface RowResult { row: number; number: string; kind: RowKind; reason?
 export interface ReconColumns { number: number; date: number | null; sender: number | null; buyer: number | null; status: number | null; headerRow: number | null }
 export interface ReconResult {
   columns: ReconColumns
+  /** Ro'yxat qamragan davr (sana ustunidagi eng kichik/katta sana) — shu oraliqdagi topilmagan TTY "o'tmagan" hisoblanadi */
+  coverage: { from: string; to: string } | null
   rows: RowResult[]
   trips: Record<string, TripState>
   duplicates: string[]
@@ -169,7 +171,12 @@ export function reconcileDidox(rows: Cell[][], trips: ReconTrip[], companyTin: s
   const duplicates = trips.filter(t => (sentRows.get(t.id) || 0) > Math.max(1, t.itemRows || 1)).map(t => t.ttnNumber)
   if (duplicates.length) warnings.push(`${duplicates.length} ta TTY Didox ro'yxatida bir necha marta uchradi — ikki marta yuborilgan bo'lishi mumkin`)
 
-  return { columns: { number: N, date: D, sender: S, buyer: B, status: ST, headerRow }, rows: out, trips: state, duplicates, warnings }
+  // Davr — faqat BIZNING TTY'larimizga mos kelgan qatorlar sanasidan (arxivdagi eski/begona hujjat davrni cho'zmasin)
+  let coverage: { from: string; to: string } | null = null
+  const tripDate = new Map(trips.map(t => [t.id, t.date]))
+  const ds = out.filter(x => x.tripId).map(x => tripDate.get(x.tripId!)!).filter(Boolean).sort()
+  if (ds.length) coverage = { from: ds[0], to: ds[ds.length - 1] }
+  return { columns: { number: N, date: D, sender: S, buyer: B, status: ST, headerRow }, coverage, rows: out, trips: state, duplicates, warnings }
 }
 
 // ── Didox hujjatlar arxivi (zip) — har TTY'ning rasmiy JSON'i (Roaming waybill) ──
@@ -210,8 +217,10 @@ export function mergeRecon(parts: ReconResult[]): ReconResult {
   const rank: Record<TripState, number> = { missing: 0, rejected: 1, draft: 2, sent: 3 }
   const trips: Record<string, TripState> = {}
   for (const p of parts) for (const [id, st] of Object.entries(p.trips)) if (!trips[id] || rank[st] > rank[trips[id]]) trips[id] = st
+  const cov = parts.map(p => p.coverage).filter(Boolean) as { from: string; to: string }[]
   return {
     columns: parts[0].columns,
+    coverage: cov.length ? { from: cov.map(c => c.from).sort()[0], to: cov.map(c => c.to).sort().reverse()[0] } : null,
     rows: parts.flatMap(p => p.rows),
     trips,
     duplicates: [...new Set(parts.flatMap(p => p.duplicates))],

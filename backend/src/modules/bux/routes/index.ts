@@ -13,7 +13,8 @@ import { listInvoices, uploadInvoices, createInvoice, updateInvoice, setPackagin
 import {
   planEttn, generateEttn, listBatches, getBatch, downloadBatch, cancelBatch, getReport, exportReportXlsx, getDashboard,
 } from '../controllers/ettn'
-import { didoxCheck, downloadMissing } from '../controllers/didoxCheck'
+import { didoxCheck } from '../controllers/didoxCheck'
+import { listTty, checkAllTty, retryTty, markTty, cancelTty, exportTty } from '../controllers/ttyControl'
 import { elexStatus, createElexToken, revokeElexToken } from '../controllers/elex'
 
 const router = Router()
@@ -55,7 +56,13 @@ router.get('/ettn/batches/:id', view, getBatch)
 router.get('/ettn/batches/:id/download', view, downloadBatch)
 router.post('/ettn/batches/:id/cancel', manage, cancelBatch)
 router.post('/ettn/batches/:id/didox-check', manage, xlsxUpload.array('files', 10), didoxCheck)
-router.get('/ettn/batches/:id/missing', view, downloadMissing)
+// ── TTY nazorati (barcha fayllar bo'yicha Didox holati) ──
+router.get('/tty', view, listTty)
+router.get('/tty/export', view, exportTty)
+router.post('/tty/didox-check', manage, xlsxUpload.array('files', 10), checkAllTty)
+router.post('/tty/retry', manage, retryTty)
+router.post('/tty/mark', manage, markTty)
+router.post('/tty/cancel', manage, cancelTty)
 router.get('/ettn/report', view, getReport)
 router.get('/ettn/report/xlsx', view, exportReportXlsx)
 

@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import {
   FileText, UploadCloud, Plus, Search, Sparkles, CheckCircle2, Clock, MoreHorizontal, Pencil, Trash2, RotateCcw, Check,
-  FileWarning, Copy, X, Loader2, ExternalLink, PenLine,
+  FileWarning, Copy, X, Loader2, ExternalLink, PenLine, AlertTriangle,
 } from 'lucide-react'
 import buxApi, { errMsg } from '../lib/buxApi'
 import { fmtDay, tons, money, PACKAGING } from '../lib/format'
@@ -17,19 +17,26 @@ interface Invoice {
   id: string; source: string; invoiceNumber: string; invoiceDate: string; buyerTin: string; buyerName: string
   contractNumber: string | null; contractDate: string | null; quantity: number; totalSum: number; written: boolean; writtenAt: string | null
   fileName: string | null; tripCount: number; groups: { packaging: string; quantity: number }[]; items: any[]; packaging: string | null
+  didox?: 'problem' | 'waiting' | 'sent' | null
 }
 interface ListRes { data: Invoice[]; total: number; summary: { pending: number; written: number; pendingTons: number; writtenTons: number } }
 interface FailedFile { fileName: string; reason: string; partial?: any; pdf?: string }
 interface UploadRes { added: any[]; pending: any[]; written: any[]; duplicates: number; failed: FailedFile[] }
+
+const DIDOX_INV = {
+  sent: { label: "Didox'da bor", cls: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },
+  waiting: { label: 'Didox tasdig\'i kutilmoqda', cls: 'bg-sky-50 text-sky-700 ring-sky-200' },
+  problem: { label: "Didox: muammo", cls: 'bg-rose-50 text-rose-700 ring-rose-200' },
+}
 
 export default function InvoicesPage() {
   const qc = useQueryClient()
   const can = useBuxCan()
   const manage = can('ettn.manage')
   const [params, setParams] = useSearchParams()
-  const [status, setStatus] = useState<'pending' | 'written' | 'all'>((params.get('status') as any) || 'pending')
-  const [q, setQ] = useState('')
-  const [debounced, setDebounced] = useState('')
+  const [status, setStatus] = useState<'pending' | 'written' | 'problem' | 'all'>((params.get('status') as any) || 'pending')
+  const [q, setQ] = useState(params.get('q') || '')
+  const [debounced, setDebounced] = useState(params.get('q') || '')
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [dispatchIds, setDispatchIds] = useState<string[] | null>(null)
   const [form, setForm] = useState<{ invoice?: Invoice } | null>(null)
@@ -48,7 +55,7 @@ export default function InvoicesPage() {
 
   const { data, isLoading } = useQuery<ListRes>({
     queryKey: ['bux', 'invoices', status, debounced],
-    queryFn: async () => (await buxApi.get('/invoices', { params: { status, q: debounced || undefined, limit: 500 } })).data,
+    queryFn: async () => (await buxApi.get('/invoices', { params: { status: status === 'problem' ? 'all' : status, didox: status === 'problem' ? 'problem' : undefined, q: debounced || undefined, limit: 500 } })).data,
   })
   const rows = data?.data || []
   const sel = useMemo(() => rows.filter(r => selected.has(r.id)), [rows, selected])
@@ -119,6 +126,7 @@ export default function InvoicesPage() {
           <Segmented value={status} onChange={setStatus} options={[
             { value: 'pending', label: <span className="inline-flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" /> Kutilmoqda <span className="text-xs text-slate-400 tabular-nums">{data?.summary.pending ?? ''}</span></span> },
             { value: 'written', label: <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5" /> Yozilgan <span className="text-xs text-slate-400 tabular-nums">{data?.summary.written ?? ''}</span></span> },
+            { value: 'problem', label: <span className="inline-flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5 text-rose-500" /> Didox muammo</span> },
             { value: 'all', label: 'Hammasi' },
           ]} />
           <div className="relative md:w-80">
@@ -162,7 +170,10 @@ export default function InvoicesPage() {
                     </td>
                     <td>
                       {r.written
-                        ? <Badge className="bg-emerald-50 text-emerald-700 ring-emerald-200"><Check className="w-3 h-3" /> Yozildi{r.tripCount ? ` · ${r.tripCount} reys` : ''}</Badge>
+                        ? <div className="space-y-1">
+                            <Badge className="bg-emerald-50 text-emerald-700 ring-emerald-200"><Check className="w-3 h-3" /> Yozildi{r.tripCount ? ` · ${r.tripCount} reys` : ''}</Badge>
+                            {r.didox && <div><Badge className={DIDOX_INV[r.didox].cls}>{DIDOX_INV[r.didox].label}</Badge></div>}
+                          </div>
                         : <Badge className="bg-amber-50 text-amber-700 ring-amber-200"><Clock className="w-3 h-3" /> Kutilmoqda</Badge>}
                     </td>
                     <td onClick={e => e.stopPropagation()} className="relative">

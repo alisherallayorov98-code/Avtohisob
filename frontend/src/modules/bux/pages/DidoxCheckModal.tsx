@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { Upload, Download, CheckCircle2, XCircle, AlertTriangle, FileSpreadsheet } from 'lucide-react'
-import buxApi, { downloadFile, errMsg, errorText } from '../lib/buxApi'
+import { useNavigate } from 'react-router-dom'
+import { Upload, RefreshCw, CheckCircle2, XCircle, AlertTriangle, FileSpreadsheet, ShieldCheck } from 'lucide-react'
+import buxApi, { errMsg } from '../lib/buxApi'
+import { RetryDialog } from './TtyPage'
 import { fmtDay, tons } from '../lib/format'
 import { Modal, Button, Badge, Plate, cx } from '../ui/kit'
 
@@ -10,7 +12,8 @@ interface TripView { id: string; ttnNumber: string; date: string; buyerName: str
 interface RowView { row: number; number: string; reason?: string }
 interface Result {
   total: number
-  counts: { sent: number; missing: number; draft: number; rejected: number; foreign: number; suspect: number; duplicates: number }
+  counts: { sent: number; missing: number; draft: number; rejected: number; waiting: number; foreign: number; suspect: number; duplicates: number }
+  coverage: { from: string; to: string } | null
   newlySent: number
   missing: TripView[]; draft: TripView[]; rejected: TripView[]
   suspect: RowView[]; foreign: RowView[]; duplicates: string[]; warnings: string[]; fileRows: number; archiveDocs?: number; skippedDocs?: number
@@ -22,8 +25,10 @@ type Tab = 'missing' | 'other' | 'ignored'
  * Didox bilan solishtirish: Didox'dan yuklab olingan "yuborilgan TTY" ro'yxati shu fayl reyslari bilan solishtiriladi.
  * Begona (boshqa korxona / bu faylda yo'q raqam) va shubhali (raqam mos, sana yoki xaridor boshqa) qatorlar hech narsaga ta'sir qilmaydi.
  */
-export default function DidoxCheckModal({ batch, onClose }: { batch: { id: string; fileName: string; tripCount: number }; onClose: () => void }) {
+export default function DidoxCheckModal({ batch, onClose }: { batch?: { id: string; fileName: string; tripCount: number }; onClose: () => void }) {
   const qc = useQueryClient()
+  const nav = useNavigate()
+  const [retry, setRetry] = useState<string[] | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [res, setRes] = useState<Result | null>(null)
@@ -35,7 +40,7 @@ export default function DidoxCheckModal({ batch, onClose }: { batch: { id: strin
     for (const f of Array.from(files)) fd.append('files', f)
     setBusy(true)
     try {
-      const r = await buxApi.post(`/ettn/batches/${batch.id}/didox-check`, fd, { timeout: 300000 })
+      const r = await buxApi.post(batch ? `/ettn/batches/${batch.id}/didox-check` : '/tty/didox-check', fd, { timeout: 300000 })
       const d: Result = r.data.data
       setRes(d)
       setTab(d.counts.missing ? 'missing' : d.counts.draft + d.counts.rejected ? 'other' : 'ignored')
@@ -45,18 +50,15 @@ export default function DidoxCheckModal({ batch, onClose }: { batch: { id: strin
     } finally { setBusy(false); if (fileRef.current) fileRef.current.value = '' }
   }
 
-  async function downloadMissing() {
-    const name = `TTN_Didox_qayta_${res?.counts.missing ?? ''}reys.xlsx`
-    try { await downloadFile(`/ettn/batches/${batch.id}/missing`, name) } catch (e) { toast.error(await errorText(e)) }
-  }
 
   const c = res?.counts
   return (
-    <Modal open onClose={onClose} size="xl" title="Didox bilan solishtirish" subtitle={batch.fileName}
+    <Modal open onClose={onClose} size="xl" title="Didox bilan solishtirish" subtitle={batch ? batch.fileName : "Barcha fayllar — qaysi faylga tegishliligini sayt o'zi topadi"}
       footer={<>
         <Button variant="ghost" onClick={onClose}>Yopish</Button>
         <Button icon={<Upload className="w-4 h-4" />} loading={busy} onClick={() => fileRef.current?.click()}>{res ? 'Yana fayl yuklash' : 'Didox arxivi / ro\'yxatini yuklash'}</Button>
-        {!!c?.missing && <Button variant="primary" icon={<Download className="w-4 h-4" />} onClick={downloadMissing}>O'tmay qolganlar Excel ({c.missing})</Button>}
+        {res && <Button icon={<ShieldCheck className="w-4 h-4" />} onClick={() => { onClose(); nav(`/bux/ettn/tty?group=problem${batch ? `&batch=${batch.id}` : ''}`) }}>TTY nazoratida ochish</Button>}
+        {!!c?.missing && <Button variant="primary" icon={<RefreshCw className="w-4 h-4" />} onClick={() => setRetry(res!.missing.map(m => m.id))}>O'tmaganlarni qayta yuborish ({c.missing})</Button>}
       </>}>
       <input ref={fileRef} type="file" multiple accept=".zip,.xlsx,.csv,application/zip" className="hidden" onChange={e => upload(e.target.files)} />
 
@@ -64,7 +66,8 @@ export default function DidoxCheckModal({ batch, onClose }: { batch: { id: strin
         <div className="text-sm text-slate-600 space-y-3">
           <p>Didox'dan yuklab olingan <b>hujjatlar arxivini (zip)</b> yoki yuborilgan TTY'lar ro'yxatini (Excel — xlsx/csv) shu yerga yuklang. Bir nechta fayl bo'lsa, hammasini birdan tanlang.</p>
           <ul className="list-disc pl-5 space-y-1 text-slate-500">
-            <li>Shu fayldagi <b>{batch.tripCount}</b> ta TTY raqami, sanasi va xaridor STIR'i bo'yicha solishtiriladi.</li>
+            <li>{batch ? <>Shu fayldagi <b>{batch.tripCount}</b> ta TTY</> : <>Barcha fayllardagi TTY'lar</>} raqami, sanasi va xaridor STIR'i bo'yicha solishtiriladi.</li>
+            <li>Arxiv qamragan kunlardagi topilmagan TTY — <b>o'tmay qolgan</b>; boshqa kunlardagilar “tasdiq kutilmoqda”ligicha qoladi.</li>
             <li>Arxivdagi hisob-faktura va boshqa hujjatlar o'tkazib yuboriladi — faqat TTY'lar olinadi.</li>
             <li>Boshqa korxonaning, eski yoki Didox'ning o'zida yaratilgan TTY'lar <b>hisobga olinmaydi</b> — alohida ko'rsatiladi.</li>
             <li>Natija saqlanadi: keyin yana ro'yxat yuklasangiz, ustiga qo'shiladi. Hech narsa o'chirilmaydi.</li>
@@ -78,13 +81,13 @@ export default function DidoxCheckModal({ batch, onClose }: { batch: { id: strin
       ) : (
         <div className="space-y-4">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <Box tone="slate" label="Jami TTY" value={res.total} hint="shu faylda" />
+            <Box tone="slate" label="Tekshirilgan TTY" value={res.total} hint={res.coverage ? `${fmtDay(res.coverage.from)} — ${fmtDay(res.coverage.to)}` : batch ? 'shu faylda' : ''} />
             <Box tone="emerald" label="Didox'da bor" value={c!.sent} hint={res.newlySent ? `+${res.newlySent} shu yuklashda` : undefined} />
             <Box tone={c!.missing ? 'rose' : 'emerald'} label="O'tmay qolgan" value={c!.missing} hint={c!.missing ? 'qayta yuborish kerak' : 'hammasi o\'tgan'} />
-            <Box tone="amber" label="Qoralama / rad" value={c!.draft + c!.rejected} hint="Didox'da tekshiring" />
+            <Box tone="amber" label="Qoralama / rad" value={c!.draft + c!.rejected} hint={c!.waiting ? `+ ${c!.waiting} ta arxiv davridan tashqarida` : "Didox'da tekshiring"} />
           </div>
-          <p className={cx('text-sm rounded-xl px-3 py-2 ring-1', c!.sent + c!.missing + c!.draft + c!.rejected === res.total ? 'bg-slate-50 ring-slate-200 text-slate-600' : 'bg-rose-50 ring-rose-200 text-rose-700')}>
-            Tekshiruv: {c!.sent} + {c!.missing} + {c!.draft + c!.rejected} = <b>{c!.sent + c!.missing + c!.draft + c!.rejected}</b> / {res.total} TTY.
+          <p className={cx('text-sm rounded-xl px-3 py-2 ring-1', c!.sent + c!.missing + c!.draft + c!.rejected + c!.waiting === res.total ? 'bg-slate-50 ring-slate-200 text-slate-600' : 'bg-rose-50 ring-rose-200 text-rose-700')}>
+            Tekshiruv: {c!.sent} yuborilgan + {c!.missing} o'tmagan + {c!.draft + c!.rejected} qoralama/rad{c!.waiting ? ` + ${c!.waiting} kutilmoqda` : ''} = <b>{c!.sent + c!.missing + c!.draft + c!.rejected + c!.waiting}</b> / {res.total} TTY.
             {res.archiveDocs ? <>Arxivda {res.archiveDocs} ta TTY{res.skippedDocs ? ` (+${res.skippedDocs} ta boshqa hujjat o'tkazildi)` : ''}; </> : <>Ro'yxatda {res.fileRows} qator; </>}
             {c!.foreign} ta begona va {c!.suspect} ta shubhali hisobga olinmadi.
           </p>
@@ -116,6 +119,7 @@ export default function DidoxCheckModal({ batch, onClose }: { batch: { id: strin
           ) : <p className="text-sm text-slate-500 py-4 flex items-center gap-2"><XCircle className="w-4 h-4" />Begona qator yo'q — ro'yxat toza.</p>)}
         </div>
       )}
+      {retry && <RetryDialog ids={retry} onClose={() => setRetry(null)} onDone={() => { setRetry(null); qc.invalidateQueries({ queryKey: ['bux'] }) }} />}
     </Modal>
   )
 }

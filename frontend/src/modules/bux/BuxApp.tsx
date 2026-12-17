@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { Routes, Route, NavLink, useNavigate, Navigate, Link } from 'react-router-dom'
 import {
   Calculator, LayoutDashboard, FileText, Truck, Users, BarChart3, FolderArchive, Settings, UserCog,
-  LogOut, Menu, X, Lock, ArrowLeft, CalendarDays,
+  LogOut, Menu, X, Lock, ArrowLeft, CalendarDays, ShieldCheck,
 } from 'lucide-react'
 import { useBuxAuthStore } from './stores/buxAuthStore'
 import { useAuthStore } from '../../stores/authStore'
@@ -14,6 +14,7 @@ import VehiclesPage from './pages/VehiclesPage'
 import CustomersPage from './pages/CustomersPage'
 import ReportPage from './pages/ReportPage'
 import BatchesPage from './pages/BatchesPage'
+import TtyPage from './pages/TtyPage'
 import SettingsPage from './pages/SettingsPage'
 import UsersPage from './pages/UsersPage'
 import './ui/bux.css'
@@ -35,6 +36,7 @@ const NAV = [
       { to: '/bux', end: true, label: 'Bosh sahifa', icon: LayoutDashboard, cap: 'ettn.view' },
       { to: '/bux/ettn/fakturalar', label: 'Hisob-fakturalar', icon: FileText, cap: 'ettn.view' },
       { to: '/bux/ettn/fayllar', label: 'Yaratilgan fayllar', icon: FolderArchive, cap: 'ettn.view' },
+      { to: '/bux/ettn/tty', label: 'TTY nazorati', icon: ShieldCheck, cap: 'ettn.view' },
       { to: '/bux/ettn/hisobot', label: 'Reyslar hisoboti', icon: BarChart3, cap: 'ettn.view' },
       { to: '/bux/ettn/mashinalar', label: 'Mashinalar', icon: Truck, cap: 'ettn.view' },
       { to: '/bux/ettn/mijozlar', label: 'Mijozlar', icon: Users, cap: 'ettn.view' },
@@ -160,6 +162,7 @@ export default function BuxApp() {
               <Route index element={guard('ettn.view', <DashboardPage />)} />
               <Route path="ettn/fakturalar" element={guard('ettn.view', <InvoicesPage />)} />
               <Route path="ettn/fayllar" element={guard('ettn.view', <BatchesPage />)} />
+              <Route path="ettn/tty" element={guard('ettn.view', <TtyPage />)} />
               <Route path="ettn/hisobot" element={guard('ettn.view', <ReportPage />)} />
               <Route path="ettn/mashinalar" element={guard('ettn.view', <VehiclesPage />)} />
               <Route path="ettn/mijozlar" element={guard('ettn.view', <CustomersPage />)} />

@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { Truck, Plus, Download, Pencil, Trash2, Wrench, UserRound, AlertTriangle, Search, Building2, Container } from 'lucide-react'
@@ -27,6 +28,15 @@ export default function VehiclesPage() {
   const [q, setQ] = useState('')
   const today = uzToday()
   const { data = [], isLoading } = useQuery<Vehicle[]>({ queryKey: ['bux', 'vehicles'], queryFn: async () => (await buxApi.get('/vehicles')).data.data })
+  // TTY nazoratidan "Mashinani tuzatish" — ?edit=<id> bilan to'g'ridan-to'g'ri tahrirlash oynasi
+  const [params, setParams] = useSearchParams()
+  useEffect(() => {
+    const id = params.get('edit')
+    if (!id || !data.length) return
+    const v = data.find(x => x.id === id)
+    if (v) setEdit(v)
+    setParams({}, { replace: true })
+  }, [data, params]) // eslint-disable-line
   const list = useMemo(() => {
     const s = q.trim().toLowerCase().replace(/\s+/g, '')
     return s ? data.filter(v => [v.plateNumber, v.driverName, v.vehicleModel].some(x => String(x || '').toLowerCase().replace(/\s+/g, '').includes(s))) : data

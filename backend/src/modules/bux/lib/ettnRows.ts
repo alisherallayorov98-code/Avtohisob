@@ -21,7 +21,7 @@ export interface EttnVehicle {
   vehicleModel?: string | null; trailerModel?: string | null; carrierTin?: string | null; customerTin?: string | null
 }
 export interface UnloadingAddress { oblastCode?: string | null; rayonCode?: string | null; addressText?: string | null; street?: string | null; house?: string | null }
-export interface EttnAllocation { invoice: EttnInvoice; vehicle: EttnVehicle; quantity: number; packaging: Packaging; address: UnloadingAddress; /** TTY sanasi 'YYYY-MM-DD' (yo'q bo'lsa faktura sanasi) */ ttnDate?: string | null }
+export interface EttnAllocation { invoice: EttnInvoice; vehicle: EttnVehicle; quantity: number; packaging: Packaging; address: UnloadingAddress; /** TTY sanasi 'YYYY-MM-DD' (yo'q bo'lsa faktura sanasi) */ ttnDate?: string | null; /** qayta yuborishda — asl TTY raqami (o'zgarmaydi) */ ttnNumber?: string | null }
 
 export const DEFAULT_MXIK = '02523002001236004'
 
