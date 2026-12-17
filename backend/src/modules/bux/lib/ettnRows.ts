@@ -15,6 +15,8 @@ export interface EttnInvoice {
   quantity: number
   packaging?: string | null
   items: EttnItem[]
+  /** Didox'da band TTY raqamlari (qo'lda yaratilgan) — yangi raqam ular bilan to'qnashmaydi */
+  usedTtyNumbers?: string[] | null
 }
 export interface EttnVehicle {
   plateNumber: string; trailerPlate?: string | null; driverPinfl?: string | null; ownerType?: string | null

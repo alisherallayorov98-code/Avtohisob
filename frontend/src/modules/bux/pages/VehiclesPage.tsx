@@ -13,6 +13,7 @@ export interface Vehicle {
   driverName: string | null; driverPinfl: string | null; driverPhone: string | null; maxCapacity: number; maxDailyTrips: number
   cargoType: string; ownerType: string; customerTin: string | null; carrierName: string | null; carrierTin: string | null
   isActive: boolean; pausedUntil: string | null; sourceVehicleId: string | null
+  didoxBlocked?: string | null; didoxBlockedAt?: string | null
 }
 
 const CARGO_BADGE: Record<string, string> = {
@@ -41,7 +42,11 @@ export default function VehiclesPage() {
     const s = q.trim().toLowerCase().replace(/\s+/g, '')
     return s ? data.filter(v => [v.plateNumber, v.driverName, v.vehicleModel].some(x => String(x || '').toLowerCase().replace(/\s+/g, '').includes(s))) : data
   }, [data, q])
-  const ready = data.filter(v => v.isActive && !(v.pausedUntil && v.pausedUntil >= today))
+  const ready = data.filter(v => v.isActive && !v.didoxBlocked && !(v.pausedUntil && v.pausedUntil >= today))
+  async function clearBlock(v: Vehicle) {
+    try { await buxApi.put(`/vehicles/${v.id}`, { clearDidoxBlock: true }); toast.success(`${v.plateNumber} yana taqsimotda`); qc.invalidateQueries({ queryKey: ['bux'] }) }
+    catch (err) { toast.error(errMsg(err)) }
+  }
   const totalCap = ready.reduce((s, v) => s + v.maxCapacity * v.maxDailyTrips, 0)
 
   async function doDelete() {
@@ -94,6 +99,13 @@ export default function VehiclesPage() {
                     {repair && <Badge className="bg-rose-50 text-rose-700 ring-rose-200"><Wrench className="w-3 h-3" /> Ta'mirda: {fmtDay(v.pausedUntil)} gacha</Badge>}
                     {!v.isActive && <Badge>Faol emas</Badge>}
                   </div>
+                  {v.didoxBlocked && (
+                    <div className="mt-2 rounded-xl bg-rose-50 ring-1 ring-rose-200 px-3 py-2 text-xs text-rose-800">
+                      <p><b>Didox rad etgan</b> — taqsimotga kirmaydi: {v.didoxBlocked}</p>
+                      <p className="text-rose-600 mt-0.5">Raqam/model/haydovchi/tashuvchini tuzatib saqlasangiz belgi o'zi olinadi.</p>
+                      {manage && <button className="mt-1 font-medium text-indigo-600 hover:text-indigo-800" onClick={() => clearBlock(v)}>Belgini olish (ma'lumot to'g'ri)</button>}
+                    </div>
+                  )}
                   {manage && (
                     <div className="mt-3 pt-3 border-t border-slate-100 flex justify-end gap-1 opacity-70 group-hover:opacity-100 transition-opacity">
                       <Button size="sm" variant="ghost" icon={<Pencil className="w-3.5 h-3.5" />} onClick={() => setEdit(v)}>Tahrirlash</Button>

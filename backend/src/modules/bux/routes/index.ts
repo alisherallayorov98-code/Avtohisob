@@ -16,6 +16,8 @@ import {
 import { didoxCheck } from '../controllers/didoxCheck'
 import { listTty, checkAllTty, retryTty, markTty, cancelTty, exportTty } from '../controllers/ttyControl'
 import { analyzeTty, setTtyError } from '../controllers/ttyAnalysis'
+import { reassignTty } from '../controllers/ttyReassign'
+import { exportInvoiceTty } from '../controllers/invoiceTty'
 import { elexStatus, createElexToken, revokeElexToken } from '../controllers/elex'
 
 const router = Router()
@@ -42,6 +44,7 @@ router.get('/dashboard', view, getDashboard)
 
 // ── Fakturalar ──
 router.get('/invoices', view, listInvoices)
+router.get('/invoices/tty-export', view, exportInvoiceTty)
 router.post('/invoices/upload', manage, pdfUpload.array('files', 100), uploadInvoices)
 router.post('/invoices', manage, createInvoice)
 router.put('/invoices/:id', manage, updateInvoice)
@@ -66,6 +69,7 @@ router.post('/tty/mark', manage, markTty)
 router.post('/tty/cancel', manage, cancelTty)
 router.get('/tty/analysis', view, analyzeTty)
 router.post('/tty/error', manage, setTtyError)
+router.post('/tty/reassign', manage, reassignTty)
 router.get('/ettn/report', view, getReport)
 router.get('/ettn/report/xlsx', view, exportReportXlsx)
 

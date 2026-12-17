@@ -193,6 +193,7 @@ export async function generateEttn(req: BuxRequest, res: Response, next: NextFun
         invoice: {
           id: inv.id, invoiceNumber: inv.invoiceNumber, invoiceDate: inv.invoiceDate, contractNumber: inv.contractNumber, contractDate: inv.contractDate,
           buyerTin: inv.buyerTin, quantity: num(inv.quantity), packaging: inv.packaging, items: inv.items || [],
+          usedTtyNumbers: Array.isArray(inv.ttyNumbers) ? inv.ttyNumbers : [],
         },
         vehicle: {
           plateNumber: v.plateNumber, trailerPlate: v.trailerPlate, driverPinfl: v.driverPinfl, ownerType: v.ownerType,
@@ -238,6 +239,17 @@ export async function generateEttn(req: BuxRequest, res: Response, next: NextFun
     const sentOld = await (prisma as any).buxTrip.findMany({ where: { orgId, invoiceId: { in: ids }, didoxStatus: 'sent' }, select: { ttnNumber: true } })
     if (sentOld.length) {
       res.status(409).json({ success: false, error: `Bu fakturalarning TTY'lari Didox'da yuborilgan (${sentOld.slice(0, 10).map((t: any) => t.ttnNumber).join(', ')}${sentOld.length > 10 ? '…' : ''}) — qayta yozib bo'lmaydi. Muammoli TTY'larni "TTY nazorati"da qayta yuboring` }); return
+    }
+    // Didox'ning o'zida yaratilgan TTY'lar (saytdagi reyslar emas): to'liq bo'lsa — qayta yozilmaydi, qisman — tasdiq bilan
+    const ownNums = new Set(((await (prisma as any).buxTrip.findMany({ where: { orgId, invoiceId: { in: ids } }, select: { ttnNumber: true } })) as any[]).map(t => String(t.ttnNumber)))
+    const didoxOnly = (i: any) => (Array.isArray(i.ttyNumbers) ? i.ttyNumbers as string[] : []).filter(n => !ownNums.has(String(n)))
+    const fullInDidox = invoices.filter((i: any) => i.ttyStatus === 'full' && didoxOnly(i).length)
+    if (fullInDidox.length) {
+      res.status(409).json({ success: false, error: `Bu fakturalarga Didox'da TTY to'liq yozilgan — qayta yozilmaydi: ${fullInDidox.slice(0, 10).map((i: any) => `№ ${i.invoiceNumber} (${didoxOnly(i).join(', ')})`).join('; ')}` }); return
+    }
+    const partInDidox = invoices.filter((i: any) => i.ttyStatus === 'partial' && didoxOnly(i).length)
+    if (partInDidox.length && !req.body?.confirmDidoxTty) {
+      res.status(409).json({ success: false, code: 'DIDOX_HAS_TTY', error: "Bu fakturalarga Didox'da qisman TTY bor — faqat qolgan miqdorni yozing (yangi TTY raqami ular bilan to'qnashmaydi)", details: partInDidox.map((i: any) => `№ ${i.invoiceNumber}: Didox'da ${num(i.ttyQty)} / ${num(i.quantity)} — ${didoxOnly(i).join(', ')}`) }); return
     }
     const already = invoices.filter((i: any) => i.written).map((i: any) => `№ ${i.invoiceNumber}`)
     if (already.length && !req.body?.confirmRewrite) {
@@ -456,7 +468,7 @@ export async function getDashboard(req: BuxRequest, res: Response, next: NextFun
     const monthStart = today.slice(0, 8) + '01'
     const [pending, vehicles, trips14, monthTrips, batches, customers] = await Promise.all([
       (prisma as any).buxInvoice.aggregate({ where: { orgId, written: false }, _count: { _all: true }, _sum: { quantity: true } }),
-      (prisma as any).buxVehicle.findMany({ where: { orgId }, select: { id: true, isActive: true, pausedUntil: true } }),
+      (prisma as any).buxVehicle.findMany({ where: { orgId }, select: { id: true, isActive: true, pausedUntil: true, didoxBlocked: true } }),
       (prisma as any).buxTrip.findMany({ where: { orgId, date: { gte: d14 < monthStart ? d14 : monthStart } }, select: { date: true, quantity: true, packaging: true, vehicleId: true } }),
       (prisma as any).buxTrip.aggregate({ where: { orgId, date: { gte: monthStart, lte: today } }, _count: { _all: true }, _sum: { quantity: true } }),
       (prisma as any).buxEttnBatch.findMany({ where: { orgId }, orderBy: { createdAt: 'desc' }, take: 5, select: { id: true, fileName: true, tripCount: true, totalTons: true, createdByName: true, createdAt: true } }),
@@ -472,6 +484,13 @@ export async function getDashboard(req: BuxRequest, res: Response, next: NextFun
       const g = ttyGroup(ttyState(t))
       if (g === 'problem') tty.problem++
       else if (g === 'waiting') { tty.waiting++; if (waitingDays(t, today) >= 3) tty.waitingOld++ }
+    }
+    // Faktura ↔ Didox TTY: TTY yozilmagan (saytda ham) va qisman yozilgan fakturalar
+    const noTty = await (prisma as any).buxInvoice.findMany({ where: { orgId, OR: [{ ttyStatus: 'none', written: false }, { ttyStatus: 'partial' }] }, select: { ttyStatus: true, invoiceDate: true } })
+    const invoiceTty = { none: 0, noneOld: 0, partial: 0 }
+    for (const i of noTty) {
+      if (i.ttyStatus === 'partial') invoiceTty.partial++
+      else { invoiceTty.none++; if (Math.round((Date.parse(today) - Date.parse(i.invoiceDate)) / 86400_000) >= 3) invoiceTty.noneOld++ }
     }
     const days: { date: string; trips: number; tons: number }[] = []
     for (let i = 13; i >= 0; i--) days.push({ date: uzToday(new Date(Date.now() - i * 86400_000)), trips: 0, tons: 0 })
@@ -491,9 +510,10 @@ export async function getDashboard(req: BuxRequest, res: Response, next: NextFun
         pending: { count: pending._count._all, tons: num(pending._sum.quantity) },
         todayStats: { trips: todayTrips, tons: todayTons, vehiclesBusy: busy.size },
         month: { trips: monthTrips._count._all, tons: num(monthTrips._sum.quantity) },
-        fleet: { total: vehicles.length, available, repair: vehicles.filter((v: any) => v.isActive && v.pausedUntil && v.pausedUntil >= today).length },
+        fleet: { total: vehicles.length, available, repair: vehicles.filter((v: any) => v.isActive && v.pausedUntil && v.pausedUntil >= today).length, didoxBlocked: vehicles.filter((v: any) => v.didoxBlocked).length },
         customers,
         tty,
+        invoiceTty,
         days,
         recentBatches: batches.map((b: any) => ({ ...b, totalTons: num(b.totalTons) })),
       },

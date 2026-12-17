@@ -1,0 +1,199 @@
+// Buxgalteriya / ETTN — "Qaysi fakturaga TTY yozilgan, qaysiga yo'q": Didox hujjatlar arxivi (fakturalar + TTY'lar)
+// ↔ saytdagi fakturalar. Arxivdagi saytda yo'q faktura avtomatik qo'shiladi; har fakturaga TTY qamrovi yoziladi.
+// Moslash — lib/invoiceTtyMatch.ts (pure). TTY nazorati (reyslar holati) bilan BIR yuklashda ishlaydi (checkAllTty).
+
+import { Response, NextFunction } from 'express'
+import ExcelJS from 'exceljs'
+import JSZip from 'jszip'
+import { prisma } from '../../../lib/prisma'
+import { BuxRequest } from '../middleware/buxAuth'
+import { handleBuxError, num, uzToday } from '../lib/buxCommon'
+import { parseRoamingFactura, RoamingInvoice } from '../lib/roamingFactura'
+import { parseWaybill, facturaWaybillIds, matchInvoiceTty, MWaybill, MInvoice, TtyCover } from '../lib/invoiceTtyMatch'
+import { upsertCustomer } from './customers'
+import { loadSettings, ensureUnitCodes } from './settings'
+
+const RANK: Record<string, number> = { none: 0, partial: 1, full: 2 }
+const MAX_DAYS = 10
+
+interface Docs { facturas: (RoamingInvoice & { waybillLocalIds: string[] })[]; waybills: MWaybill[]; skipped: number }
+
+/** Arxiv (zip ichida zip) → faktura va TTY JSON'lari; Excel/PDF o'tkaziladi */
+async function collectDocs(name: string, buf: Buffer, out: Docs, depth = 0): Promise<void> {
+  const low = name.toLowerCase()
+  if (low.endsWith('.zip') || buf.subarray(0, 2).toString() === 'PK' && !low.endsWith('.xlsx')) {
+    if (depth > 3) return
+    let zip: JSZip
+    try { zip = await JSZip.loadAsync(buf) } catch { return }
+    for (const e of Object.values(zip.files)) {
+      if (e.dir) continue
+      const n = e.name.toLowerCase()
+      if (n.endsWith('.zip') || n.endsWith('.json')) await collectDocs(e.name, await e.async('nodebuffer'), out, depth + 1)
+    }
+    return
+  }
+  if (!low.endsWith('.json')) return
+  let doc: any
+  try { doc = JSON.parse(buf.toString('utf8').replace(/^﻿/, '')) } catch { out.skipped++; return }
+  const w = parseWaybill(doc)
+  if (w) { out.waybills.push(w); return }
+  const f = parseRoamingFactura(doc)
+  if (f && f.invoiceNumber && f.buyerTin) { out.facturas.push({ ...f, waybillLocalIds: facturaWaybillIds(doc) }); return }
+  out.skipped++
+}
+
+const mostCommon = (xs: string[]) => {
+  const c = new Map<string, number>()
+  for (const x of xs) if (x) c.set(x, (c.get(x) || 0) + 1)
+  return [...c.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || ''
+}
+const shiftDay = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400_000).toISOString().slice(0, 10)
+const daysSince = (d: string, today: string) => Math.max(0, Math.round((Date.parse(today) - Date.parse(d)) / 86400_000))
+
+/** Arxivdagi faktura saytda bormi (Roaming ID yoki raqam+sana+xaridor); yo'q bo'lsa qo'shiladi, bo'lsa bo'sh maydonlari to'ldiriladi */
+async function saveFactura(orgId: string, inv: RoamingInvoice): Promise<{ id: string; added: boolean }> {
+  const existing = (inv.roamingId && await (prisma as any).buxInvoice.findFirst({ where: { orgId, roamingId: inv.roamingId } }))
+    || await (prisma as any).buxInvoice.findFirst({ where: { orgId, buyerTin: inv.buyerTin, invoiceNumber: inv.invoiceNumber, invoiceDate: inv.invoiceDate } })
+  if (existing) {
+    const data: any = {}
+    if (!existing.roamingId && inv.roamingId) data.roamingId = inv.roamingId
+    if (!existing.buyerAddress && inv.buyerAddress) data.buyerAddress = inv.buyerAddress.slice(0, 300)
+    if (!existing.buyerOblastCode && inv.buyerOblastCode) { data.buyerOblastCode = inv.buyerOblastCode; data.buyerRayonCode = inv.buyerRayonCode }
+    if (!existing.contractNumber && inv.contractNumber) { data.contractNumber = inv.contractNumber; data.contractDate = inv.contractDate || null }
+    if (Object.keys(data).length) await (prisma as any).buxInvoice.update({ where: { id: existing.id }, data })
+    return { id: existing.id, added: false }
+  }
+  const created = await (prisma as any).buxInvoice.create({
+    data: {
+      orgId, source: 'didox', roamingId: inv.roamingId || null,
+      invoiceNumber: inv.invoiceNumber.slice(0, 60), invoiceDate: inv.invoiceDate || uzToday(),
+      buyerTin: inv.buyerTin, buyerName: inv.buyerName.slice(0, 250), buyerAddress: inv.buyerAddress.slice(0, 300) || null,
+      buyerOblastCode: inv.buyerOblastCode, buyerRayonCode: inv.buyerRayonCode,
+      contractNumber: inv.contractNumber || null, contractDate: inv.contractDate || null,
+      quantity: inv.quantity, totalSum: inv.totalSum, packaging: null, items: inv.items,
+    },
+  })
+  const official = inv.buyerOblastCode && inv.buyerRayonCode && inv.buyerAddress
+    ? { addressText: inv.buyerAddress.slice(0, 300), oblastCode: inv.buyerOblastCode, rayonCode: inv.buyerRayonCode, verified: true, src: 'elex' as const }
+    : null
+  await upsertCustomer(orgId, inv.buyerTin, inv.buyerName, official, 'invoice', { legalAddress: inv.buyerAddress, ...inv.buyerDetails }).catch(() => null)
+  return { id: created.id, added: true }
+}
+
+/**
+ * Didox arxivi → fakturalar TTY qamrovi. Arxivda faktura ham, TTY ham bo'lmasa — null (Excel ro'yxati — faqat TTY nazorati).
+ * Holat faqat OSHADI (to'liq → qisman/yo'q bo'lib tushmaydi: arxiv to'liq bo'lmasligi mumkin), TTY raqamlari birlashadi.
+ * Didox'da TTY'si to'liq bo'lgan, saytda TTY yozilmagan faktura "yozilgan" bo'ladi — saytda ikkinchi marta yozilmasin.
+ */
+export async function runInvoiceTtyCheck(orgId: string, files: Express.Multer.File[]) {
+  const docs: Docs = { facturas: [], waybills: [], skipped: 0 }
+  for (const f of files) await collectDocs(f.originalname || 'fayl', f.buffer, docs)
+  if (!docs.facturas.length && !docs.waybills.length) return null
+
+  const settings = await loadSettings(orgId)
+  const companyTin = String(settings.companyTin || '').replace(/\D/g, '') || mostCommon(docs.facturas.map(f => f.sellerTin)) || mostCommon(docs.waybills.map(w => w.sellerTin))
+  const ourFacturas = docs.facturas.filter(f => !companyTin || !f.sellerTin || f.sellerTin === companyTin)
+  const uniq = new Map<string, Docs['facturas'][number]>()
+  for (const f of ourFacturas) uniq.set(f.roamingId || `${f.invoiceNumber}|${f.invoiceDate}|${f.buyerTin}`, f)
+
+  let added = 0
+  const localIds = new Map<string, string[]>()
+  for (const f of uniq.values()) {
+    if (!f.items.length) continue
+    const r = await saveFactura(orgId, f)
+    if (r.added) added++
+    if (f.waybillLocalIds.length) localIds.set(r.id, f.waybillLocalIds)
+  }
+  if (added) ensureUnitCodes(orgId, [...uniq.values()].flatMap(f => f.items)).catch(() => null)
+
+  // Davr: arxivdagi bizning fakturalar va TTY'lar sanalari
+  const ourWaybills = docs.waybills.filter(w => !companyTin || w.sellerTin === companyTin)
+  const dates = [...[...uniq.values()].map(f => f.invoiceDate), ...ourWaybills.map(w => w.date)].filter(Boolean).sort()
+  const period = dates.length ? { from: dates[0], to: dates[dates.length - 1] } : null
+  if (!period) return { facturas: uniq.size, added, notOurs: docs.facturas.length - ourFacturas.length, waybills: 0, foreign: docs.waybills.length, period: null, counts: { full: 0, partial: 0, none: 0 }, none: [], partial: [], orphans: [] }
+
+  const rows = await (prisma as any).buxInvoice.findMany({
+    where: { orgId, invoiceDate: { gte: shiftDay(period.from, -MAX_DAYS), lte: period.to } },
+    select: { id: true, invoiceNumber: true, invoiceDate: true, buyerTin: true, buyerName: true, contractNumber: true, quantity: true, items: true, written: true, ttyStatus: true, ttyQty: true, ttyNumbers: true },
+  })
+  const mInv: MInvoice[] = rows.map((r: any) => ({
+    id: r.id, invoiceNumber: r.invoiceNumber, invoiceDate: r.invoiceDate, buyerTin: r.buyerTin, contractNumber: r.contractNumber,
+    quantity: num(r.quantity), items: (Array.isArray(r.items) ? r.items : []).map((it: any) => ({ mxik: String(it.productMxik || ''), qty: num(it.quantity) })),
+    waybillLocalIds: localIds.get(r.id),
+  }))
+  const m = matchInvoiceTty(mInv, docs.waybills, companyTin, { maxDays: MAX_DAYS, period })
+
+  // Saytda TTY yozilgan fakturalar (reyslar bor) — avtomatik "yozilgan" qilinmaydi, ular o'z holatida
+  const ids = Object.keys(m.perInvoice)
+  const withTrips = new Set<string>((ids.length ? await (prisma as any).buxTrip.findMany({ where: { orgId, invoiceId: { in: ids } }, select: { invoiceId: true }, distinct: ['invoiceId'] }) : []).map((t: any) => t.invoiceId))
+  const now = new Date()
+  const today = uzToday()
+  const byId = new Map<string, any>(rows.map((r: any) => [r.id, r]))
+  const final: Record<string, { status: TtyCover; qty: number; numbers: string[] }> = {}
+  let autoWritten = 0
+  await prisma.$transaction(async (tx: any) => {
+    for (const [id, c] of Object.entries(m.perInvoice)) {
+      const old = byId.get(id)
+      const oldNums: string[] = Array.isArray(old.ttyNumbers) ? old.ttyNumbers : []
+      const keepOld = old.ttyStatus && RANK[old.ttyStatus] > RANK[c.status]
+      const status = (keepOld ? old.ttyStatus : c.status) as TtyCover
+      const numbers = [...new Set([...oldNums, ...c.numbers])]
+      const qty = Math.max(num(old.ttyQty), c.qty)
+      final[id] = { status, qty, numbers }
+      const data: any = { ttyStatus: status, ttyQty: qty, ttyNumbers: numbers, ttyMatch: c.match || old.ttyMatch || null, ttyCheckedAt: now }
+      if (status === 'full' && !old.written && !withTrips.has(id)) { data.written = true; data.writtenAt = now; autoWritten++ }
+      await tx.buxInvoice.update({ where: { id }, data })
+    }
+  }, { timeout: 60000 })
+
+  const view = (id: string) => {
+    const r = byId.get(id)
+    return { id, invoiceNumber: r.invoiceNumber, invoiceDate: r.invoiceDate, buyerName: r.buyerName, buyerTin: r.buyerTin, quantity: num(r.quantity), ttyQty: final[id].qty, numbers: final[id].numbers, days: daysSince(r.invoiceDate, today), hasSiteTty: withTrips.has(id) }
+  }
+  const list = (st: TtyCover) => ids.filter(id => final[id].status === st && !(st === 'none' && withTrips.has(id))).map(view).sort((a, b) => b.days - a.days)
+  const none = list('none'), partial = list('partial')
+  return {
+    facturas: uniq.size, added, notOurs: docs.facturas.length - ourFacturas.length,
+    waybills: ourWaybills.length, foreign: m.foreign, period, autoWritten,
+    counts: { full: ids.filter(id => final[id].status === 'full').length, partial: partial.length, none: none.length },
+    none: none.slice(0, 300), partial: partial.slice(0, 300),
+    orphans: m.orphans.slice(0, 200).map(w => ({ no: w.no, date: w.date, buyerTin: w.buyerTin, plate: w.plate, qty: Math.round(w.products.reduce((s, p) => s + p.amount, 0) * 1000) / 1000 })),
+  }
+}
+
+/** Fakturalar ro'yxati uchun TTY qamrovi filtri: none — TTY yozilmagan (saytda ham yozilmagan), partial — qisman */
+export function ttyWhere(tty: string): any | null {
+  if (tty === 'none') return { ttyStatus: 'none', written: false }
+  if (tty === 'partial') return { ttyStatus: 'partial' }
+  if (tty === 'full') return { ttyStatus: 'full' }
+  return null
+}
+
+/** GET /invoices/tty-export?tty=none|partial|all — rahbar uchun Excel: TTY yozilmagan / qisman fakturalar */
+export async function exportInvoiceTty(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { orgId } = req.buxUser!
+    const tty = String(req.query.tty || 'all')
+    const where: any = { orgId, ...(ttyWhere(tty) || { ttyStatus: { in: ['none', 'partial'] } }) }
+    const rows = await (prisma as any).buxInvoice.findMany({ where, orderBy: [{ invoiceDate: 'asc' }], take: 20000 })
+    const today = uzToday()
+    const wb = new ExcelJS.Workbook()
+    const ws = wb.addWorksheet('TTY qamrovi')
+    ws.columns = [
+      { header: 'Faktura №', key: 'no', width: 14 }, { header: 'Sana', key: 'date', width: 12 }, { header: 'Xaridor', key: 'buyer', width: 40 },
+      { header: 'STIR', key: 'tin', width: 12 }, { header: 'Miqdor', key: 'qty', width: 10 }, { header: "TTY'dagi miqdor", key: 'ttyQty', width: 14 },
+      { header: 'Holat', key: 'st', width: 16 }, { header: 'Necha kun', key: 'days', width: 10 }, { header: 'TTY raqamlari', key: 'nums', width: 40 },
+    ]
+    ws.getRow(1).font = { bold: true }
+    const label: Record<string, string> = { none: 'TTY yozilmagan', partial: 'Qisman', full: "To'liq" }
+    for (const r of rows) ws.addRow({
+      no: r.invoiceNumber, date: r.invoiceDate.split('-').reverse().join('.'), buyer: r.buyerName, tin: r.buyerTin, qty: num(r.quantity),
+      ttyQty: num(r.ttyQty), st: label[r.ttyStatus] || '', days: daysSince(r.invoiceDate, today), nums: (Array.isArray(r.ttyNumbers) ? r.ttyNumbers : []).join(', '),
+    })
+    const buf = Buffer.from(await wb.xlsx.writeBuffer())
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    res.setHeader('Content-Disposition', `attachment; filename="TTY_qamrovi_${today}.xlsx"`)
+    res.send(buf)
+  } catch (err) { if (!handleBuxError(err, res)) next(err) }
+}
+

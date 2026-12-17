@@ -11,6 +11,7 @@ import { classifyInvoices } from '../lib/invoiceDedupe'
 import { packagingGroups } from '../lib/cargoType'
 import { upsertCustomer } from './customers'
 import { ensureUnitCodes } from './settings'
+import { ttyWhere } from './invoiceTty'
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { PDFParse } = require('pdf-parse')
@@ -18,7 +19,7 @@ const { PDFParse } = require('pdf-parse')
 const MAX_PDFS = 300
 
 export function serializeInvoice(inv: any, trips?: number) {
-  const out: any = { ...inv, quantity: num(inv.quantity), totalSum: num(inv.totalSum) }
+  const out: any = { ...inv, quantity: num(inv.quantity), totalSum: num(inv.totalSum), ttyQty: inv.ttyQty == null ? null : num(inv.ttyQty) }
   out.groups = packagingGroups({ packaging: inv.packaging, items: inv.items || [], quantity: num(inv.quantity) })
   if (trips !== undefined) out.tripCount = trips
   return out
@@ -58,11 +59,13 @@ export async function listInvoices(req: BuxRequest, res: Response, next: NextFun
     const { orgId } = req.buxUser!
     const status = String(req.query.status || 'all')
     const didox = String(req.query.didox || '')
+    const tty = ttyWhere(String(req.query.tty || ''))
     const q = String(req.query.q || '').trim()
     const from = String(req.query.from || ''), to = String(req.query.to || '')
     const where: any = { orgId }
     if (status === 'pending') where.written = false
     if (status === 'written') where.written = true
+    if (tty) Object.assign(where, tty)
     if (DAY_RE.test(from) || DAY_RE.test(to)) where.invoiceDate = { ...(DAY_RE.test(from) ? { gte: from } : {}), ...(DAY_RE.test(to) ? { lte: to } : {}) }
     // Didox holati bo'yicha filtr (yozilgan fakturalar TTY'lari orqali)
     if (didox === 'problem' || didox === 'waiting' || didox === 'sent') {

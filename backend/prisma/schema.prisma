@@ -4108,6 +4108,8 @@ model BuxVehicle {
   carrierTin      String?
   isActive        Boolean  @default(true)
   pausedUntil     String? // 'YYYY-MM-DD' — shu kungacha ta'mirda
+  didoxBlocked    String? // Didox mashina ma'lumotini rad etgan (sabab) — tuzatilguncha taqsimotga kirmaydi
+  didoxBlockedAt  DateTime?
   sourceVehicleId String? // AutoHisob vehicles.id dan olib kelingan bo'lsa
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
@@ -4158,11 +4160,18 @@ model BuxInvoice {
   fileName       String?
   written        Boolean   @default(false) // TTN yaratilgan
   writtenAt      DateTime?
+  // Didox arxivi bilan solishtirish: full | partial | none (TTY yozilmagan); raqamlar — Didox'dagi TTY'lar
+  ttyStatus      String?
+  ttyQty         Decimal?  @db.Decimal(14, 3)
+  ttyNumbers     Json?
+  ttyMatch       String? // exact | probable
+  ttyCheckedAt   DateTime?
   createdById    String?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
   @@index([orgId, written])
+  @@index([orgId, ttyStatus])
   @@index([orgId, roamingId])
   @@index([orgId, invoiceDate])
   @@map("bux_invoices")
@@ -4211,6 +4220,9 @@ model BuxTrip {
   didoxError    String? // Didox bergan xato matni (foydalanuvchi kiritadi) — Farq tahlili o'rganadi
   didoxErrorAt  DateTime?
   didoxErrorByName String?
+  reassignedFrom String? // mashina almashtirilgan bo'lsa — eski davlat raqami
+  reassignedAt   DateTime?
+  reassignedByName String?
   attempts      Int      @default(1) // nechanchi yuborish (qayta yuborishda +1)
   retryBatchId  String? // oxirgi qayta yuborish fayli
   retriedAt     DateTime?

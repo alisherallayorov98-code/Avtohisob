@@ -13,6 +13,7 @@ import { resolveStreetHouse, formatStreetHouse } from './streetHouse'
 import { effectivePackaging } from './cargoType'
 import { EttnAllocation, EttnItem, DEFAULT_MXIK, normalizePlate, oblastDistance, regionName, districtName } from './ettnRows'
 import { cleanText, latinPlate, splitQty, weightTons } from './ttyAnomaly'
+import { nextTtyNumber, ttyNoKey } from './invoiceTtyMatch'
 
 export const DIDOX_SHEET = template.sheet as string
 export const DIDOX_HEADER = template.header as string[][]
@@ -135,7 +136,9 @@ export interface DidoxRowsResult { rows: (string | number)[][]; ttnNumbers: stri
 export function buildDidoxRows(list: EttnAllocation[], s: DidoxSettings): DidoxRowsResult {
   const rows: (string | number)[][] = []
   const ttnNumbers: string[] = []
-  const perInvoice: Record<string, number> = {}
+  // Fakturaning band TTY raqamlari (Didox'da qo'lda yaratilgan) — yangi raqam ular bilan to'qnashmaydi
+  const used = new Map<string, Set<string>>()
+  const counters: Record<string, { n: number }> = {}
   const loadOblast = String(s.loadingOblast || '1726')
   const load = formatStreetHouse(resolveStreetHouse({ addressText: s.loadingAddress }))
   const costPerKm = Number(s.deliveryCostPerKm) || 1
@@ -143,8 +146,8 @@ export function buildDidoxRows(list: EttnAllocation[], s: DidoxSettings): DidoxR
 
   list.forEach((a, i) => {
     const inv = a.invoice
-    perInvoice[inv.id] = (perInvoice[inv.id] || 0) + 1
-    const ttnNumber = a.ttnNumber || `${inv.invoiceNumber}-${perInvoice[inv.id]}`
+    if (!used.has(inv.id)) used.set(inv.id, new Set((inv.usedTtyNumbers || []).map(ttyNoKey)))
+    const ttnNumber = a.ttnNumber || nextTtyNumber(String(inv.invoiceNumber), used.get(inv.id)!, counters[inv.id] ||= { n: 0 })
     ttnNumbers.push(ttnNumber)
     const items = itemsOf(a)
     // Yaxlitlash qoldig'i oxirgi tovarga — yig'indi reys miqdoriga aniq teng

@@ -13,6 +13,7 @@ import { resolveStreetHouse } from '../lib/streetHouse'
 import { ttyState, ttyGroup, waitingDays, fixTarget, reverseDidoxAddress, TtyState, FixTarget } from '../lib/ttyControl'
 import { loadSettings, ensureUnitCodes } from './settings'
 import { runDidoxCheck, storedRows, writeDidoxWorkbook } from './didoxCheck'
+import { runInvoiceTtyCheck } from './invoiceTty'
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000
 const STATE_LABEL: Record<TtyState, string> = { sent: 'Yuborilgan', draft: 'Qoralama', rejected: 'Rad etilgan', missing: "O'tmay qolgan", waiting: 'Tasdiq kutilmoqda' }
@@ -149,7 +150,7 @@ export async function listTty(req: BuxRequest, res: Response, next: NextFunction
         quantity: num(t.quantity), state: st, days, attempts: t.attempts ?? 1, lateDays: t.lateDays,
         batch: names.get(t.batchId) || null, retryBatch: t.retryBatchId ? names.get(t.retryBatchId) || null : null, retriedAt: t.retriedAt,
         didoxSource: t.didoxSource, didoxNote: t.didoxNote, markedBy: t.didoxMarkedByName, markedAt: t.didoxMarkedAt,
-        didoxError: t.didoxError, didoxErrorBy: t.didoxErrorByName,
+        didoxError: t.didoxError, didoxErrorBy: t.didoxErrorByName, reassignedFrom: t.reassignedFrom, reassignedBy: t.reassignedByName,
         reasons: reasons.get(t.id),
       })),
     })
@@ -160,8 +161,14 @@ export async function listTty(req: BuxRequest, res: Response, next: NextFunction
 export async function checkAllTty(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
   try {
     const { orgId } = req.buxUser!
-    const data = await runDidoxCheck(orgId, { orgId }, (req.files as Express.Multer.File[]) || [], false)
-    res.json({ success: true, data })
+    const files = (req.files as Express.Multer.File[]) || []
+    if (!files.length) throw new BuxError("Didox'dan yuklab olingan arxiv (zip) yoki ro'yxat faylini tanlang")
+    // Avval fakturalar (arxivdagi yangi faktura qo'shiladi), keyin reyslar holati — ikkalasi bitta yuklashda
+    const invoices = await runInvoiceTtyCheck(orgId, files)
+    let tty: any = null
+    let ttyError = ''
+    try { tty = await runDidoxCheck(orgId, { orgId }, files, false) } catch (e) { if (e instanceof BuxError && invoices) ttyError = e.message; else throw e }
+    res.json({ success: true, data: { ...(tty || {}), tty: !!tty, ttyError, invoices } })
   } catch (err) { if (!handleBuxError(err, res)) next(err) }
 }
 

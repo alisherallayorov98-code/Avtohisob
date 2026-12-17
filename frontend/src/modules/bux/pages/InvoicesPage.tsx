@@ -4,21 +4,25 @@ import { useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import {
   FileText, UploadCloud, Plus, Search, Sparkles, CheckCircle2, Clock, MoreHorizontal, Pencil, Trash2, RotateCcw, Check,
-  FileWarning, Copy, X, Loader2, ExternalLink, PenLine, AlertTriangle,
+  FileWarning, Copy, X, Loader2, ExternalLink, PenLine, AlertTriangle, ShieldCheck, Download, FileX,
 } from 'lucide-react'
-import buxApi, { errMsg } from '../lib/buxApi'
+import buxApi, { errMsg, downloadFile, errorText } from '../lib/buxApi'
 import { fmtDay, tons, money, PACKAGING } from '../lib/format'
 import { Card, PageHeader, Button, Badge, Input, Segmented, Empty, Spinner, Modal, Confirm, cx } from '../ui/kit'
 import { useBuxCan } from '../BuxApp'
 import DispatchModal from './DispatchModal'
 import InvoiceFormModal from './InvoiceFormModal'
+import DidoxCheckModal from './DidoxCheckModal'
 
 interface Invoice {
   id: string; source: string; invoiceNumber: string; invoiceDate: string; buyerTin: string; buyerName: string
   contractNumber: string | null; contractDate: string | null; quantity: number; totalSum: number; written: boolean; writtenAt: string | null
   fileName: string | null; tripCount: number; groups: { packaging: string; quantity: number }[]; items: any[]; packaging: string | null
   didox?: 'problem' | 'waiting' | 'sent' | null
+  ttyStatus?: 'full' | 'partial' | 'none' | null; ttyQty?: number | null; ttyNumbers?: string[] | null; ttyMatch?: string | null
 }
+type Status = 'pending' | 'written' | 'problem' | 'notty' | 'partial' | 'all'
+const daysAgo = (d: string) => Math.max(0, Math.round((Date.now() - Date.parse(`${d}T00:00:00+05:00`)) / 86400_000))
 interface ListRes { data: Invoice[]; total: number; summary: { pending: number; written: number; pendingTons: number; writtenTons: number } }
 interface FailedFile { fileName: string; reason: string; partial?: any; pdf?: string }
 interface UploadRes { added: any[]; pending: any[]; written: any[]; duplicates: number; failed: FailedFile[] }
@@ -34,7 +38,8 @@ export default function InvoicesPage() {
   const can = useBuxCan()
   const manage = can('ettn.manage')
   const [params, setParams] = useSearchParams()
-  const [status, setStatus] = useState<'pending' | 'written' | 'problem' | 'all'>((params.get('status') as any) || 'pending')
+  const [status, setStatus] = useState<Status>(params.get('tty') === 'none' ? 'notty' : params.get('tty') === 'partial' ? 'partial' : (params.get('status') as any) || 'pending')
+  const [didoxCheck, setDidoxCheck] = useState(false)
   const [q, setQ] = useState(params.get('q') || '')
   const [debounced, setDebounced] = useState(params.get('q') || '')
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -55,7 +60,12 @@ export default function InvoicesPage() {
 
   const { data, isLoading } = useQuery<ListRes>({
     queryKey: ['bux', 'invoices', status, debounced],
-    queryFn: async () => (await buxApi.get('/invoices', { params: { status: status === 'problem' ? 'all' : status, didox: status === 'problem' ? 'problem' : undefined, q: debounced || undefined, limit: 500 } })).data,
+    queryFn: async () => (await buxApi.get('/invoices', { params: {
+      status: ['problem', 'notty', 'partial'].includes(status) ? 'all' : status,
+      didox: status === 'problem' ? 'problem' : undefined,
+      tty: status === 'notty' ? 'none' : status === 'partial' ? 'partial' : undefined,
+      q: debounced || undefined, limit: 500,
+    } })).data,
   })
   const rows = data?.data || []
   const sel = useMemo(() => rows.filter(r => selected.has(r.id)), [rows, selected])
@@ -103,6 +113,7 @@ export default function InvoicesPage() {
       <PageHeader title="Hisob-fakturalar" icon={<FileText className="w-5 h-5" />}
         subtitle="Didox/Roaming PDF'larini yuklang, tanlang va bitta tugma bilan ETTN yarating"
         actions={manage && <>
+          <Button icon={<ShieldCheck className="w-4 h-4" />} onClick={() => setDidoxCheck(true)} title="Didox arxivi: qaysi fakturaga TTY yozilmagan">Didox arxivi</Button>
           <Button icon={<Plus className="w-4 h-4" />} onClick={() => setForm({})}>Qo'lda kiritish</Button>
           <Button variant="primary" icon={<UploadCloud className="w-4 h-4" />} onClick={() => fileRef.current?.click()}>PDF / ZIP yuklash</Button>
         </>} />
@@ -127,13 +138,22 @@ export default function InvoicesPage() {
             { value: 'pending', label: <span className="inline-flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" /> Kutilmoqda <span className="text-xs text-slate-400 tabular-nums">{data?.summary.pending ?? ''}</span></span> },
             { value: 'written', label: <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5" /> Yozilgan <span className="text-xs text-slate-400 tabular-nums">{data?.summary.written ?? ''}</span></span> },
             { value: 'problem', label: <span className="inline-flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5 text-rose-500" /> Didox muammo</span> },
+            { value: 'notty', label: <span className="inline-flex items-center gap-1.5"><FileX className="w-3.5 h-3.5 text-rose-500" /> TTY yozilmagan</span> },
+            { value: 'partial', label: 'Qisman' },
             { value: 'all', label: 'Hammasi' },
           ]} />
+          <div className="flex items-center gap-2">
+          {(status === 'notty' || status === 'partial') && <Button size="sm" icon={<Download className="w-3.5 h-3.5" />}
+            onClick={async () => { try { await downloadFile('/invoices/tty-export', 'TTY_qamrovi.xlsx', { tty: status === 'notty' ? 'none' : 'partial' }) } catch (e) { toast.error(await errorText(e)) } }}>Excel</Button>}
           <div className="relative md:w-80">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <Input value={q} onChange={e => setQ(e.target.value)} placeholder="Raqam, mijoz, STIR, shartnoma…" className="pl-9" />
           </div>
+          </div>
         </div>
+        {(status === 'notty' || status === 'partial') && <p className="px-4 py-2 text-xs text-slate-500 bg-slate-50/60 border-b border-slate-100">
+          Didox arxivi bilan solishtirilgan: {status === 'notty' ? "Didox'da ham, saytda ham TTY yozilmagan fakturalar" : "TTY fakturaning bir qismiga yozilgan — qolgan miqdorga yozish kerak"}. Yangilash uchun “Didox arxivi”ni yuklang.
+        </p>}
 
         {isLoading ? <Spinner /> : rows.length === 0 ? (
           <Empty icon={<FileText className="w-6 h-6" />}
@@ -154,7 +174,7 @@ export default function InvoicesPage() {
                     {manage && <td onClick={e => e.stopPropagation()}><input type="checkbox" className="rounded accent-indigo-600" checked={selected.has(r.id)} onChange={() => toggle(r.id)} /></td>}
                     <td>
                       <p className="font-medium text-slate-900">№ {r.invoiceNumber}</p>
-                      <p className="text-xs text-slate-500">{fmtDay(r.invoiceDate)}{r.source === 'manual' ? ' · qo\'lda' : r.source === 'import' ? ' · import' : r.source === 'elex' ? ' · ELEX' : ''}</p>
+                      <p className="text-xs text-slate-500">{fmtDay(r.invoiceDate)}{r.source === 'manual' ? ' · qo\'lda' : r.source === 'import' ? ' · import' : r.source === 'elex' ? ' · ELEX' : r.source === 'didox' ? ' · Didox arxivi' : ''}</p>
                     </td>
                     <td className="max-w-[280px]">
                       <p className="text-slate-800 truncate">{r.buyerName || '—'}</p>
@@ -173,8 +193,14 @@ export default function InvoicesPage() {
                         ? <div className="space-y-1">
                             <Badge className="bg-emerald-50 text-emerald-700 ring-emerald-200"><Check className="w-3 h-3" /> Yozildi{r.tripCount ? ` · ${r.tripCount} reys` : ''}</Badge>
                             {r.didox && <div><Badge className={DIDOX_INV[r.didox].cls}>{DIDOX_INV[r.didox].label}</Badge></div>}
+                            {!r.tripCount && r.ttyStatus === 'full' && <div title={(r.ttyNumbers || []).join(', ')}><Badge className="bg-emerald-50 text-emerald-700 ring-emerald-200">Didox'da TTY yozilgan</Badge></div>}
+                            {r.ttyStatus === 'partial' && <div title={(r.ttyNumbers || []).join(', ')}><Badge className="bg-amber-50 text-amber-700 ring-amber-200">TTY qisman: {tons(r.ttyQty || 0)} / {tons(r.quantity)}</Badge></div>}
                           </div>
-                        : <Badge className="bg-amber-50 text-amber-700 ring-amber-200"><Clock className="w-3 h-3" /> Kutilmoqda</Badge>}
+                        : <div className="space-y-1">
+                            <Badge className="bg-amber-50 text-amber-700 ring-amber-200"><Clock className="w-3 h-3" /> Kutilmoqda</Badge>
+                            {r.ttyStatus === 'none' && <div><Badge className={cx(daysAgo(r.invoiceDate) >= 3 ? 'bg-rose-50 text-rose-700 ring-rose-200' : 'bg-slate-100 text-slate-600 ring-slate-200')}>Didox: TTY yo'q · {daysAgo(r.invoiceDate)} kun</Badge></div>}
+                            {r.ttyStatus === 'partial' && <div title={(r.ttyNumbers || []).join(', ')}><Badge className="bg-amber-50 text-amber-700 ring-amber-200">Didox'da qisman: {tons(r.ttyQty || 0)} / {tons(r.quantity)}</Badge></div>}
+                          </div>}
                     </td>
                     <td onClick={e => e.stopPropagation()} className="relative">
                       {manage && (
@@ -222,6 +248,7 @@ export default function InvoicesPage() {
       )}
       {result && <UploadResult r={result} files={lastFiles.current} onClose={() => setResult(null)} />}
       {dispatchIds && <DispatchModal invoiceIds={dispatchIds} onClose={() => { setDispatchIds(null); setSelected(new Set()) }} />}
+      {didoxCheck && <DidoxCheckModal onClose={() => setDidoxCheck(false)} />}
       {form && <InvoiceFormModal invoice={form.invoice} onClose={() => setForm(null)} />}
       <Confirm open={!!del} danger title="Fakturalarni o'chirish" confirmText="O'chirish" onClose={() => setDel(null)} onConfirm={doDelete}
         text={<>Tanlangan <b>{del?.length}</b> ta faktura o'chiriladi. TTN yozilgan fakturalar o'chirilmaydi.</>} />

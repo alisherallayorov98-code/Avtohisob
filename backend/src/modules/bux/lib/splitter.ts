@@ -15,6 +15,8 @@ export interface FleetVehicle {
   pausedUntil?: string | null
   /** Mijozning o'z mashinasi: faqat shu STIR fakturalarida ishlatiladi */
   customerTin?: string | null
+  /** Didox mashina ma'lumotini rad etgan (sabab) — tuzatilguncha avtomatik taqsimotga kirmaydi */
+  didoxBlocked?: string | null
 }
 
 export interface DispatchInvoice extends InvoiceLike { id: string; buyerTin?: string | null; quantity: number | string }
@@ -29,6 +31,7 @@ const r3 = (n: number) => Math.round(n * 1000) / 1000
 /** Mashina shu kuni ishlay oladimi: faol va ta'mir muddati o'tgan */
 export function isAvailable(v: FleetVehicle, today: string): boolean {
   if (v.isActive === false) return false
+  if (v.didoxBlocked) return false
   return !(v.pausedUntil && String(v.pausedUntil) >= today)
 }
 

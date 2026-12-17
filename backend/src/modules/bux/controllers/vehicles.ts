@@ -66,8 +66,14 @@ export async function updateVehicle(req: BuxRequest, res: Response, next: NextFu
     const { orgId } = req.buxUser!
     const ex = await (prisma as any).buxVehicle.findFirst({ where: { id: req.params.id, orgId } })
     if (!ex) throw new BuxError('Mashina topilmadi', 404)
-    const data = vehicleData({ ...ex, maxCapacity: num(ex.maxCapacity), ...(req.body || {}) })
+    const data: any = vehicleData({ ...ex, maxCapacity: num(ex.maxCapacity), ...(req.body || {}) })
     await assertUniquePlate(orgId, data.plateNumber, ex.id)
+    // Didox rad etgan mashina: Didox tekshiradigan maydon tuzatilsa yoki qo'lda olinsa — belgi olinadi
+    if (ex.didoxBlocked) {
+      const keys = ['plateNumber', 'vehicleModel', 'trailerPlate', 'trailerModel', 'driverPinfl', 'carrierTin', 'ownerType', 'customerTin']
+      const before: any = vehicleData({ ...ex, maxCapacity: num(ex.maxCapacity) || 1 })
+      if (req.body?.clearDidoxBlock || keys.some(k => String(data[k] ?? '') !== String(before[k] ?? ''))) { data.didoxBlocked = null; data.didoxBlockedAt = null }
+    }
     const v = await (prisma as any).buxVehicle.update({ where: { id: ex.id }, data })
     res.json({ success: true, data: serializeVehicle(v) })
   } catch (err) { if (!handleBuxError(err, res)) next(err) }

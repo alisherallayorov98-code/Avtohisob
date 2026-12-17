@@ -13,9 +13,10 @@ interface Dash {
   pending: { count: number; tons: number }
   todayStats: { trips: number; tons: number; vehiclesBusy: number }
   month: { trips: number; tons: number }
-  fleet: { total: number; available: number; repair: number }
+  fleet: { total: number; available: number; repair: number; didoxBlocked?: number }
   customers: number
   tty?: { problem: number; waiting: number; waitingOld: number }
+  invoiceTty?: { none: number; noneOld: number; partial: number }
   days: { date: string; trips: number; tons: number }[]
   recentBatches: { id: string; fileName: string; tripCount: number; totalTons: number; createdByName: string; createdAt: string }[]
 }
@@ -72,6 +73,28 @@ export default function DashboardPage() {
         </Card>
       )}
 
+      {data.invoiceTty && (data.invoiceTty.none > 0 || data.invoiceTty.partial > 0) && (
+        <Card className="p-4 ring-amber-200 bg-amber-50/60">
+          <div className="flex flex-col md:flex-row md:items-center gap-3 justify-between">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0"><FileText className="w-5 h-5" /></div>
+              <div>
+                <p className="font-semibold text-slate-900">TTY yozilmagan fakturalar</p>
+                <p className="text-sm text-slate-600 mt-0.5">
+                  {data.invoiceTty.none > 0 && <><b className="text-rose-700">{data.invoiceTty.none}</b> ta fakturaga TTY umuman yozilmagan{data.invoiceTty.noneOld > 0 && <> (<b>{data.invoiceTty.noneOld}</b> tasi 3 kundan ortiq)</>}</>}
+                  {data.invoiceTty.none > 0 && data.invoiceTty.partial > 0 && ' · '}
+                  {data.invoiceTty.partial > 0 && <><b>{data.invoiceTty.partial}</b> tasiga qisman</>}
+                </p>
+              </div>
+            </div>
+            <div className="flex gap-2 shrink-0">
+              {data.invoiceTty.partial > 0 && <Link to="/bux/ettn/fakturalar?tty=partial"><Button>Qisman</Button></Link>}
+              {data.invoiceTty.none > 0 && <Link to="/bux/ettn/fakturalar?tty=none"><Button variant="primary" icon={<ArrowRight className="w-4 h-4" />}>TTY yozish</Button></Link>}
+            </div>
+          </div>
+        </Card>
+      )}
+
       {data.tty && (data.tty.problem > 0 || data.tty.waitingOld > 0) && (
         <Card className="p-4 ring-rose-200 bg-rose-50/60">
           <div className="flex flex-col md:flex-row md:items-center gap-3 justify-between">
@@ -99,7 +122,7 @@ export default function DashboardPage() {
         <Stat label="Bugungi reyslar" value={data.todayStats.trips} hint={`${tons(data.todayStats.tons)} t · ${data.todayStats.vehiclesBusy} ta mashina`} icon={<CalendarCheck className="w-5 h-5" />} tone="indigo" />
         <Stat label="Shu oy" value={tons(data.month.tons, 1)} hint={`tonna · ${data.month.trips} reys`} icon={<FileSpreadsheet className="w-5 h-5" />} tone="emerald" />
         <Stat label="Tayyor mashinalar" value={<>{data.fleet.available}<span className="text-base text-slate-400 font-normal"> / {data.fleet.total}</span></>}
-          hint={data.fleet.repair ? <span className="inline-flex items-center gap-1"><Wrench className="w-3 h-3" /> {data.fleet.repair} tasi ta'mirda</span> : `${data.customers} ta mijoz`} icon={<Truck className="w-5 h-5" />} tone="sky" />
+          hint={data.fleet.didoxBlocked ? <Link to="/bux/ettn/mashinalar" className="text-rose-600 hover:underline">{data.fleet.didoxBlocked} tasini Didox rad etgan</Link> : data.fleet.repair ? <span className="inline-flex items-center gap-1"><Wrench className="w-3 h-3" /> {data.fleet.repair} tasi ta'mirda</span> : `${data.customers} ta mijoz`} icon={<Truck className="w-5 h-5" />} tone="sky" />
       </div>
 
       <div className="grid xl:grid-cols-[1.6fr_1fr] gap-4">

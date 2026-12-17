@@ -44,7 +44,8 @@ export function mapRegion(regionName: unknown, districtName: unknown, districtCo
 export function parseRoamingFactura(raw: any): RoamingInvoice | null {
   if (!raw || typeof raw !== 'object') return null
   // Kalitlar katta harfda kelishi ham mumkin (FacturaDoc) — hammasini kichik harfli ko'rinishda olamiz
-  const g = (o: any, k: string) => (o ? (o[k] ?? o[k[0].toUpperCase() + k.slice(1)]) : undefined)
+  // Didox hujjatlar arxivida esa hammasi kichik harf (facturadoc)
+  const g = (o: any, k: string) => (o ? (o[k] ?? o[k[0].toUpperCase() + k.slice(1)] ?? o[k.toLowerCase()]) : undefined)
   const doc = g(raw, 'facturaDoc')
   const invoiceNumber = str(g(doc, 'facturaNo'))
   if (!invoiceNumber) return null

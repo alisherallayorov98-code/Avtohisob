@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { useNavigate } from 'react-router-dom'
-import { Upload, RefreshCw, CheckCircle2, XCircle, AlertTriangle, FileSpreadsheet, ShieldCheck } from 'lucide-react'
+import { Upload, RefreshCw, CheckCircle2, XCircle, AlertTriangle, FileSpreadsheet, ShieldCheck, FileText } from 'lucide-react'
 import buxApi, { errMsg } from '../lib/buxApi'
 import { RetryDialog } from './TtyPage'
 import { fmtDay, tons } from '../lib/format'
@@ -17,6 +17,16 @@ interface Result {
   newlySent: number
   missing: TripView[]; draft: TripView[]; rejected: TripView[]
   suspect: RowView[]; foreign: RowView[]; duplicates: string[]; warnings: string[]; fileRows: number; archiveDocs?: number; skippedDocs?: number
+  /** Butun tashkilot rejimi: reyslar solishtirilmagan bo'lsa false (masalan, arxivda faqat fakturalar) */
+  tty?: boolean; ttyError?: string
+  invoices?: InvoiceTtyResult | null
+}
+interface InvRow { id: string; invoiceNumber: string; invoiceDate: string; buyerName: string; buyerTin: string; quantity: number; ttyQty: number; numbers: string[]; days: number }
+export interface InvoiceTtyResult {
+  facturas: number; added: number; notOurs: number; waybills: number; foreign: number; autoWritten?: number
+  period: { from: string; to: string } | null
+  counts: { full: number; partial: number; none: number }
+  none: InvRow[]; partial: InvRow[]; orphans: { no: string; date: string; buyerTin: string; plate: string; qty: number }[]
 }
 
 type Tab = 'missing' | 'other' | 'ignored'
@@ -43,7 +53,7 @@ export default function DidoxCheckModal({ batch, onClose }: { batch?: { id: stri
       const r = await buxApi.post(batch ? `/ettn/batches/${batch.id}/didox-check` : '/tty/didox-check', fd, { timeout: 300000 })
       const d: Result = r.data.data
       setRes(d)
-      setTab(d.counts.missing ? 'missing' : d.counts.draft + d.counts.rejected ? 'other' : 'ignored')
+      if (d.counts) setTab(d.counts.missing ? 'missing' : d.counts.draft + d.counts.rejected ? 'other' : 'ignored')
       qc.invalidateQueries({ queryKey: ['bux'] })
     } catch (err: any) {
       toast.error(err?.response?.status === 413 ? 'Fayl juda katta (50 MB dan oshiq) — arxivni bir necha qismga bo\'lib yuklang' : errMsg(err))
@@ -52,12 +62,14 @@ export default function DidoxCheckModal({ batch, onClose }: { batch?: { id: stri
 
 
   const c = res?.counts
+  const hasTty = !!res && res.tty !== false && !!c
   return (
     <Modal open onClose={onClose} size="xl" title="Didox bilan solishtirish" subtitle={batch ? batch.fileName : "Barcha fayllar — qaysi faylga tegishliligini sayt o'zi topadi"}
       footer={<>
         <Button variant="ghost" onClick={onClose}>Yopish</Button>
         <Button icon={<Upload className="w-4 h-4" />} loading={busy} onClick={() => fileRef.current?.click()}>{res ? 'Yana fayl yuklash' : 'Didox arxivi / ro\'yxatini yuklash'}</Button>
-        {res && <Button icon={<ShieldCheck className="w-4 h-4" />} onClick={() => { onClose(); nav(`/bux/ettn/tty?group=problem${batch ? `&batch=${batch.id}` : ''}`) }}>TTY nazoratida ochish</Button>}
+        {res?.invoices && (res.invoices.counts.none + res.invoices.counts.partial > 0) && <Button icon={<FileText className="w-4 h-4" />} onClick={() => { onClose(); nav(`/bux/ettn/fakturalar?tty=${res.invoices!.counts.none ? 'none' : 'partial'}`) }}>Fakturalarda ochish</Button>}
+        {hasTty && <Button icon={<ShieldCheck className="w-4 h-4" />} onClick={() => { onClose(); nav(`/bux/ettn/tty?group=problem${batch ? `&batch=${batch.id}` : ''}`) }}>TTY nazoratida ochish</Button>}
         {!!c?.missing && <Button variant="primary" icon={<RefreshCw className="w-4 h-4" />} onClick={() => setRetry(res!.missing.map(m => m.id))}>O'tmaganlarni qayta yuborish ({c.missing})</Button>}
       </>}>
       <input ref={fileRef} type="file" multiple accept=".zip,.xlsx,.csv,application/zip" className="hidden" onChange={e => upload(e.target.files)} />
@@ -68,7 +80,8 @@ export default function DidoxCheckModal({ batch, onClose }: { batch?: { id: stri
           <ul className="list-disc pl-5 space-y-1 text-slate-500">
             <li>{batch ? <>Shu fayldagi <b>{batch.tripCount}</b> ta TTY</> : <>Barcha fayllardagi TTY'lar</>} raqami, sanasi va xaridor STIR'i bo'yicha solishtiriladi.</li>
             <li>Arxiv qamragan kunlardagi topilmagan TTY — <b>o'tmay qolgan</b>; boshqa kunlardagilar “tasdiq kutilmoqda”ligicha qoladi.</li>
-            <li>Arxivdagi hisob-faktura va boshqa hujjatlar o'tkazib yuboriladi — faqat TTY'lar olinadi.</li>
+            {batch ? <li>Arxivdagi hisob-faktura va boshqa hujjatlar o'tkazib yuboriladi — faqat TTY'lar olinadi.</li>
+              : <li>Arxivda <b>hisob-fakturalar</b> ham bo'lsa — har fakturaga TTY yozilganmi, qismanmi yoki umuman yozilmaganmi aniqlanadi; saytda yo'q faktura avtomatik qo'shiladi.</li>}
             <li>Boshqa korxonaning, eski yoki Didox'ning o'zida yaratilgan TTY'lar <b>hisobga olinmaydi</b> — alohida ko'rsatiladi.</li>
             <li>Natija saqlanadi: keyin yana ro'yxat yuklasangiz, ustiga qo'shiladi. Hech narsa o'chirilmaydi.</li>
             <li>O'tmay qolganlar uchun — asl fayldagi <b>aynan o'sha</b> qatorlardan yangi Excel (raqamlar o'zgarmaydi).</li>
@@ -80,6 +93,10 @@ export default function DidoxCheckModal({ batch, onClose }: { batch?: { id: stri
         </div>
       ) : (
         <div className="space-y-4">
+          {res.invoices && <InvoiceSummary r={res.invoices} />}
+          {!hasTty && res.ttyError && <p className="text-sm text-slate-500 bg-slate-50 ring-1 ring-slate-200 rounded-xl px-3 py-2">Saytdagi TTY'lar: {res.ttyError}</p>}
+          {hasTty && <>
+          {res.invoices && <p className="text-sm font-semibold text-slate-800 pt-2">Saytda yaratilgan TTY'lar</p>}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <Box tone="slate" label="Tekshirilgan TTY" value={res.total} hint={res.coverage ? `${fmtDay(res.coverage.from)} — ${fmtDay(res.coverage.to)}` : batch ? 'shu faylda' : ''} />
             <Box tone="emerald" label="Didox'da bor" value={c!.sent} hint={res.newlySent ? `+${res.newlySent} shu yuklashda` : undefined} />
@@ -117,6 +134,7 @@ export default function DidoxCheckModal({ batch, onClose }: { batch?: { id: stri
               </table>
             </div>
           ) : <p className="text-sm text-slate-500 py-4 flex items-center gap-2"><XCircle className="w-4 h-4" />Begona qator yo'q — ro'yxat toza.</p>)}
+          </>}
         </div>
       )}
       {retry && <RetryDialog ids={retry} onClose={() => setRetry(null)} onDone={() => { setRetry(null); qc.invalidateQueries({ queryKey: ['bux'] }) }} />}
@@ -152,6 +170,55 @@ function Trips({ list }: { list: TripView[] }) {
           ))}
         </tbody>
       </table>
+    </div>
+  )
+}
+
+/** Faktura ↔ Didox TTY qamrovi: qaysi fakturaga TTY yozilmagan / qisman */
+function InvoiceSummary({ r }: { r: InvoiceTtyResult }) {
+  const [tab, setTab] = useState<'none' | 'partial' | 'orphans'>(r.counts.none ? 'none' : r.counts.partial ? 'partial' : 'orphans')
+  const list = tab === 'none' ? r.none : r.partial
+  return (
+    <div className="space-y-3">
+      <p className="text-sm font-semibold text-slate-800">Fakturalar va TTY'lar{r.period ? <span className="font-normal text-slate-500"> · {fmtDay(r.period.from)} — {fmtDay(r.period.to)}</span> : null}</p>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <Box tone="emerald" label="TTY to'liq yozilgan" value={r.counts.full} hint={r.autoWritten ? `${r.autoWritten} tasi Didox'da yozilgan — "yozildi" qilindi` : undefined} />
+        <Box tone={r.counts.partial ? 'amber' : 'emerald'} label="Qisman" value={r.counts.partial} hint="qolgan miqdorga TTY kerak" />
+        <Box tone={r.counts.none ? 'rose' : 'emerald'} label="TTY yozilmagan" value={r.counts.none} hint={r.counts.none ? 'yordamchi buxgalter yozishi kerak' : 'hammasiga yozilgan'} />
+        <Box tone="slate" label="Arxivda" value={r.facturas} hint={`faktura · ${r.waybills} TTY${r.added ? ` · ${r.added} yangi faktura qo'shildi` : ''}`} />
+      </div>
+      {(r.notOurs > 0 || r.foreign > 0) && <p className="text-xs text-slate-500">Boshqa korxonaning {r.notOurs} ta fakturasi va {r.foreign} ta TTY'si hisobga olinmadi.</p>}
+      <div className="flex gap-1 border-b border-slate-100">
+        {([['none', `TTY yozilmagan (${r.counts.none})`], ['partial', `Qisman (${r.counts.partial})`], ['orphans', `Fakturasiz TTY (${r.orphans.length})`]] as ['none' | 'partial' | 'orphans', string][]).map(([k, l]) => (
+          <button key={k} onClick={() => setTab(k)} className={cx('px-3 py-2 text-sm font-medium border-b-2 -mb-px', tab === k ? 'border-indigo-500 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-700')}>{l}</button>
+        ))}
+      </div>
+      {tab !== 'orphans' ? (list.length ? (
+        <div className="overflow-x-auto max-h-[300px]">
+          <table className="bux-table w-full text-sm min-w-[640px]">
+            <thead><tr><th>Faktura</th><th>Mijoz</th><th className="text-right">Miqdor</th><th className="text-right">TTY'da</th><th>TTY raqamlari</th></tr></thead>
+            <tbody>
+              {list.map(i => (
+                <tr key={i.id}>
+                  <td className="whitespace-nowrap"><p className="font-medium text-slate-900">№ {i.invoiceNumber}</p><p className={cx('text-xs', i.days >= 3 ? 'text-rose-600 font-medium' : 'text-slate-500')}>{fmtDay(i.invoiceDate)} · {i.days} kun</p></td>
+                  <td className="max-w-[240px] truncate text-slate-700">{i.buyerName} <span className="text-slate-400 text-xs">{i.buyerTin}</span></td>
+                  <td className="text-right tabular-nums">{tons(i.quantity)}</td>
+                  <td className="text-right tabular-nums font-semibold">{tons(i.ttyQty)}</td>
+                  <td className="text-xs text-slate-500">{i.numbers.join(', ') || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : <p className="text-sm text-emerald-700 flex items-center gap-2 py-3"><CheckCircle2 className="w-4 h-4" />Bunday faktura yo'q.</p>) : (r.orphans.length ? (
+        <div className="overflow-x-auto max-h-[300px]">
+          <p className="text-xs text-slate-500 mb-2">Bu TTY'lar arxivdagi yoki saytdagi birorta fakturaga bog'lanmadi — fakturasi boshqa davrda bo'lishi mumkin; shu davr fakturalari bilan birga yuklang.</p>
+          <table className="bux-table w-full text-sm">
+            <thead><tr><th>TTY №</th><th>Sana</th><th>Xaridor STIR</th><th>Mashina</th><th className="text-right">Miqdor</th></tr></thead>
+            <tbody>{r.orphans.map(o => <tr key={`${o.no}${o.date}`}><td className="font-medium">{o.no}</td><td>{fmtDay(o.date)}</td><td className="tabular-nums">{o.buyerTin}</td><td><Plate value={o.plate} small /></td><td className="text-right tabular-nums">{tons(o.qty)}</td></tr>)}</tbody>
+          </table>
+        </div>
+      ) : <p className="text-sm text-emerald-700 flex items-center gap-2 py-3"><CheckCircle2 className="w-4 h-4" />Hamma TTY fakturaga bog'landi.</p>)}
     </div>
   )
 }

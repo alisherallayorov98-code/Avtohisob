@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import {
-  ShieldCheck, Upload, Download, Search, X, RefreshCw, CheckCheck, Undo2, Trash2, AlertTriangle, Wrench, CheckCircle2, Clock, Settings2, Sparkles, MessageSquareWarning,
+  ShieldCheck, Upload, Download, Search, X, RefreshCw, CheckCheck, Undo2, Trash2, AlertTriangle, Wrench, CheckCircle2, Clock, Settings2, Sparkles, MessageSquareWarning, Truck,
 } from 'lucide-react'
 import buxApi, { downloadFile, errMsg, errorText, saveBlob } from '../lib/buxApi'
 import { fmtDay, fmtDateTime, tons, uzToday } from '../lib/format'
@@ -19,7 +19,7 @@ interface Tty {
   plateNumber: string; vehicleId: string | null; quantity: number; state: State; days: number; attempts: number
   batch: { id: string; fileName: string; kind: string } | null; retryBatch: { id: string; fileName: string } | null; retriedAt: string | null
   didoxSource: string | null; didoxNote: string | null; markedBy: string | null; markedAt: string | null; reasons?: Reason[]
-  didoxError?: string | null; didoxErrorBy?: string | null
+  didoxError?: string | null; didoxErrorBy?: string | null; reassignedFrom?: string | null; reassignedBy?: string | null
 }
 interface Hint extends Reason { code: string; weight: number }
 interface Pattern { code: string; text: string; count: number; total: number; keys: string[]; fix: Reason['fix']; weight: number }
@@ -59,6 +59,7 @@ export default function TtyPage() {
   const [mark, setMark] = useState<string[] | null>(null)
   const [cancel, setCancel] = useState<string[] | null>(null)
   const [errFor, setErrFor] = useState<string[] | null>(null)
+  const [reassign, setReassign] = useState<string[] | null>(null)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => { const t = setTimeout(() => setDebounced(q.trim()), 300); return () => clearTimeout(t) }, [q])
@@ -162,7 +163,7 @@ export default function TtyPage() {
                       <p className="text-xs text-slate-500">{fmtDay(r.date)} · faktura № {r.invoiceNumber}</p>
                     </td>
                     <td className="max-w-[240px]"><p className="truncate text-slate-800">{r.buyerName}</p><p className="text-xs text-slate-500 tabular-nums">{r.buyerTin}</p></td>
-                    <td><Plate value={r.plateNumber} small /></td>
+                    <td><Plate value={r.plateNumber} small />{r.reassignedFrom && <p className="text-[11px] text-slate-500 mt-1" title={r.reassignedBy || ''}>avval: {r.reassignedFrom}</p>}</td>
                     <td className="text-right font-semibold tabular-nums whitespace-nowrap">{tons(r.quantity)} t</td>
                     <td className="whitespace-nowrap">
                       <Badge className={STATE[r.state].cls}>{STATE[r.state].label}</Badge>
@@ -221,6 +222,7 @@ export default function TtyPage() {
               <Button size="sm" className="bg-white/10 text-white ring-white/15 hover:bg-white/20 shadow-none" icon={<Undo2 className="w-3.5 h-3.5" />} onClick={() => unmark(sel.map(r => r.id))}>Belgini olish</Button>}
             {sel.some(r => r.state !== 'sent') && <>
               <Button size="sm" className="bg-white/10 text-rose-200 ring-white/15 hover:bg-rose-500/20 shadow-none" icon={<Trash2 className="w-3.5 h-3.5" />} onClick={() => setCancel(sel.map(r => r.id))}>Bekor qilish</Button>
+              <Button size="sm" className="bg-white/10 text-white ring-white/15 hover:bg-white/20 shadow-none" icon={<Truck className="w-3.5 h-3.5" />} onClick={() => setReassign(sel.filter(r => r.state !== 'sent').map(r => r.id))}>Mashinani almashtirish</Button>
               <Button size="sm" className="bg-white/10 text-white ring-white/15 hover:bg-white/20 shadow-none" icon={<MessageSquareWarning className="w-3.5 h-3.5" />} onClick={() => setErrFor(sel.filter(r => r.state !== 'sent').map(r => r.id))}>Didox xatosi</Button>
               <Button size="sm" className="bg-white/10 text-white ring-white/15 hover:bg-white/20 shadow-none" icon={<CheckCheck className="w-3.5 h-3.5" />} onClick={() => setMark(sel.filter(r => r.state !== 'sent').map(r => r.id))}>Yuborilgan deb belgilash</Button>
               <Button variant="primary" icon={<RefreshCw className="w-4 h-4" />} onClick={() => setRetry(sel.filter(r => r.state !== 'sent').map(r => r.id))}>Qayta yuborish fayli</Button>
@@ -231,6 +233,8 @@ export default function TtyPage() {
 
       {check && <DidoxCheckModal onClose={() => setCheck(false)} />}
       {retry && <RetryDialog ids={retry} onClose={() => setRetry(null)} onDone={() => { setRetry(null); setSelected(new Set()); refresh() }} />}
+      {reassign && <ReassignDialog ids={reassign} onClose={() => setReassign(null)}
+        onDone={(ids, openRetry) => { setReassign(null); setSelected(new Set()); refresh(); if (openRetry) setRetry(ids) }} />}
       {errFor && <ErrorDialog ids={errFor} initial={rows.find(r => r.id === errFor[0])?.didoxError || ''} onClose={() => setErrFor(null)} onDone={() => { setErrFor(null); setSelected(new Set()); refresh() }} />}
       {mark && <MarkDialog ids={mark} onClose={() => setMark(null)} onDone={() => { setMark(null); setSelected(new Set()); refresh() }} />}
       <Confirm open={!!cancel} danger loading={busy} title="TTY'larni bekor qilish" confirmText="Bekor qilish" onClose={() => setCancel(null)} onConfirm={doCancel}
@@ -390,6 +394,89 @@ function ErrorDialog({ ids, initial, onClose, onDone }: { ids: string[]; initial
       </>}>
       <p className="text-sm text-slate-600 mb-3">Didox import natijasidagi yoki rad etish sababidagi matnni ko'chirib qo'ying. Tizim uni eslab qoladi: shu mashina, tashuvchi yoki mijoz keyingi faylda bo'lsa — fayl yaratishdan oldin ogohlantiradi. Ular Didox'dan o'tgach ogohlantirish o'zi yo'qoladi.</p>
       <Textarea value={text} onChange={e => setText(e.target.value)} rows={4} placeholder="Masalan: Перевозчик не зарегистрирован…" />
+    </Modal>
+  )
+}
+
+interface ROption { id: string; plateNumber: string; vehicleModel: string | null; driverName: string | null; maxCapacity: number; ownerType: string; didoxSent: number; didoxBlocked: string | null; blockers: string[]; warnings: string[] }
+
+/** Didox rad etgan TTY'dagi mashinani almashtirish: TTY raqami/sanasi o'zgarmaydi, keyin qayta yuborish fayli */
+function ReassignDialog({ ids, onClose, onDone }: { ids: string[]; onClose: () => void; onDone: (ids: string[], openRetry: boolean) => void }) {
+  const [pick, setPick] = useState('')
+  const [q, setQ] = useState('')
+  const [blockOld, setBlockOld] = useState(true)
+  const [reason, setReason] = useState<string | null>(null)
+  const [openRetry, setOpenRetry] = useState(true)
+  const [warn, setWarn] = useState<string[] | null>(null)
+  const [busy, setBusy] = useState(false)
+  const { data, isLoading } = useQuery<{ options: ROption[]; current: { id: string; plateNumber: string; didoxBlocked: string | null }[]; suggestedReason: string }>({
+    queryKey: ['bux', 'tty-reassign', ids],
+    queryFn: async () => (await buxApi.post('/tty/reassign', { ids, dryRun: true })).data.data,
+  })
+  const why = reason ?? data?.suggestedReason ?? ''
+  const list = (data?.options || []).filter(o => !q.trim() || `${o.plateNumber} ${o.driverName || ''} ${o.vehicleModel || ''}`.toLowerCase().replace(/\s+/g, '').includes(q.toLowerCase().replace(/\s+/g, '')))
+  const chosen = data?.options.find(o => o.id === pick)
+
+  async function save(confirm = false) {
+    setBusy(true)
+    try {
+      const r = await buxApi.post('/tty/reassign', { ids, vehicleId: pick, confirm, blockOld, blockReason: why })
+      toast.success(r.data.message, { duration: 7000 })
+      onDone(r.data.data.ids, openRetry)
+    } catch (e: any) {
+      const b = e?.response?.data
+      if (e?.response?.status === 409 && b?.code === 'REASSIGN_WARN') setWarn(b.details || [])
+      else toast.error(b?.errors?.length ? `${b.error}: ${b.errors.join('; ')}` : errMsg(e))
+    } finally { setBusy(false) }
+  }
+
+  return (
+    <Modal open onClose={onClose} size="lg" title="Mashinani almashtirish" subtitle={`${ids.length} ta TTY — raqami va sanasi o'zgarmaydi, fayl yangi mashina bilan quriladi`}
+      footer={<>
+        <Button variant="ghost" onClick={onClose}>Bekor</Button>
+        <Button variant="primary" loading={busy} disabled={!chosen || chosen.blockers.length > 0 || (blockOld && why.trim().length < 3)} icon={<Truck className="w-4 h-4" />} onClick={() => save(false)}>
+          {chosen ? `${chosen.plateNumber} ga o'tkazish` : 'Mashinani tanlang'}
+        </Button>
+      </>}>
+      {isLoading || !data ? <Spinner /> : (
+        <div className="space-y-3">
+          {!!data.current.length && <p className="text-sm text-slate-600">Hozirgi: {data.current.map(c => c.plateNumber).join(', ')}</p>}
+          <div className="relative">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Input value={q} onChange={e => setQ(e.target.value)} placeholder="Raqam, haydovchi, model…" className="pl-9" />
+          </div>
+          <div className="max-h-[320px] overflow-y-auto space-y-1.5 pr-1">
+            {list.map(o => {
+              const bad = o.blockers.length > 0
+              return (
+                <button key={o.id} disabled={bad} onClick={() => setPick(o.id)}
+                  className={cx('w-full text-left rounded-xl ring-1 px-3 py-2 transition-all', pick === o.id ? 'ring-2 ring-indigo-500 bg-indigo-50/60' : bad ? 'ring-slate-200 opacity-50 cursor-not-allowed' : 'ring-slate-200 hover:ring-slate-300')}>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Plate value={o.plateNumber} small />
+                    <span className="text-xs text-slate-500">{o.vehicleModel || '—'} · {o.driverName || 'haydovchi yo\'q'} · {tons(o.maxCapacity)} t</span>
+                    {o.didoxSent > 0 ? <Badge className="bg-emerald-50 text-emerald-700 ring-emerald-200 ml-auto">Didox'da {o.didoxSent} ta o'tgan</Badge>
+                      : <Badge className="bg-slate-100 text-slate-500 ring-slate-200 ml-auto">Didox'da hali o'tmagan</Badge>}
+                  </div>
+                  {[...o.blockers.map(t => ({ t, c: 'text-rose-600' })), ...o.warnings.map(t => ({ t, c: 'text-amber-700' }))].slice(0, 3).map((x, i) => <p key={i} className={cx('text-xs mt-1', x.c)}>{x.t}</p>)}
+                </button>
+              )
+            })}
+          </div>
+          <label className="flex items-start gap-2 text-sm text-slate-700">
+            <input type="checkbox" className="mt-0.5 accent-indigo-600" checked={blockOld} onChange={e => setBlockOld(e.target.checked)} />
+            <span>Eski mashinani Didox tuzatilguncha <b>taqsimotdan chetga olish</b> (keyingi fayllarga tushmaydi; mashina tuzatilib saqlanganda belgi o'zi olinadi)</span>
+          </label>
+          {blockOld && <Input value={why} onChange={e => setReason(e.target.value)} placeholder="Sabab — masalan, Didox: davlat raqam belgisi noto'g'ri" />}
+          <label className="flex items-center gap-2 text-sm text-slate-700">
+            <input type="checkbox" className="accent-indigo-600" checked={openRetry} onChange={e => setOpenRetry(e.target.checked)} />
+            <span>Keyin “Qayta yuborish fayli”ni ochish</span>
+          </label>
+        </div>
+      )}
+      <Modal open={!!warn} onClose={() => setWarn(null)} size="sm" title="Tekshiring"
+        footer={<><Button variant="ghost" onClick={() => setWarn(null)}>Orqaga</Button><Button variant="primary" loading={busy} onClick={() => { setWarn(null); save(true) }}>Baribir o'tkazish</Button></>}>
+        <ul className="text-sm text-slate-700 space-y-1">{warn?.map(w => <li key={w} className="px-3 py-1.5 rounded-lg bg-amber-50">{w}</li>)}</ul>
+      </Modal>
     </Modal>
   )
 }
