@@ -107,7 +107,7 @@ hujjatlarni `GetDocument` bilan olib, faktura JSON'ini `/api/bux/connector/*`ga 
 Router global cors'dan OLDIN ulanadi (faqat `chrome-extension://`). Parse — `lib/roamingFactura.ts` (SOATO viloyat/tuman `mapRegion`).
 Imzo kerak emas — ELEX'da Excel bilan buxgalter o'zi imzolaydi.
 Menyudan olingan (sahifa/route qolgan): Zakazlar (`/savdo/orders`), Smena tarixi (Kassa sahifasidagi tugma orqali).
-Jami 2026 test (butun backend), `cd backend && npm test`.
+Jami 2025 test (butun backend), `cd backend && npm test`.
 **To'lov yozish yagona yadrosi**: `modules/ekohisob/services/paymentService.ts` (`recordEkoPayment`) —
 veb (`controllers/payments.ts`) ham, Telegram dala-boti (`services/ekoFieldBot.ts`) ham SHU
 funksiyani chaqiradi. Ichida: FIFO taqsimot, bitta tranzaksiya, talon yopish, kvitansiya,
