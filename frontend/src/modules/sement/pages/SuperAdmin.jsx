@@ -97,8 +97,8 @@ function LoginBox({ onLogin }) {
         <div style={{ fontSize: 12, color: C.dim, marginTop: 4 }}>Sayt egasi uchun boshqaruv paneli</div>
       </div>
 
-      <label style={{ fontSize: 12, color: C.dim, display: 'block', marginBottom: 5 }}>AutoHisob email</label>
-      <input value={name} onChange={e => setName(e.target.value)} style={{ ...inp, marginBottom: 14 }} autoFocus autoComplete="username" type="email" />
+      <label style={{ fontSize: 12, color: C.dim, display: 'block', marginBottom: 5 }}>AutoHisob email yoki telefon</label>
+      <input value={name} onChange={e => setName(e.target.value)} style={{ ...inp, marginBottom: 14 }} autoFocus autoComplete="username" />
 
       <label style={{ fontSize: 12, color: C.dim, display: 'block', marginBottom: 5 }}>Parol</label>
       <input type="password" value={password} onChange={e => setPassword(e.target.value)} style={{ ...inp, marginBottom: 18 }} autoComplete="current-password" />
