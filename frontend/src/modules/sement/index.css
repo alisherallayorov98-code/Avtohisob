@@ -1,0 +1,146 @@
+/* Sement moduli: barcha selektorlar .sement-root ichida (AutoHisob stillariga ta'sir qilmaydi) */
+.sement-root {
+  margin: 0;
+  padding: 0;
+  font-family: Tahoma, Verdana, Arial, sans-serif;
+  background-color: #f5f6f8; 
+  color: #333;
+}
+.sement-root .header {
+  background-color: #003366; 
+  color: #ffffff;
+  padding: 10px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #002347;
+}
+.sement-root .header h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: bold;
+}
+.sement-root .lang-switch button {
+  background-color: #ffffff;
+  border: 1px solid #cfd3da;
+  border-radius: 4px;
+  padding: 4px 10px;
+  font-family: Tahoma, sans-serif;
+  font-size: 12px;
+  color: #333;
+  cursor: pointer;
+  margin-left: 5px;
+}
+.sement-root .lang-switch button.active {
+  background-color: #e8eef6;
+  border-color: #003366;
+  color: #003366;
+  font-weight: bold;
+}
+.sement-root .container {
+  display: flex;
+  padding: 12px;
+  gap: 12px;
+  height: calc(100vh - 65px);
+  box-sizing: border-box;
+}
+.sement-root .sidebar {
+  width: 250px;
+  background-color: #ffffff;
+  border: 1px solid #e3e6ea;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+.sement-root .menu-header {
+  background: #f7f8fa;
+  border-bottom: 1px solid #e3e6ea;
+  padding: 10px 12px;
+  font-weight: bold;
+  font-size: 14px;
+  color: #555;
+}
+.sement-root .menu-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sement-root .menu-list li {
+  padding: 0;
+  margin: 0;
+  border-bottom: 1px solid #f0f1f3;
+}
+.sement-root .menu-list button,
+.sement-root .menu-list a {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  border-left: 3px solid transparent;
+  padding: 9px 12px;
+  font-family: Tahoma, sans-serif;
+  font-size: 13px;
+  color: #333;
+  cursor: pointer;
+  text-decoration: none;
+  box-sizing: border-box;
+}
+.sement-root .menu-list button:hover,
+.sement-root .menu-list a:hover {
+  background-color: #f2f5f9;
+  color: #003366;
+}
+.sement-root .menu-list li.active a {
+  background-color: #e8eef6;
+  border-left-color: #003366;
+  color: #003366;
+  font-weight: bold;
+}
+.sement-root .main-content {
+  flex-grow: 1;
+  background-color: #ffffff;
+  border: 1px solid #e3e6ea;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.sement-root .content-header {
+  background-color: #ffffff;
+  border-bottom: 1px solid #e3e6ea;
+  padding: 12px 16px;
+}
+.sement-root .content-header h2 {
+  margin: 0;
+  font-size: 18px;
+  color: #333;
+  font-weight: bold;
+}
+.sement-root .content-body {
+  padding: 20px;
+  flex-grow: 1;
+  overflow-y: auto;
+  font-size: 14px;
+}
+.sement-root .data-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 15px;
+}
+.sement-root .data-table th,
+.sement-root .data-table td {
+  border-bottom: 1px solid #eceef1;
+  padding: 9px 10px;
+  text-align: left;
+}
+.sement-root .data-table th {
+  background-color: #f7f8fa;
+  color: #555;
+  font-weight: bold;
+  border-bottom: 1px solid #e3e6ea;
+}
+.sement-root .data-table tbody tr:hover {
+  background-color: #f6f9fc;
+}

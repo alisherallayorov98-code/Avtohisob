@@ -127,6 +127,21 @@ bekor qilish ham butun guruh bo'yicha.
 Frontend dizayn tizimi: `frontend/src/modules/ekohisob/ui/` — tokenlar (`tokens.css`) va
 primitivlar. Yangi ekranda Tailwind klasslarini qo'lda yozmang, shu papkadan oling.
 
+**Sement moduli** (5-biznes: sement savdosi, eski mustaqil SEMENT dasturidan; backend `backend/src/modules/sement`, frontend
+`frontend/src/modules/sement`, `/sement/*`, alohida kirish `/sement/login` = tashkilot + xodim + parol, sayt egasi paneli `/sement/sa` —
+AutoHisob `super_admin` o'z email/paroli bilan). Modeli ATAYLAB eski: tashkilotning BUTUN holati bitta JSON (`sement_accounts.state`),
+client butun holatni PUT qiladi — server `lib/statePut.ts` (sof, testlangan: admin-only bo'limlar, parol hash, tiket `usedTonna`,
+`__` xizmat kalitlari, tozalashdan keyingi eski saqlashni 409 bilan rad etish) + `lib/stateMerge.ts` (versiya to'qnashuvida qator/to'lov
+ro'yxati/tombstone birlashtirish — PUL YO'QOLMASLIGI) ishlatadi; o'qish→birlashtirish→yozish BITTA tranzaksiyada, qator `FOR UPDATE`
+bilan qulflanadi (`store.mutateState`). Audit (`lib/audit.ts`, jadval `sement_audit`): orqaga sana/o'chirish/summa kamaytirish bayroqlari.
+Xavfli amallar (`/sa/accounts/:acc/wipe|delete`): confirmPhrase (`TOZALASH` / `O'CHIRISH`) + confirmAccount + OLDINDAN majburiy zaxira
+(`sement_backups`). `server.ts`da `/api/sement` umumiy limiter va 1mb json parserdan OLDIN ulanadi (holat 25mb gacha, o'z limiteri).
+Frontend — eski JSX o'zgarishsiz ko'chirilgan (`allowJs`), `router.jsx` (absolyut yo'llarga `/sement` qo'shadi), `storage.js`
+(localStorage kalitlari `sement:` bilan), CSS `.sement-root` ichida. `lib/*.test.js` — `node --test` bilan (jestda EMAS):
+`cd frontend && node --test src/modules/sement/lib/*.test.js`. 1-versiyada YO'Q: Telegram botlar (zayavka, xabarnoma, haydovchi), SMS,
+server resurslari sahifasi — `api.js`da stub; ular har tashkilot uchun alohida bot tokeni talab qiladi (alohida dizayn kerak).
+Eski mijozning ma'lumoti KO'CHIRILMAGAN (modul bo'sh boshlanadi); `C:\SEMENT\backend\data` va `.env` repoga/serverga tushmasin.
+
 ## Telegram xulosalar
 - Haftalik rahbar xulosasi (`telegramCommands.broadcastWeeklySummary`) — dushanba 08:30 UZT.
   Xarajat + o'tgan hafta trendi (formatTrend) + "diqqat talab qiladi" (muddati o'tgan moy/filtr,

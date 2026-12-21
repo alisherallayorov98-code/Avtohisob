@@ -102,6 +102,7 @@ const SaleVerifyPage = lazy(() => import('./modules/savdo/SaleVerifyPage'))
 const SavdoApp = lazy(() => import('./modules/savdo/SavdoApp'))
 const BuxLogin = lazy(() => import('./modules/bux/BuxLogin'))
 const BuxApp = lazy(() => import('./modules/bux/BuxApp'))
+const SementApp = lazy(() => import('./modules/sement/SementApp'))
 
 // Role shorthand constants (must match Sidebar.tsx)
 const ADM = ['super_admin', 'admin']
@@ -264,6 +265,7 @@ export default function App() {
         <Route path="/savdo/*" element={<SavdoApp />} />
         <Route path="/bux/login" element={<BuxLogin />} />
         <Route path="/bux/*" element={<BuxApp />} />
+        <Route path="/sement/*" element={<SementApp />} />
         {/* Telegram Mini App — EkoHisob ilovasi (xarita, qarzdorlar; botdan ochiladi, login'siz) */}
         <Route path="/tg/ekomap" element={<TgApp />} />
         <Route path="/tg/eko" element={<TgApp />} />
