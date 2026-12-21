@@ -151,11 +151,11 @@ export default function DayBalance({ lang }) {
   const inp = {
     padding: '5px 10px', fontSize: 13,
     border: '1px solid #ccc', borderRadius: 4,
-    fontFamily: 'Tahoma, sans-serif',
+    fontFamily: 'inherit',
   };
 
   return (
-    <div style={{ fontFamily: 'Tahoma, Verdana, Arial, sans-serif', fontSize: 13 }}>
+    <div style={{ fontFamily: 'inherit', fontSize: 13 }}>
 
       {/* ── SARLAVHA ──────────────────────────────────────────────────────── */}
       <div style={{
@@ -233,7 +233,7 @@ export default function DayBalance({ lang }) {
             />
             {compareDate && (
               <button onClick={() => setCompareDate('')}
-                style={{ ...inp, cursor: 'pointer', background: '#ffebee', color: '#c62828', border: '1px solid #e57373' }}>
+                style={{ ...inp, cursor: 'pointer', background: '#ffebee', color: '#dc2626', border: '1px solid #e57373' }}>
                 ✕
               </button>
             )}
@@ -281,14 +281,14 @@ export default function DayBalance({ lang }) {
               emoji="💵" label="NAQD QOLDIQ"
               value={result.naqdBalance}
               compare={result2?.naqdBalance}
-              color="#1b5e20" bg="#e8f5e9"
+              color="#166534" bg="#e8f5e9"
               sub={`Kirim: ${fmt(result.naqdKirim)} · Chiqim: ${fmt(result.naqdChiqim)}`}
             />
             <BalCard
               emoji="🏦" label="BANK QOLDIQ"
               value={result.bankBalance}
               compare={result2?.bankBalance}
-              color="#0d47a1" bg="#e3f2fd"
+              color="#0a4a8c" bg="#e3f2fd"
               sub={`Kirim: ${fmt(result.bankKirim)} · Chiqim: ${fmt(result.bankChiqim)}`}
             />
             <BalCard
@@ -302,7 +302,7 @@ export default function DayBalance({ lang }) {
               emoji="💰" label="UMUMIY JAMI"
               value={result.total}
               compare={result2?.total}
-              color={result.total >= 0 ? '#1b5e20' : '#b71c1c'}
+              color={result.total >= 0 ? '#166534' : '#b91c1c'}
               bg={result.total >= 0 ? '#f1f8e9' : '#ffebee'}
               bold
             />
@@ -316,7 +316,7 @@ export default function DayBalance({ lang }) {
           }}>
             <DayDetail date={selectedDate} tx={result.dayTx} dayIn={result.dayIn} dayOut={result.dayOut} showDetails={showDetails} />
             {result2 && (
-              <DayDetail date={compareDate} tx={result2.dayTx} dayIn={result2.dayIn} dayOut={result2.dayOut} showDetails={showDetails} accent="#e65100" />
+              <DayDetail date={compareDate} tx={result2.dayTx} dayIn={result2.dayIn} dayOut={result2.dayOut} showDetails={showDetails} accent="#d97706" />
             )}
           </div>
         </>
@@ -359,7 +359,7 @@ function BalCard({ emoji, label, value, compare, color, bg, sub, bold }) {
       {diff !== null && (
         <div style={{
           marginTop: 5, fontSize: 12, fontWeight: 'bold',
-          color: diff > 0 ? '#2e7d32' : diff < 0 ? '#c62828' : '#777',
+          color: diff > 0 ? '#15803d' : diff < 0 ? '#dc2626' : '#777',
         }}>
           {diff > 0 ? '▲ +' : diff < 0 ? '▼ ' : '= '}{fmt(Math.abs(diff))} so'm
           <span style={{ fontWeight: 'normal', fontSize: 10, marginLeft: 4, color: '#888' }}>solishtirma</span>
@@ -376,7 +376,7 @@ function DayDetail({ date, tx, dayIn, dayOut, showDetails, accent = '#283593' })
   const fmt2 = (n) => Number(n || 0).toLocaleString('ru-RU').replace(/,/g, ' ');
 
   return (
-    <div style={{ border: '1px solid #e0e0e0', borderRadius: 5, overflow: 'hidden' }}>
+    <div style={{ border: '1px solid #e2e8f0', borderRadius: 5, overflow: 'hidden' }}>
       {/* Header */}
       <div style={{
         background: accent, color: '#fff',
@@ -390,17 +390,17 @@ function DayDetail({ date, tx, dayIn, dayOut, showDetails, accent = '#283593' })
       {/* Kun umumiy */}
       <div style={{
         display: 'flex', gap: 0,
-        background: '#fafafa', borderBottom: '1px solid #e0e0e0',
+        background: '#fafafa', borderBottom: '1px solid #e2e8f0',
       }}>
-        <div style={{ flex: 1, padding: '8px 14px', borderRight: '1px solid #e0e0e0' }}>
+        <div style={{ flex: 1, padding: '8px 14px', borderRight: '1px solid #e2e8f0' }}>
           <div style={{ fontSize: 10, color: '#666' }}>Kirim</div>
-          <div style={{ fontWeight: 'bold', color: '#2e7d32', fontFamily: 'monospace' }}>
+          <div style={{ fontWeight: 'bold', color: '#15803d', fontFamily: 'monospace' }}>
             +{fmt2(dayIn)}
           </div>
         </div>
-        <div style={{ flex: 1, padding: '8px 14px', borderRight: '1px solid #e0e0e0' }}>
+        <div style={{ flex: 1, padding: '8px 14px', borderRight: '1px solid #e2e8f0' }}>
           <div style={{ fontSize: 10, color: '#666' }}>Chiqim</div>
-          <div style={{ fontWeight: 'bold', color: '#c62828', fontFamily: 'monospace' }}>
+          <div style={{ fontWeight: 'bold', color: '#dc2626', fontFamily: 'monospace' }}>
             -{fmt2(dayOut)}
           </div>
         </div>
@@ -408,7 +408,7 @@ function DayDetail({ date, tx, dayIn, dayOut, showDetails, accent = '#283593' })
           <div style={{ fontSize: 10, color: '#666' }}>Sof</div>
           <div style={{
             fontWeight: 'bold', fontFamily: 'monospace',
-            color: (dayIn - dayOut) >= 0 ? '#2e7d32' : '#c62828',
+            color: (dayIn - dayOut) >= 0 ? '#15803d' : '#dc2626',
           }}>
             {(dayIn - dayOut) >= 0 ? '+' : ''}{fmt2(dayIn - dayOut)}
           </div>
@@ -426,7 +426,7 @@ function DayDetail({ date, tx, dayIn, dayOut, showDetails, accent = '#283593' })
             {tx.map((t, i) => (
               <div key={i} style={{
                 padding: '6px 14px',
-                borderBottom: '1px solid #f0f0f0',
+                borderBottom: '1px solid #f1f5f9',
                 background: i % 2 === 0 ? '#fff' : '#fafafa',
                 display: 'flex', justifyContent: 'space-between', alignItems: 'center',
               }}>
@@ -441,7 +441,7 @@ function DayDetail({ date, tx, dayIn, dayOut, showDetails, accent = '#283593' })
                 </div>
                 <div style={{
                   fontFamily: 'monospace', fontWeight: 'bold', fontSize: 13,
-                  color: t.sign > 0 ? '#2e7d32' : '#c62828',
+                  color: t.sign > 0 ? '#15803d' : '#dc2626',
                   whiteSpace: 'nowrap', marginLeft: 12,
                 }}>
                   {t.sign > 0 ? '+' : '-'}{fmt2(t.amount)}

@@ -16,9 +16,9 @@ const fmtT = (n) => { const v = Number(n || 0); return v % 1 === 0 ? String(v) :
 const timeOf = (ts) => { if (!ts || ts < 1e10) return ''; const d = new Date(ts); return [String(d.getHours()).padStart(2,'0'), String(d.getMinutes()).padStart(2,'0')].join(':'); };
 
 const CHANNELS = [
-  { v: 'nasiya', label: '⚠️ Nasiya (qarz)', color: '#c62828' },
-  { v: 'naqd',   label: '💵 Naqd',          color: '#1565c0' },
-  { v: 'bank',   label: '🏦 Bank',          color: '#2e7d32' },
+  { v: 'nasiya', label: '⚠️ Nasiya (qarz)', color: '#dc2626' },
+  { v: 'naqd',   label: '💵 Naqd',          color: '#0b5cad' },
+  { v: 'bank',   label: '🏦 Bank',          color: '#15803d' },
   { v: 'click',  label: '📱 Click',         color: '#6a1b9a' },
   { v: 'avans',  label: '🅰️ Avansdan',      color: '#00838f' },
 ];
@@ -138,10 +138,10 @@ export default function Distribution() {
     setTimeout(() => { const el = document.getElementById('dist-customer'); if (el) el.focus(); }, 30);
   };
 
-  const inp = { padding: '7px 10px', fontSize: 14, border: '1px solid #ccc', borderRadius: 4, fontFamily: 'Tahoma, sans-serif' };
+  const inp = { padding: '7px 10px', fontSize: 14, border: '1px solid #ccc', borderRadius: 4, fontFamily: 'inherit' };
 
   return (
-    <div style={{ fontFamily: 'Tahoma, Verdana, Arial, sans-serif', fontSize: 13 }}>
+    <div style={{ fontFamily: 'inherit', fontSize: 13 }}>
 
       {/* ── SKLAD TANLASH ──────────────────────────────────────────────────── */}
       {warehouses.length > 1 && (
@@ -168,7 +168,7 @@ export default function Distribution() {
           <span style={{ fontWeight: 'bold', color: '#01579b' }}>Kun:</span>
           <button onClick={() => setDay(shiftISO(day, -1))} title="Oldingi kun" style={navBtn}>◀</button>
           <input type="date" value={day} max={todayISO()} onChange={e => setDay(e.target.value || todayISO())}
-            style={{ padding: '6px 8px', fontSize: 13, border: '1px solid #0288d1', borderRadius: 4, fontFamily: 'Tahoma, sans-serif' }} />
+            style={{ padding: '6px 8px', fontSize: 13, border: '1px solid #0288d1', borderRadius: 4, fontFamily: 'inherit' }} />
           <button onClick={() => setDay(shiftISO(day, 1))} disabled={isToday} title="Keyingi kun"
             style={{ ...navBtn, opacity: isToday ? 0.4 : 1, cursor: isToday ? 'default' : 'pointer' }}>▶</button>
           {!isToday && (
@@ -183,9 +183,9 @@ export default function Distribution() {
 
       {/* ── JONLI QOLDIQ ───────────────────────────────────────────────────── */}
       <div style={{ display: 'flex', gap: 12, marginBottom: 14, flexWrap: 'wrap' }}>
-        <Stat label={`${kunNomi} olingan (zavoddan)`} value={fmtT(bugunOlingan)} unit="tn" color="#1565c0" bg="#e3f2fd" />
-        <Stat label={`${kunNomi} taqsimlangan`}       value={fmtT(bugunTaqsimlangan)} unit="tn" color="#2e7d32" bg="#e8f5e9" />
-        <Stat label={`${kunNomi}${isToday ? 'dan' : ' bo‘yicha'} qolgan`} value={fmtT(qolgan)} unit="tn" color={qolgan < 0 ? '#c62828' : '#ef6c00'} bg="#fff3e0" big />
+        <Stat label={`${kunNomi} olingan (zavoddan)`} value={fmtT(bugunOlingan)} unit="tn" color="#0b5cad" bg="#e3f2fd" />
+        <Stat label={`${kunNomi} taqsimlangan`}       value={fmtT(bugunTaqsimlangan)} unit="tn" color="#15803d" bg="#e8f5e9" />
+        <Stat label={`${kunNomi}${isToday ? 'dan' : ' bo‘yicha'} qolgan`} value={fmtT(qolgan)} unit="tn" color={qolgan < 0 ? '#dc2626' : '#ef6c00'} bg="#fff3e0" big />
         {/* Bu raqam kunga bog'liq emas — ombordagi HOZIRGI qoldiq */}
         <Stat label={warehouses.length > 1 ? `"${whName(wh)}" hozirgi qoldig'i` : 'Omborda hozirgi qoldiq'} value={fmtT(whQoldiq)} unit="tn" color="#5d4037" bg="#efebe9" />
       </div>
@@ -329,7 +329,7 @@ export default function Distribution() {
                         {CHANNELS.map(ch => <option key={ch.v} value={ch.v}>{ch.label}</option>)}
                       </select>
                     ) : (
-                      <span style={{ fontSize: 11, fontWeight: 'bold', color: isNasiya ? '#c62828' : '#2e7d32' }}>
+                      <span style={{ fontSize: 11, fontWeight: 'bold', color: isNasiya ? '#dc2626' : '#15803d' }}>
                         {isNasiya ? 'Nasiya' : (r.paymentChannel || 'naqd')}
                       </span>
                     )}
@@ -338,7 +338,7 @@ export default function Distribution() {
                     {isEdit ? (
                       <>
                         <button onClick={() => saveEdit(r)} title="Saqlash"
-                          style={{ cursor: 'pointer', background: '#e8f5e9', border: '1px solid #2e7d32', color: '#2e7d32', borderRadius: 3, padding: '2px 7px', marginRight: 4, fontWeight: 'bold' }}>✓</button>
+                          style={{ cursor: 'pointer', background: '#e8f5e9', border: '1px solid #15803d', color: '#15803d', borderRadius: 3, padding: '2px 7px', marginRight: 4, fontWeight: 'bold' }}>✓</button>
                         <button onClick={cancelEdit} title="Bekor qilish"
                           style={{ cursor: 'pointer', background: '#f5f5f5', border: '1px solid #bbb', color: '#555', borderRadius: 3, padding: '2px 7px' }}>✕</button>
                       </>
@@ -349,7 +349,7 @@ export default function Distribution() {
                          tahrirlanadi; rostdan o'chirish kerak bo'lsa mijoz
                          kartochkasidagi "🔎 manba" oynasidan qilinadi. */
                       <button onClick={() => startEdit(r)} title="Tahrirlash"
-                        style={{ cursor: 'pointer', background: '#e3f2fd', border: '1px solid #1976d2', color: '#1565c0', borderRadius: 3, padding: '2px 7px' }}>✎</button>
+                        style={{ cursor: 'pointer', background: '#e3f2fd', border: '1px solid #1976d2', color: '#0b5cad', borderRadius: 3, padding: '2px 7px' }}>✎</button>
                     )}
                   </td>
                 </tr>

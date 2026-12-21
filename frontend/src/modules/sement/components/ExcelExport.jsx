@@ -23,7 +23,7 @@ export default function ExcelExport({ filename, sheetName, title, columns, rows,
         color: '#fff', border: 'none', borderRadius: 4,
         padding: '8px 14px', fontSize: 13, fontWeight: 'bold',
         cursor: count === 0 ? 'not-allowed' : 'pointer',
-        fontFamily: 'Tahoma, sans-serif', whiteSpace: 'nowrap',
+        fontFamily: 'inherit', whiteSpace: 'nowrap',
         ...style,
       }}
     >

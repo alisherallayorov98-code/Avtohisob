@@ -100,9 +100,9 @@ export default function OverallReport() {
   ];
 
   return (
-    <div style={{ fontFamily: 'Tahoma, Verdana, Arial, sans-serif', paddingBottom: 40 }}>
+    <div style={{ fontFamily: 'inherit', paddingBottom: 40 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px solid #e3f2fd', paddingBottom: 10, marginBottom: 20, flexWrap: 'wrap', gap: 10 }}>
-        <h2 style={{ color: '#1565c0', margin: 0 }}>
+        <h2 style={{ color: '#0b5cad', margin: 0 }}>
           Umumiy Moliyaviy Holat (Xulosa)
         </h2>
         <ExcelExport
@@ -120,9 +120,9 @@ export default function OverallReport() {
 
       {/* ── 1. ASOSIY KAPITAL ────────────────────────────────────────────── */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16, marginBottom: 30 }}>
-        <MainCard title="Sof Kapital (O'z pulimiz)" value={netCapital} color="#1565c0" bg="#e3f2fd" info="Jami aktivlar - Jami qarzlarimiz" />
-        <MainCard title="Jami Aktivlar" value={totalAssets} color="#2e7d32" bg="#e8f5e9" info="Kassa, bank, click + Mijozlar qarzi" />
-        <MainCard title="Jami Majburiyatlar" value={totalLiabilities} color="#c62828" bg="#ffebee" info="Olingan avanslar + Ishchi va Haydovchilarga qarzimiz" />
+        <MainCard title="Sof Kapital (O'z pulimiz)" value={netCapital} color="#0b5cad" bg="#e3f2fd" info="Jami aktivlar - Jami qarzlarimiz" />
+        <MainCard title="Jami Aktivlar" value={totalAssets} color="#15803d" bg="#e8f5e9" info="Kassa, bank, click + Mijozlar qarzi" />
+        <MainCard title="Jami Majburiyatlar" value={totalLiabilities} color="#dc2626" bg="#ffebee" info="Olingan avanslar + Ishchi va Haydovchilarga qarzimiz" />
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 20 }}>
@@ -133,28 +133,28 @@ export default function OverallReport() {
           <Row label="Bank (Karta/Hisob)" val={totalBankBalance} color="#000" bold />
           <Row label="Click (Elektron)" val={totalClickBalance} color="#000" bold />
           <div style={{ height: 1, background: '#ccc', margin: '8px 0' }} />
-          <Row label="Hozirgi mavjud barcha pul" val={Number(totalCashBalance) + Number(totalBankBalance) + Number(totalClickBalance)} color="#1565c0" bold />
+          <Row label="Hozirgi mavjud barcha pul" val={Number(totalCashBalance) + Number(totalBankBalance) + Number(totalClickBalance)} color="#0b5cad" bold />
         </Section>
 
         {/* ── MOLIYA VA QARZLAR ───────────────────────────────────────────── */}
         <Section title="⚖️ Debitor / Kreditor" color="#bf360c">
-          <Row label="Mijozlar bizga qarzi (Debitor)" val={totalDebts} color="#2e7d32" bold />
+          <Row label="Mijozlar bizga qarzi (Debitor)" val={totalDebts} color="#15803d" bold />
           <div style={{ height: 1, background: '#ccc', margin: '8px 0' }} />
-          <Row label="Biz olingan avanslar" val={totalAdvances} color="#c62828" bold />
-          <Row label="Ishchilardan qarzimiz" val={totalWDebt} color="#c62828" bold />
-          <Row label="Haydovchilardan qarzimiz" val={totalDriverDebt} color="#c62828" bold />
+          <Row label="Biz olingan avanslar" val={totalAdvances} color="#dc2626" bold />
+          <Row label="Ishchilardan qarzimiz" val={totalWDebt} color="#dc2626" bold />
+          <Row label="Haydovchilardan qarzimiz" val={totalDriverDebt} color="#dc2626" bold />
         </Section>
 
         {/* ── KIRIM / CHIQIM ──────────────────────────────────────────────── */}
         <Section title="🔄 Aylanma harakatlar" color="#004d40">
-          <Row label="Jami naqd kirim" val={totalIncome} color="#2e7d32" />
-          <Row label="Jami naqd chiqim" val={totalExpense} color="#c62828" />
+          <Row label="Jami naqd kirim" val={totalIncome} color="#15803d" />
+          <Row label="Jami naqd chiqim" val={totalExpense} color="#dc2626" />
           <div style={{ height: 1, background: '#ccc', margin: '8px 0' }} />
-          <Row label="Bank orqali kirim" val={totalBankIncomeAll} color="#2e7d32" />
-          <Row label="Bank orqali chiqim" val={totalBankExpenseAll} color="#c62828" />
+          <Row label="Bank orqali kirim" val={totalBankIncomeAll} color="#15803d" />
+          <Row label="Bank orqali chiqim" val={totalBankExpenseAll} color="#dc2626" />
           <div style={{ height: 1, background: '#ccc', margin: '8px 0' }} />
-          <Row label="Click orqali kirim" val={totalClickIncomeAll} color="#2e7d32" />
-          <Row label="Click orqali chiqim" val={totalClickExpenseAll} color="#c62828" />
+          <Row label="Click orqali kirim" val={totalClickIncomeAll} color="#15803d" />
+          <Row label="Click orqali chiqim" val={totalClickExpenseAll} color="#dc2626" />
         </Section>
 
         {/* ── SEMENT VA SAVDO ─────────────────────────────────────────────── */}
@@ -163,7 +163,7 @@ export default function OverallReport() {
           <Row label="Sotilgan jami sement" val={totalSoldAll} unit="tn" color="#000" />
           <Row label="Olingan jami sement" val={totalRecvTons} unit="tn" color="#000" />
           <div style={{ height: 1, background: '#ccc', margin: '8px 0' }} />
-          <Row label="Barcha savdolar summasi" val={totalSalesSum} color="#1565c0" bold />
+          <Row label="Barcha savdolar summasi" val={totalSalesSum} color="#0b5cad" bold />
         </Section>
 
         {/* ── TELEGRAM ────────────────────────────────────────────────────── */}
@@ -193,7 +193,7 @@ function MainCard({ title, value, color, bg, info }) {
 
 function Section({ title, color, children }) {
   return (
-    <div style={{ border: `1px solid #e0e0e0`, borderRadius: 6, overflow: 'hidden', background: '#fff', boxShadow: '0 2px 5px rgba(0,0,0,0.02)' }}>
+    <div style={{ border: `1px solid #e2e8f0`, borderRadius: 6, overflow: 'hidden', background: '#fff', boxShadow: '0 2px 5px rgba(0,0,0,0.02)' }}>
       <div style={{ background: color, color: '#fff', padding: '10px 14px', fontWeight: 'bold', fontSize: 14 }}>
         {title}
       </div>

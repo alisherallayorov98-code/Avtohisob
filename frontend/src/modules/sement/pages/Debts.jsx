@@ -24,8 +24,8 @@ const AGE_COLORS = ['#fff', '#fff8e1', '#ffe0b2', '#ffebee'];
 const AGE_BADGE  = [
   null,
   { text: '30+ kun', bg: '#ff9800', color: '#fff' },
-  { text: '60+ kun', bg: '#e65100', color: '#fff' },
-  { text: '90+ kun', bg: '#c62828', color: '#fff' },
+  { text: '60+ kun', bg: '#d97706', color: '#fff' },
+  { text: '90+ kun', bg: '#dc2626', color: '#fff' },
 ];
 
 // ─── ASOSIY KOMPONENT ────────────────────────────────────────────────────────
@@ -102,20 +102,20 @@ export default function Debts({ lang }) {
 
   // ─── Render ─────────────────────────────────────────────────────────────────
   return (
-    <div style={{ fontFamily: 'Tahoma, Verdana, Arial, sans-serif', fontSize: 13 }}>
+    <div style={{ fontFamily: 'inherit', fontSize: 13 }}>
 
       {/* ── STATISTIKA ─────────────────────────────────────────────────────── */}
       <div style={{ display: 'flex', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
         <StatCard label="Umumiy qarz"     value={fmt(totalDebtsAll)}  color="#333"    bg="#f5f5f5" />
-        <StatCard label="Jami to'langan"  value={fmt(totalDebtsPaid)} color="#2e7d32" bg="#e8f5e9" />
-        <StatCard label="Jami qolgan"     value={fmt(totalDebts)}     color="#c62828" bg="#ffebee" />
-        {cnt30 > 0 && <StatCard label="30+ kun to'lamagan" value={`${cnt30} ta`} color="#e65100" bg="#fff3e0" unit="" onClick={() => setFilter('alert30')} active={filter==='alert30'} />}
+        <StatCard label="Jami to'langan"  value={fmt(totalDebtsPaid)} color="#15803d" bg="#e8f5e9" />
+        <StatCard label="Jami qolgan"     value={fmt(totalDebts)}     color="#dc2626" bg="#ffebee" />
+        {cnt30 > 0 && <StatCard label="30+ kun to'lamagan" value={`${cnt30} ta`} color="#d97706" bg="#fff3e0" unit="" onClick={() => setFilter('alert30')} active={filter==='alert30'} />}
         {cnt60 > 0 && <StatCard label="60+ kun to'lamagan" value={`${cnt60} ta`} color="#bf360c" bg="#fbe9e7" unit="" onClick={() => setFilter('alert60')} active={filter==='alert60'} />}
-        {cnt90 > 0 && <StatCard label="90+ kun to'lamagan" value={`${cnt90} ta`} color="#b71c1c" bg="#ffebee" unit="" onClick={() => setFilter('alert90')} active={filter==='alert90'} />}
+        {cnt90 > 0 && <StatCard label="90+ kun to'lamagan" value={`${cnt90} ta`} color="#b91c1c" bg="#ffebee" unit="" onClick={() => setFilter('alert90')} active={filter==='alert90'} />}
       </div>
 
       {/* ── SANA FILTRI ────────────────────────────────────────────────────── */}
-      <DateRangeFilter value={range} onChange={setRange} color="#c62828" />
+      <DateRangeFilter value={range} onChange={setRange} color="#dc2626" />
 
       {/* ── FILTER + QIDIRUV ───────────────────────────────────────────────── */}
       <div style={{ display: 'flex', gap: 8, marginBottom: 10, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -152,7 +152,7 @@ export default function Debts({ lang }) {
           const wb = XLSX.utils.book_new();
           XLSX.utils.book_append_sheet(wb, ws, 'Qarzdorlar');
           XLSX.writeFile(wb, `qarzdorlar-${new Date().toISOString().slice(0,10)}.xlsx`);
-        }} style={{ padding: '4px 12px', cursor: 'pointer', background: '#1b5e20', color: '#fff', border: 'none', borderRadius: 3, fontSize: 12, fontWeight: 'bold' }}>
+        }} style={{ padding: '4px 12px', cursor: 'pointer', background: '#166534', color: '#fff', border: 'none', borderRadius: 3, fontSize: 12, fontWeight: 'bold' }}>
           ⬇ Excel
         </button>
       </div>
@@ -171,18 +171,18 @@ export default function Debts({ lang }) {
             onClick={() => setHistoryKey(null)}>
             <div style={{ background:'#fff', padding:24, borderRadius:8, boxShadow:'0 4px 24px rgba(0,0,0,0.3)', minWidth:480, maxWidth:640, maxHeight:'80vh', overflowY:'auto' }}
               onClick={e => e.stopPropagation()}>
-              <div style={{ fontWeight:'bold', fontSize:15, marginBottom:4, color:'#003366' }}>
-                To'lov tarixi: <span style={{ color:'#c62828' }}>{g?.customer || '—'}</span>
+              <div style={{ fontWeight:'bold', fontSize:15, marginBottom:4, color:'#0b5cad' }}>
+                To'lov tarixi: <span style={{ color:'#dc2626' }}>{g?.customer || '—'}</span>
               </div>
               <div style={{ fontSize:12, color:'#888', marginBottom:14 }}>
-                Jami qarz: <b>{fmt(g?.totalAmount)}</b> · To'landi: <b style={{ color:'#2e7d32' }}>{fmt(g?.totalPaid)}</b> · Qolgan: <b style={{ color:'#c62828' }}>{fmt(g?.remaining)}</b>
+                Jami qarz: <b>{fmt(g?.totalAmount)}</b> · To'landi: <b style={{ color:'#15803d' }}>{fmt(g?.totalPaid)}</b> · Qolgan: <b style={{ color:'#dc2626' }}>{fmt(g?.remaining)}</b>
               </div>
               {payments.length === 0 ? (
                 <p style={{ color:'#888', fontStyle:'italic' }}>Hech qanday to'lov yo'q.</p>
               ) : (
                 <table style={{ width:'100%', borderCollapse:'collapse', fontSize:13 }}>
                   <thead>
-                    <tr style={{ background:'#003366', color:'#fff' }}>
+                    <tr style={{ background:'#0b5cad', color:'#fff' }}>
                       <th style={th}>#</th>
                       <th style={th}>Sana</th>
                       <th style={{ ...th, textAlign:'right' }}>Summa</th>
@@ -196,7 +196,7 @@ export default function Debts({ lang }) {
                       <tr key={p.id || i} style={{ background: i % 2 === 0 ? '#f9f9f9' : '#fff' }}>
                         <td style={td}>{i + 1}</td>
                         <td style={td}>{p.date || '—'}</td>
-                        <td style={{ ...td, textAlign:'right', color:'#2e7d32', fontWeight:'bold' }}>{fmt(p.amount)}</td>
+                        <td style={{ ...td, textAlign:'right', color:'#15803d', fontWeight:'bold' }}>{fmt(p.amount)}</td>
                         <td style={td}>{{ naqd:'💵 Naqd', bank:'🏦 Bank', click:'📱 Click', avans:'🅰️ Avansdan' }[p.channel] || '💵'}</td>
                         <td style={td}>{p.worker || '—'}</td>
                         <td style={{ ...td, color:'#888', fontSize:11 }}>{p.note || p._debtNote || '—'}</td>
@@ -204,7 +204,7 @@ export default function Debts({ lang }) {
                     ))}
                     <tr style={{ background:'#e8f5e9', fontWeight:'bold' }}>
                       <td colSpan={2} style={td}>Jami to'landi:</td>
-                      <td style={{ ...td, textAlign:'right', color:'#2e7d32' }}>{fmt(payments.reduce((s,p) => s + Number(p.amount||0), 0))}</td>
+                      <td style={{ ...td, textAlign:'right', color:'#15803d' }}>{fmt(payments.reduce((s,p) => s + Number(p.amount||0), 0))}</td>
                       <td colSpan={3} style={td}></td>
                     </tr>
                   </tbody>
@@ -212,7 +212,7 @@ export default function Debts({ lang }) {
               )}
               <div style={{ marginTop:16, textAlign:'right' }}>
                 <button onClick={() => setHistoryKey(null)}
-                  style={{ padding:'5px 20px', cursor:'pointer', background:'#003366', color:'#fff', border:'none', borderRadius:3 }}>
+                  style={{ padding:'5px 20px', cursor:'pointer', background:'#0b5cad', color:'#fff', border:'none', borderRadius:3 }}>
                   Yopish
                 </button>
               </div>
@@ -233,7 +233,7 @@ export default function Debts({ lang }) {
               <th>Mijoz</th>
               <th style={{ textAlign:'right', width:130 }}>Qarz summasi</th>
               <th style={{ textAlign:'right', width:120 }}>To'landi</th>
-              <th style={{ textAlign:'right', width:130, color:'#c62828' }}>Qolgan qarz</th>
+              <th style={{ textAlign:'right', width:130, color:'#dc2626' }}>Qolgan qarz</th>
               <th style={{ width:100 }}>Oxirgi to'lov</th>
               <th style={{ width:95 }}>Qarz yoshi</th>
               <th style={{ width:90 }}>Holat</th>
@@ -258,15 +258,15 @@ export default function Debts({ lang }) {
                   <td style={{ textAlign:'center', color:'#888', fontSize:11 }}>{(page-1)*PAGE_SIZE+i+1}</td>
                   <td>
                     <button onClick={() => setCard(g.customer)}
-                      style={{ background:'none', border:'none', cursor:'pointer', color:'#003366', fontWeight:'bold', fontSize:13, padding:0, textDecoration:'underline', textAlign:'left' }}>
+                      style={{ background:'none', border:'none', cursor:'pointer', color:'#0b5cad', fontWeight:'bold', fontSize:13, padding:0, textDecoration:'underline', textAlign:'left' }}>
                       {g.customer}
                     </button>
                     <span style={{ marginLeft:6, fontSize:11, color:'#888' }}>{g.rows.length} ta</span>
                     {phone && <span style={{ marginLeft:6, fontSize:11, color:'#555' }}>📞 {phone}</span>}
                   </td>
                   <td style={{ textAlign:'right', fontFamily:'monospace', fontWeight:'bold' }}>{fmt(g.totalAmount)}</td>
-                  <td style={{ textAlign:'right', fontFamily:'monospace', color:'#2e7d32', fontWeight:'bold' }}>{fmt(g.totalPaid)}</td>
-                  <td style={{ textAlign:'right', fontFamily:'monospace', color:'#c62828', fontWeight:'bold', fontSize:14 }}>
+                  <td style={{ textAlign:'right', fontFamily:'monospace', color:'#15803d', fontWeight:'bold' }}>{fmt(g.totalPaid)}</td>
+                  <td style={{ textAlign:'right', fontFamily:'monospace', color:'#dc2626', fontWeight:'bold', fontSize:14 }}>
                     {fmt(g.remaining)}
                     {custAdv > 0 && (
                       <div style={{ fontSize:10, fontWeight:'normal', color:'#00838f' }}>
@@ -280,7 +280,7 @@ export default function Debts({ lang }) {
                   <td>
                     {g.remaining > 0 && g.debtDays !== null ? (
                       <span style={{ display:'inline-block', padding:'2px 8px', fontSize:11, borderRadius:10, fontWeight:'bold',
-                        background: ageBadge ? ageBadge.bg : '#e0e0e0',
+                        background: ageBadge ? ageBadge.bg : '#e2e8f0',
                         color: ageBadge ? ageBadge.color : '#555',
                       }}>
                         {g.debtDays} kun
@@ -296,7 +296,7 @@ export default function Debts({ lang }) {
                     <div style={{ display:'flex', gap:4 }}>
                       <button onClick={() => setHistoryKey(g.key)}
                         title="To'lov tarixi"
-                        style={actionBtn('#1565c0', '#e3f2fd')}>📋</button>
+                        style={actionBtn('#0b5cad', '#e3f2fd')}>📋</button>
                       {phone && (
                         <button onClick={() => openReminder(g)}
                           title="Eslatma yuborish"
@@ -315,8 +315,8 @@ export default function Debts({ lang }) {
             <tr style={{ background:'#ffff00', fontWeight:'bold' }}>
               <td colSpan={2} style={{ paddingLeft:8 }}>Jami ({groupList.length} mijoz)</td>
               <td style={{ textAlign:'right', fontFamily:'monospace' }}>{fmt(groupList.reduce((s,g)=>s+g.totalAmount,0))}</td>
-              <td style={{ textAlign:'right', fontFamily:'monospace', color:'#2e7d32' }}>{fmt(groupList.reduce((s,g)=>s+g.totalPaid,0))}</td>
-              <td style={{ textAlign:'right', fontFamily:'monospace', color:'#c62828' }}>{fmt(groupList.reduce((s,g)=>s+Math.max(0,g.remaining),0))}</td>
+              <td style={{ textAlign:'right', fontFamily:'monospace', color:'#15803d' }}>{fmt(groupList.reduce((s,g)=>s+g.totalPaid,0))}</td>
+              <td style={{ textAlign:'right', fontFamily:'monospace', color:'#dc2626' }}>{fmt(groupList.reduce((s,g)=>s+Math.max(0,g.remaining),0))}</td>
               <td colSpan={4}></td>
             </tr>
           </tbody>
@@ -348,9 +348,9 @@ function StatCard({ label, value, color, bg, unit = 'so\'m', onClick, active }) 
 }
 
 const STATUS_STYLE = {
-  full:    { bg:'#e6ffe6', border:'#4caf50', color:'#2e7d32', label:{ latn:"To'liq ✓", cyrl:'Тўлиқ ✓' } },
-  partial: { bg:'#fff8e1', border:'#ff9800', color:'#e65100', label:{ latn:'Qisman',   cyrl:'Қисман'   } },
-  none:    { bg:'#fff',    border:'#e53935', color:'#c62828', label:{ latn:"To'lanmagan", cyrl:'Тўланмаган' } },
+  full:    { bg:'#e6ffe6', border:'#4caf50', color:'#15803d', label:{ latn:"To'liq ✓", cyrl:'Тўлиқ ✓' } },
+  partial: { bg:'#fff8e1', border:'#ff9800', color:'#d97706', label:{ latn:'Qisman',   cyrl:'Қисман'   } },
+  none:    { bg:'#fff',    border:'#e53935', color:'#dc2626', label:{ latn:"To'lanmagan", cyrl:'Тўланмаган' } },
 };
 
 const actionBtn = (color, bg) => ({
@@ -363,7 +363,7 @@ const inp = { padding:'4px 6px', fontSize:13, border:'1px solid #ccc', borderRad
 const filterBtn = (active) => ({
   padding:'3px 10px', cursor:'pointer', fontFamily:'Tahoma, sans-serif', fontSize:12,
   border: active ? '2px inset #ffffff' : '2px outset #ffffff',
-  background: active ? '#003366' : '#f0f0f0',
+  background: active ? '#0b5cad' : '#f1f5f9',
   color: active ? '#fff' : '#333', fontWeight: active ? 'bold' : 'normal',
 });
 

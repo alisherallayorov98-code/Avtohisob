@@ -173,22 +173,22 @@ export default function Income({ lang }) {
   useEffect(() => { setPage(1); }, [filterType, filterWorker, range.from, range.to]);
   const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  const inp = { padding: '3px 6px', fontFamily: 'Tahoma, sans-serif', fontSize: 12, border: '2px inset #ffffff' };
+  const inp = { padding: '3px 6px', fontFamily: 'inherit', fontSize: 12, border: '2px inset #ffffff' };
   const btnStyle = (active) => ({
-    padding: '3px 10px', fontFamily: 'Tahoma, sans-serif', fontSize: 12,
+    padding: '3px 10px', fontFamily: 'inherit', fontSize: 12,
     cursor: 'pointer',
     border: active ? '2px inset #ffffff' : '2px outset #ffffff',
-    background: active ? '#003366' : '#f0f0f0',
+    background: active ? '#0b5cad' : '#f1f5f9',
     color: active ? '#fff' : '#000',
     fontWeight: active ? 'bold' : 'normal',
   });
 
   return (
-    <div style={{ fontFamily: 'Tahoma, Verdana, Arial, sans-serif', fontSize: 13 }}>
+    <div style={{ fontFamily: 'inherit', fontSize: 13 }}>
 
       {/* Qo'lda kirim formasi OLIB TASHLANDI: pul faqat Kassir → Kirim
           bo'limidan kiradi. Bu sahifa eski yozuvlarni ko'rish uchun. */}
-      <div style={{ background:'#e8f5e9', border:'1px solid #a5d6a7', borderRadius:4, padding:'8px 12px', marginBottom:12, fontSize:12.5, color:'#1b5e20', lineHeight:1.6 }}>
+      <div style={{ background:'#e8f5e9', border:'1px solid #a5d6a7', borderRadius:4, padding:'8px 12px', marginBottom:12, fontSize:12.5, color:'#166534', lineHeight:1.6 }}>
         ℹ️ Kirim <b>Kassir → Kirim</b> bo'limidan kiritiladi. Bu sahifa <b>ko'rish</b> uchun.
       </div>
 
@@ -210,8 +210,8 @@ export default function Income({ lang }) {
               </td>
             ))}
             <td style={{
-              border: '2px solid #003366', padding: '5px 10px',
-              background: '#003366', textAlign: 'center', minWidth: 140,
+              border: '2px solid #0b5cad', padding: '5px 10px',
+              background: '#0b5cad', textAlign: 'center', minWidth: 140,
             }}>
               <div style={{ fontSize: 11, fontWeight: 'bold', color: '#aaf' }}>JAMI KIRIM</div>
               <div style={{ fontSize: 15, fontWeight: 'bold', color: '#fff', fontFamily: 'monospace' }}>
@@ -239,7 +239,7 @@ export default function Income({ lang }) {
                   onClick={() => setFilterType(filterType === t.value ? '' : t.value)}
                   style={{
                     ...btnStyle(filterType === t.value),
-                    background: filterType === t.value ? t.color : '#f0f0f0',
+                    background: filterType === t.value ? t.color : '#f1f5f9',
                     color: filterType === t.value ? '#fff' : t.color,
                     fontWeight: 'bold',
                   }}
@@ -321,10 +321,10 @@ export default function Income({ lang }) {
                   <td style={{ fontWeight: 'bold', color: ti.color, fontSize: 12 }}>
                     {ti[lang === 'cyrl' ? 'cyrl' : 'latn']}
                   </td>
-                  <td style={{ fontSize: 12, color: '#003366', fontWeight: r.worker ? 'bold' : 'normal' }}>
+                  <td style={{ fontSize: 12, color: '#0b5cad', fontWeight: r.worker ? 'bold' : 'normal' }}>
                     {r.worker || '—'}
                   </td>
-                  <td style={{ fontSize: 13, fontWeight: r.mijoz ? 'bold' : 'normal', color: r.mijoz ? '#003366' : '#999' }}>
+                  <td style={{ fontSize: 13, fontWeight: r.mijoz ? 'bold' : 'normal', color: r.mijoz ? '#0b5cad' : '#999' }}>
                     {r.mijoz || '—'}
                   </td>
                   <td style={{ fontSize: 13 }}>{r.izoh || '—'}</td>

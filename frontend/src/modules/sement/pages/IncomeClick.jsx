@@ -117,20 +117,20 @@ export default function IncomeClick({ lang }) {
   const todayExp = clickExpenseRows.filter(r => r.date === todayStr()).reduce((s, r) => s + Number(r.amount || 0), 0);
 
   const inp = {
-    padding: '4px 6px', fontFamily: 'Tahoma, sans-serif',
+    padding: '4px 6px', fontFamily: 'inherit',
     fontSize: 12, border: '1px solid #ccc', borderRadius: 3,
   };
   const btnS = (active) => ({
-    padding: '3px 10px', fontFamily: 'Tahoma, sans-serif', fontSize: 12,
+    padding: '3px 10px', fontFamily: 'inherit', fontSize: 12,
     cursor: 'pointer',
     border: active ? '2px inset #ffffff' : '2px outset #ffffff',
-    background: active ? ACCENT : '#f0f0f0',
+    background: active ? ACCENT : '#f1f5f9',
     color: active ? '#fff' : '#333',
     fontWeight: active ? 'bold' : 'normal',
   });
 
   return (
-    <div style={{ fontFamily: 'Tahoma, Verdana, Arial, sans-serif', fontSize: 13 }}>
+    <div style={{ fontFamily: 'inherit', fontSize: 13 }}>
 
       {/* ── STATISTIKA PANELI ────────────────────────────────────────────── */}
       <div style={{ display: 'flex', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
@@ -138,10 +138,10 @@ export default function IncomeClick({ lang }) {
           color="#555" bg="#f5f5f5" sub={clickOpening.date}
           clickable onEdit={() => setEditOpening(v => !v)} />
         <StatCard label={L.jamiKirim[lang]}  value={fmt(totalClickIncome)}  color={ACCENT}    bg={ACC_LITE}  arrow="↑" sub={`Bugun: ${fmt(todayInc)}`} />
-        <StatCard label={L.jamiChiqim[lang]} value={fmt(totalClickExpense)} color="#c62828"  bg="#ffebee"    arrow="↓" sub={`Bugun: ${fmt(todayExp)}`} />
+        <StatCard label={L.jamiChiqim[lang]} value={fmt(totalClickExpense)} color="#dc2626"  bg="#ffebee"    arrow="↓" sub={`Bugun: ${fmt(todayExp)}`} />
         <StatCard label={L.netBalans[lang]}
           value={fmt(totalClickBalance)}
-          color={totalClickBalance >= 0 ? '#1b5e20' : '#c62828'}
+          color={totalClickBalance >= 0 ? '#166534' : '#dc2626'}
           bg={totalClickBalance >= 0 ? '#e8f5e9' : '#ffebee'}
           sub="Sotuv/qarz + qo'lda — jami" bold />
       </div>
@@ -181,7 +181,7 @@ export default function IncomeClick({ lang }) {
         <TabBtn active={activeTab === 'kirim'}  onClick={() => setActiveTab('kirim')}
           color={ACCENT}   label={`↑ ${L.kirim[lang]} (${fmt(totalClickIncome)})`} />
         <TabBtn active={activeTab === 'chiqim'} onClick={() => setActiveTab('chiqim')}
-          color="#c62828"  label={`↓ ${L.chiqim[lang]} (${fmt(totalClickExpense)})`} />
+          color="#dc2626"  label={`↓ ${L.chiqim[lang]} (${fmt(totalClickExpense)})`} />
       </div>
 
       {/* ══ KIRIM CLICK TAB ═══════════════════════════════════════════════════ */}
@@ -227,7 +227,7 @@ export default function IncomeClick({ lang }) {
           {/* Forma */}
           {/* Qo'lda kiritish formasi OLIB TASHLANDI — Kassir → Chiqim,
               📱 Click kanali orqali kiritiladi. */}
-          <div style={{ background: '#ffebee', border: '1px solid #ef9a9a', borderRadius: 4, padding: '8px 12px', marginBottom: 12, fontSize: 12.5, color: '#c62828', lineHeight: 1.6 }}>
+          <div style={{ background: '#ffebee', border: '1px solid #ef9a9a', borderRadius: 4, padding: '8px 12px', marginBottom: 12, fontSize: 12.5, color: '#dc2626', lineHeight: 1.6 }}>
             ℹ️ Click chiqimi <b>Kassir → Chiqim</b> bo'limidan kiritiladi — u yerda
             <b> 📱 Click</b> kanalini tanlang. Bu bo'lim <b>ko'rish</b> uchun.
           </div>
@@ -238,7 +238,7 @@ export default function IncomeClick({ lang }) {
             filterDate={expFilterDate} setFilterDate={setExpFilterDate}
             filterWorker={expFilterWorker} setFilterWorker={setExpFilterWorker}
             workerList={expWorkers} filteredCount={filteredExp.length}
-            filteredTotal={filteredExpTotal} color="#c62828" btnS={btnS} inp={inp} L={L} lang={lang}
+            filteredTotal={filteredExpTotal} color="#dc2626" btnS={btnS} inp={inp} L={L} lang={lang}
           />
 
           <div style={{ marginBottom: 10 }}>
@@ -248,7 +248,7 @@ export default function IncomeClick({ lang }) {
 
           {/* Jadval */}
           <RowsTable rows={filteredExp} total={filteredExpTotal}
-            onDelete={handleDelExpense} amountColor="#c62828" todayStr={todayStr()} jami={L.jami[lang]} />
+            onDelete={handleDelExpense} amountColor="#dc2626" todayStr={todayStr()} jami={L.jami[lang]} />
         </div>
       )}
     </div>
@@ -265,7 +265,7 @@ function TabBtn({ active, onClick, label, color }) {
       borderBottom: active ? `3px solid ${color}` : '3px solid transparent',
       background: active ? '#fff' : '#f5f5f5',
       color: active ? color : '#555',
-      fontFamily: 'Tahoma, sans-serif', fontSize: 13,
+      fontFamily: 'inherit', fontSize: 13,
       fontWeight: active ? 'bold' : 'normal',
       marginBottom: active ? -2 : 0,
       transition: 'all 0.15s',
@@ -287,7 +287,7 @@ function FilterBar({ showAll, setShowAll, filterDate, setFilterDate, filterWorke
       <input type="text" placeholder="dd.mm.yyyy" value={filterDate}
         onChange={e => { setFilterDate(e.target.value); setShowAll(false); }}
         disabled={showAll}
-        style={{ ...inp, width: 90, background: showAll ? '#e0e0e0' : '#fff' }} />
+        style={{ ...inp, width: 90, background: showAll ? '#e2e8f0' : '#fff' }} />
       <button onClick={() => { setFilterDate(todayS); setShowAll(false); }} style={btnS(!showAll && filterDate === todayS)}>
         {L.bugun[lang]}
       </button>
@@ -363,7 +363,7 @@ function RowsTable({ rows, total, onDelete, amountColor, todayStr: today, jami }
               </td>
               <td style={{ textAlign: 'center' }}>
                 <button onClick={() => onDelete(r.id)}
-                  style={{ fontSize: 10, cursor: 'pointer', background: '#ffebee', border: '1px solid #e53935', padding: '2px 6px', borderRadius: 3, color: '#c62828' }}>✕</button>
+                  style={{ fontSize: 10, cursor: 'pointer', background: '#ffebee', border: '1px solid #e53935', padding: '2px 6px', borderRadius: 3, color: '#dc2626' }}>✕</button>
               </td>
             </tr>
           );

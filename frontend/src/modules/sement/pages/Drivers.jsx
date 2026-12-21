@@ -17,10 +17,10 @@ const LAVANDA = '#efebe9';
 const thS = { border: '1px solid #ccc', padding: '6px 8px', fontWeight: 'bold', fontSize: 11, textAlign: 'left' };
 const tdS = { border: '1px solid #eee', padding: '6px 8px', fontSize: 12 };
 const infoBtn = { padding: '3px 8px', cursor: 'pointer', background: '#e0f7fa', border: '1px solid #00bcd4', borderRadius: 3, color: '#006064', fontSize: 12 };
-const editBtn = { padding: '3px 8px', cursor: 'pointer', background: '#e3f2fd', border: '1px solid #1976d2', borderRadius: 3, color: '#1565c0', fontSize: 12 };
-const greenBtn= { padding: '3px 8px', cursor: 'pointer', background: '#e8f5e9', border: '1px solid #4caf50', borderRadius: 3, color: '#2e7d32', fontSize: 12, fontWeight: 'bold' };
-const redBtn  = { padding: '3px 8px', cursor: 'pointer', background: '#ffebee', border: '1px solid #e53935', borderRadius: 3, color: '#c62828', fontSize: 12 };
-const inp = { padding: '4px 7px', fontSize: 13, border: '1px solid #ccc', borderRadius: 3, fontFamily: 'Tahoma, sans-serif' };
+const editBtn = { padding: '3px 8px', cursor: 'pointer', background: '#e3f2fd', border: '1px solid #1976d2', borderRadius: 3, color: '#0b5cad', fontSize: 12 };
+const greenBtn= { padding: '3px 8px', cursor: 'pointer', background: '#e8f5e9', border: '1px solid #4caf50', borderRadius: 3, color: '#15803d', fontSize: 12, fontWeight: 'bold' };
+const redBtn  = { padding: '3px 8px', cursor: 'pointer', background: '#ffebee', border: '1px solid #e53935', borderRadius: 3, color: '#dc2626', fontSize: 12 };
+const inp = { padding: '4px 7px', fontSize: 13, border: '1px solid #ccc', borderRadius: 3, fontFamily: 'inherit' };
 
 // Bot username (deep link uchun)
 const BOT_USER = 'sementchiuzbot';
@@ -183,7 +183,7 @@ Davom etamizmi?`
     const tariff = (driverTariffs || []).find(t => t.id === d.tariffId);
 
     return (
-      <div style={{ position: 'fixed', inset: 0, zIndex: 2000, background: '#f5f5f5', display: 'flex', flexDirection: 'column', fontFamily: 'Tahoma, Verdana, Arial, sans-serif', fontSize: 13 }}>
+      <div style={{ position: 'fixed', inset: 0, zIndex: 2000, background: '#f5f5f5', display: 'flex', flexDirection: 'column', fontFamily: 'inherit', fontSize: 13 }}>
 
         {/* ── TOP HEADER ────────────────────────────────────────────────────── */}
         <div style={{ background: ACCENT, color: '#fff', padding: '12px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
@@ -193,7 +193,7 @@ Davom etamizmi?`
               <div style={{ fontSize: 12, color: '#d7ccc8', marginTop: 2, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
                 {d.carNumber && <span>🔢 {d.carNumber}</span>}
                 {d.phone     && <span>📞 {d.phone}</span>}
-                {tariff      && <span style={{ background: '#1565c0', padding: '1px 8px', borderRadius: 8, fontSize: 10, fontWeight: 'bold' }}>{tariff.name}</span>}
+                {tariff      && <span style={{ background: '#0b5cad', padding: '1px 8px', borderRadius: 8, fontSize: 10, fontWeight: 'bold' }}>{tariff.name}</span>}
                 {d.telegramChatId
                   ? <span style={{ color: '#a5d6a7' }}>✅ Telegram ulangan</span>
                   : <span style={{ color: '#ef9a9a' }}>⚠ Ulanmagan</span>}
@@ -214,9 +214,9 @@ Davom etamizmi?`
             <div style={{ marginBottom: 14, padding: '10px 16px', background: '#e3f2fd', border: '1px solid #90caf9', borderRadius: 6, fontSize: 12 }}>
               📱 <b>Haydovchi botga ulashishi uchun ssilkani yuboring:</b>
               <div style={{ display: 'flex', gap: 8, marginTop: 6, alignItems: 'center' }}>
-                <span style={{ color: '#1565c0', wordBreak: 'break-all', flex: 1 }}>{link}</span>
+                <span style={{ color: '#0b5cad', wordBreak: 'break-all', flex: 1 }}>{link}</span>
                 <button onClick={() => { navigator.clipboard.writeText(link); }}
-                  style={{ padding: '3px 10px', background: '#1565c0', color: '#fff', border: 'none', borderRadius: 3, cursor: 'pointer', fontSize: 11, whiteSpace: 'nowrap' }}>
+                  style={{ padding: '3px 10px', background: '#0b5cad', color: '#fff', border: 'none', borderRadius: 3, cursor: 'pointer', fontSize: 11, whiteSpace: 'nowrap' }}>
                   📋 Nusxa
                 </button>
               </div>
@@ -227,10 +227,10 @@ Davom etamizmi?`
           <div style={{ display: 'flex', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
             {[
               { lbl: `Ishladi (${st.tripsCount} marta)`, val: fmt(st.totalEarnings),          color: '#333',   bg: '#fff' },
-              { lbl: "To'landi (avans)",                  val: fmt(st.totalPaid),               color: '#2e7d32',bg: '#e8f5e9' },
+              { lbl: "To'landi (avans)",                  val: fmt(st.totalPaid),               color: '#15803d',bg: '#e8f5e9' },
               { lbl: st.balance > 0 ? 'Qarzimiz' : 'Hisob-kitob',
                 val: st.balance === 0 ? '✓ Yo\'q' : fmt(Math.abs(st.balance)),
-                color: st.balance > 0 ? '#c62828' : '#2e7d32',
+                color: st.balance > 0 ? '#dc2626' : '#15803d',
                 bg: st.balance > 0 ? '#ffebee' : '#e8f5e9' },
             ].map((s, i) => (
               <div key={i} style={{ padding: '10px 20px', background: s.bg, borderLeft: `4px solid ${s.color}`, borderRadius: 4, minWidth: 150 }}>
@@ -243,7 +243,7 @@ Davom etamizmi?`
           {/* ── PENDING REYSLARI ───────────────────────────────────────────── */}
           {myPending.length > 0 && (
             <div style={{ marginBottom: 16, background: '#fff8e1', border: '2px solid #fbc02d', borderRadius: 6, padding: '12px 16px' }}>
-              <div style={{ fontWeight: 'bold', color: '#e65100', marginBottom: 10, fontSize: 13 }}>
+              <div style={{ fontWeight: 'bold', color: '#d97706', marginBottom: 10, fontSize: 13 }}>
                 ⏳ Tasdiqlash kutilayotgan reyslari ({myPending.length} ta)
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -263,16 +263,16 @@ Davom etamizmi?`
                       <div style={{ flex: 1, minWidth: 160 }}>
                         <div style={{ fontSize: 12, color: '#777' }}>📅 {t.date}</div>
                         <div style={{ fontWeight: 'bold', fontSize: 14, marginTop: 2 }}>📍 {t.destination}</div>
-                        <div style={{ color: '#2e7d32', fontWeight: 'bold', fontFamily: 'monospace', fontSize: 15, marginTop: 2 }}>💰 {fmt(t.price)} so'm</div>
+                        <div style={{ color: '#15803d', fontWeight: 'bold', fontFamily: 'monospace', fontSize: 15, marginTop: 2 }}>💰 {fmt(t.price)} so'm</div>
                       </div>
                       {/* Tugmalar */}
                       <div style={{ display: 'flex', gap: 8 }}>
                         <button onClick={() => handleApprove(t.id)} disabled={!!loading}
-                          style={{ padding: '7px 18px', background: loading ? '#ccc' : '#2e7d32', color: '#fff', border: 'none', borderRadius: 4, cursor: loading ? 'not-allowed' : 'pointer', fontWeight: 'bold', fontSize: 13 }}>
+                          style={{ padding: '7px 18px', background: loading ? '#ccc' : '#15803d', color: '#fff', border: 'none', borderRadius: 4, cursor: loading ? 'not-allowed' : 'pointer', fontWeight: 'bold', fontSize: 13 }}>
                           {loading === 'approving' ? '...' : '✅ Tasdiqlash'}
                         </button>
                         <button onClick={() => handleReject(t.id)} disabled={!!loading}
-                          style={{ padding: '7px 14px', background: loading ? '#ccc' : '#c62828', color: '#fff', border: 'none', borderRadius: 4, cursor: loading ? 'not-allowed' : 'pointer', fontWeight: 'bold', fontSize: 13 }}>
+                          style={{ padding: '7px 14px', background: loading ? '#ccc' : '#dc2626', color: '#fff', border: 'none', borderRadius: 4, cursor: loading ? 'not-allowed' : 'pointer', fontWeight: 'bold', fontSize: 13 }}>
                           {loading === 'rejecting' ? '...' : '✕ Rad'}
                         </button>
                       </div>
@@ -291,7 +291,7 @@ Davom etamizmi?`
                 🚛 Yangi qatnov (ish)
               </button>
               <button type="button" onClick={() => setTripForm({ ...tripForm, isPayment: true, destination: 'Avans' })}
-                style={{ flex: 1, padding: 9, cursor: 'pointer', border: !tripForm.isPayment ? '1px solid #ccc' : `2px solid #2e7d32`, background: !tripForm.isPayment ? '#fafafa' : '#2e7d32', color: !tripForm.isPayment ? '#555' : '#fff', fontWeight: 'bold', borderRadius: 4, fontSize: 13 }}>
+                style={{ flex: 1, padding: 9, cursor: 'pointer', border: !tripForm.isPayment ? '1px solid #ccc' : `2px solid #15803d`, background: !tripForm.isPayment ? '#fafafa' : '#15803d', color: !tripForm.isPayment ? '#555' : '#fff', fontWeight: 'bold', borderRadius: 4, fontSize: 13 }}>
                 💸 Avans berish
               </button>
             </div>
@@ -324,7 +324,7 @@ Davom etamizmi?`
                   </select>
                 </div>
               )}
-              <button type="submit" style={{ padding: '6px 20px', background: tripForm.isPayment ? '#2e7d32' : ACCENT, color: '#fff', border: 'none', borderRadius: 3, cursor: 'pointer', fontWeight: 'bold' }}>
+              <button type="submit" style={{ padding: '6px 20px', background: tripForm.isPayment ? '#15803d' : ACCENT, color: '#fff', border: 'none', borderRadius: 3, cursor: 'pointer', fontWeight: 'bold' }}>
                 ✓ Saqlash
               </button>
             </form>
@@ -359,10 +359,10 @@ Davom etamizmi?`
                         <td style={tdS}>{t.date} <span style={{ color: '#aaa', fontSize: 10 }}>{fmtT(t.createdAt)}</span></td>
                         <td style={{ ...tdS, fontWeight: t.isPayment ? 'normal' : 'bold' }}>
                           {t.isPayment ? '💸 Avans berildi' : `🚛 ${t.destination}`}
-                          {t.fromBot && <span style={{ fontSize: 10, background: '#e3f2fd', color: '#1565c0', padding: '1px 5px', borderRadius: 8, marginLeft: 4 }}>BOT</span>}
+                          {t.fromBot && <span style={{ fontSize: 10, background: '#e3f2fd', color: '#0b5cad', padding: '1px 5px', borderRadius: 8, marginLeft: 4 }}>BOT</span>}
                         </td>
                         <td style={{ ...tdS, color: '#666' }}>{t.note || '—'}</td>
-                        <td style={{ ...tdS, textAlign: 'right', fontWeight: 'bold', color: t.isPayment ? '#2e7d32' : '#333', fontFamily: 'monospace' }}>
+                        <td style={{ ...tdS, textAlign: 'right', fontWeight: 'bold', color: t.isPayment ? '#15803d' : '#333', fontFamily: 'monospace' }}>
                           {t.isPayment ? '−' : '+'}{fmt(t.price)}
                         </td>
                         <td style={{ textAlign: 'center', padding: 4 }}>
@@ -375,7 +375,7 @@ Davom etamizmi?`
                         </td>
                         <td style={{ textAlign: 'center' }}>
                           <button onClick={() => { if (window.confirm("O'chirasizmi?")) deleteDriverTrip(t.id); }}
-                            style={{ cursor: 'pointer', background: 'none', border: 'none', color: '#c62828', fontSize: 16 }}>✕</button>
+                            style={{ cursor: 'pointer', background: 'none', border: 'none', color: '#dc2626', fontSize: 16 }}>✕</button>
                         </td>
                       </tr>
                     );
@@ -390,23 +390,23 @@ Davom etamizmi?`
   };
 
   return (
-    <div style={{ fontFamily: 'Tahoma, Verdana, Arial, sans-serif', fontSize: 13 }}>
+    <div style={{ fontFamily: 'inherit', fontSize: 13 }}>
 
       {/* Pending reyslari endi modal ichida ko'rinadi */}
 
       {/* ── STATISTIKA PANELI ─────────────────────────────────────────────── */}
       <div style={{ display: 'flex', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
         <StatBox label="Jami haydovchilar" value={drivers.length} unit="ta" color={ACCENT} bg={LAVANDA} />
-        <StatBox label="Jami qatnovlar"    value={totalQatnov}    unit="ta" color="#1565c0" bg="#e3f2fd" />
-        <StatBox label="Haydovchilardan qarzimiz" value={fmt(totalBalance)} unit="so'm" color="#c62828" bg="#ffebee" bold />
-        {pending.length > 0 && <StatBox label="Kutilayotgan reyslari" value={pending.length} unit="ta" color="#e65100" bg="#fff8e1" bold />}
+        <StatBox label="Jami qatnovlar"    value={totalQatnov}    unit="ta" color="#0b5cad" bg="#e3f2fd" />
+        <StatBox label="Haydovchilardan qarzimiz" value={fmt(totalBalance)} unit="so'm" color="#dc2626" bg="#ffebee" bold />
+        {pending.length > 0 && <StatBox label="Kutilayotgan reyslari" value={pending.length} unit="ta" color="#d97706" bg="#fff8e1" bold />}
       </div>
 
       {/* ── QIDIRUV + QO'SHISH ────────────────────────────────────────────── */}
       <div style={{ display: 'flex', gap: 8, marginBottom: 12, alignItems: 'center' }}>
         <input placeholder="🔍 Ism yoki mashina raqami..." value={search} onChange={e => setSearch(e.target.value)} style={{ ...inp, width: 220 }} />
         <button onClick={() => setShowForm(v => !v)} style={{
-          padding: '5px 16px', cursor: 'pointer', background: showForm ? '#c62828' : ACCENT,
+          padding: '5px 16px', cursor: 'pointer', background: showForm ? '#dc2626' : ACCENT,
           color: '#fff', border: 'none', borderRadius: 4, fontWeight: 'bold', marginLeft: 'auto',
         }}>
           {showForm ? '✕ Yopish' : '+ Yangi haydovchi'}
@@ -456,7 +456,7 @@ Davom etamizmi?`
               <th style={{ width: 90 }}>Tarif</th>
               <th style={{ width: 60, textAlign: 'center' }}>TG</th>
               <th style={{ textAlign: 'center', width: 80 }}>Qatnovlar</th>
-              <th style={{ textAlign: 'right', width: 140, color: '#c62828' }}>Qarzimiz</th>
+              <th style={{ textAlign: 'right', width: 140, color: '#dc2626' }}>Qarzimiz</th>
               <th style={{ width: 180 }}>Amal</th>
             </tr>
           </thead>
@@ -500,17 +500,17 @@ Davom etamizmi?`
                         {(() => {
                           const t = (driverTariffs || []).find(t => t.id === d.tariffId);
                           return t
-                            ? <span style={{ background: '#e3f2fd', color: '#1565c0', padding: '2px 7px', borderRadius: 8, fontWeight: 'bold' }}>{t.name}</span>
+                            ? <span style={{ background: '#e3f2fd', color: '#0b5cad', padding: '2px 7px', borderRadius: 8, fontWeight: 'bold' }}>{t.name}</span>
                             : <span style={{ color: '#bbb' }}>—</span>;
                         })()}
                       </td>
                       <td style={{ textAlign: 'center' }}>
                         {d.telegramChatId
-                          ? <span title="Telegram ulangan" style={{ color: '#2e7d32', fontSize: 16 }}>✅</span>
-                          : <a href={driverLink(d)} target="_blank" rel="noreferrer" title="Havolani ulash" style={{ color: '#1565c0', fontSize: 13 }}>🔗</a>}
+                          ? <span title="Telegram ulangan" style={{ color: '#15803d', fontSize: 16 }}>✅</span>
+                          : <a href={driverLink(d)} target="_blank" rel="noreferrer" title="Havolani ulash" style={{ color: '#0b5cad', fontSize: 13 }}>🔗</a>}
                       </td>
                       <td style={{ textAlign: 'center', fontWeight: 'bold' }}>{st.tripsCount} ta</td>
-                      <td style={{ textAlign: 'right', fontWeight: 'bold', color: st.balance > 0 ? '#c62828' : '#2e7d32', fontSize: 14, fontFamily: 'monospace' }}>
+                      <td style={{ textAlign: 'right', fontWeight: 'bold', color: st.balance > 0 ? '#dc2626' : '#15803d', fontSize: 14, fontFamily: 'monospace' }}>
                         {st.balance > 0 ? fmt(st.balance) : '✓ Yo\'q'}
                       </td>
                       <td>

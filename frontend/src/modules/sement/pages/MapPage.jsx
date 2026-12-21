@@ -92,9 +92,9 @@ export default function MapPage() {
     .filter(m => !onlyMonitored || m.c.monitored);
 
   const colorOf = (m) => {
-    if (colorMode === 'debt')     return m.qarz > 0 ? '#c62828' : '#2e7d32';
-    if (colorMode === 'activity') return m.periodBought ? '#2e7d32' : '#9e9e9e';
-    return m.status ? m.status.color : '#1565c0'; // status
+    if (colorMode === 'debt')     return m.qarz > 0 ? '#dc2626' : '#15803d';
+    if (colorMode === 'activity') return m.periodBought ? '#15803d' : '#9e9e9e';
+    return m.status ? m.status.color : '#0b5cad'; // status
   };
   // Nuqta kattaligi — jami tonna hajmiga qarab
   const radiusOf = (m) => Math.max(6, Math.min(24, 6 + Math.sqrt(Number(m.totalTon) || 0) * 1.6));
@@ -140,7 +140,7 @@ export default function MapPage() {
         (m.status ? `Holat: <b style="color:${m.status.color}">${m.status.label}</b>` + (m.lastDays != null ? ` (${m.lastDays} kun)` : '') + `<br/>` : '') +
         `Jami xarid: <b>${fmtT(m.totalTon)} tn</b> · ${fmt(m.totalXarid)} so'm<br/>` +
         (period !== 'all' ? `Davr (${period}): <b>${fmtT(m.periodTons)} tn</b><br/>` : '') +
-        (m.qarz > 0 ? `Qarz: <b style="color:#c62828">${fmt(m.qarz)} so'm</b><br/>` : '') +
+        (m.qarz > 0 ? `Qarz: <b style="color:#dc2626">${fmt(m.qarz)} so'm</b><br/>` : '') +
         `<a href="${dir}" target="_blank">📍 Yo'l ko'rsatish</a>`
       );
       marker.addTo(layer);
@@ -157,7 +157,7 @@ export default function MapPage() {
   }, { periodTons: 0, periodSum: 0, qarz: 0, active: 0 });
 
   return (
-    <div style={{ fontFamily: 'Tahoma, Verdana, Arial, sans-serif', fontSize: 13 }}>
+    <div style={{ fontFamily: 'inherit', fontSize: 13 }}>
       {/* Sarlavha + sanoq */}
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
         <span style={{ fontWeight: 'bold', color: '#01579b', fontSize: 15 }}>🗺 Savdo xaritasi</span>
@@ -176,25 +176,25 @@ export default function MapPage() {
         ))}
         <span style={{ fontSize: 12, fontWeight: 'bold', color: '#555', marginLeft: 8 }}>Davr:</span>
         {PERIODS.map(p => (
-          <button key={p.k} onClick={() => setPeriod(p.k)} style={chip(period === p.k, '#2e7d32')}>{p.l}</button>
+          <button key={p.k} onClick={() => setPeriod(p.k)} style={chip(period === p.k, '#15803d')}>{p.l}</button>
         ))}
       </div>
 
       {/* Davr yig'indisi */}
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
-        <Stat label={`Sotuv (${period})`} value={`${fmtT(sum.periodTons)} tn`} sub={`${fmt(sum.periodSum)} so'm`} color="#2e7d32" bg="#e8f5e9" />
-        <Stat label="Shu davrda olgan" value={`${sum.active} / ${located.length}`} sub="do'kon" color="#1565c0" bg="#e3f2fd" />
-        <Stat label="Jami qarz (xaritada)" value={`${fmt(sum.qarz)}`} sub="so'm" color="#c62828" bg="#ffebee" />
+        <Stat label={`Sotuv (${period})`} value={`${fmtT(sum.periodTons)} tn`} sub={`${fmt(sum.periodSum)} so'm`} color="#15803d" bg="#e8f5e9" />
+        <Stat label="Shu davrda olgan" value={`${sum.active} / ${located.length}`} sub="do'kon" color="#0b5cad" bg="#e3f2fd" />
+        <Stat label="Jami qarz (xaritada)" value={`${fmt(sum.qarz)}`} sub="so'm" color="#dc2626" bg="#ffebee" />
       </div>
 
       {/* Izoh (rang rejimiga qarab) */}
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 8, fontSize: 11 }}>
         {colorMode === 'status' && <>
           <Legend color={STATUS.ok.color} label="Faol" /><Legend color={STATUS.warning.color} label="Yaqinlashmoqda" />
-          <Legend color={STATUS.alert.color} label="Jim qoldi" /><Legend color="#1565c0" label="Oddiy" />
+          <Legend color={STATUS.alert.color} label="Jim qoldi" /><Legend color="#0b5cad" label="Oddiy" />
         </>}
-        {colorMode === 'debt' && <><Legend color="#c62828" label="Qarzi bor" /><Legend color="#2e7d32" label="Qarzi yo'q" /></>}
-        {colorMode === 'activity' && <><Legend color="#2e7d32" label="Shu davrda oldi" /><Legend color="#9e9e9e" label="Olmagan" /></>}
+        {colorMode === 'debt' && <><Legend color="#dc2626" label="Qarzi bor" /><Legend color="#15803d" label="Qarzi yo'q" /></>}
+        {colorMode === 'activity' && <><Legend color="#15803d" label="Shu davrda oldi" /><Legend color="#9e9e9e" label="Olmagan" /></>}
         <span style={{ color: '#999' }}>· nuqta kattaligi = jami xarid hajmi</span>
       </div>
 
@@ -228,16 +228,16 @@ export default function MapPage() {
               <tr key={m.c.id} style={{ background: m.qarz > 0 ? '#fff9f0' : (i % 2 === 0 ? '#fff' : '#fafafa') }}>
                 <td style={{ textAlign: 'center', color: '#888', fontSize: 11 }}>{i + 1}</td>
                 <td><button onClick={() => setCard(m.c.name)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#283593', fontWeight: 'bold', textDecoration: 'underline', padding: 0 }}>{m.c.name}</button></td>
-                <td style={{ fontSize: 12 }}>{m.c.phone ? <a href={`tel:${m.c.phone}`} style={{ color: '#1565c0', textDecoration: 'none' }}>📞 {m.c.phone}</a> : '—'}</td>
+                <td style={{ fontSize: 12 }}>{m.c.phone ? <a href={`tel:${m.c.phone}`} style={{ color: '#0b5cad', textDecoration: 'none' }}>📞 {m.c.phone}</a> : '—'}</td>
                 <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold' }}>{fmtT(m.totalTon)}</td>
-                <td style={{ textAlign: 'right', fontFamily: 'monospace', color: m.periodBought ? '#2e7d32' : '#bbb' }}>{m.periodTons > 0 ? fmtT(m.periodTons) : '—'}</td>
-                <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#c62828', fontWeight: m.qarz > 0 ? 'bold' : 'normal' }}>{m.qarz > 0 ? fmt(m.qarz) : '—'}</td>
+                <td style={{ textAlign: 'right', fontFamily: 'monospace', color: m.periodBought ? '#15803d' : '#bbb' }}>{m.periodTons > 0 ? fmtT(m.periodTons) : '—'}</td>
+                <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#dc2626', fontWeight: m.qarz > 0 ? 'bold' : 'normal' }}>{m.qarz > 0 ? fmt(m.qarz) : '—'}</td>
                 <td>{m.status ? <span style={{ color: m.status.color, fontWeight: 'bold', fontSize: 12 }}>{m.status.icon} {m.status.label}</span> : <span style={{ color: '#999', fontSize: 12 }}>—</span>}</td>
-                <td><a href={`https://www.google.com/maps/dir/?api=1&destination=${m.loc.lat},${m.loc.lon}`} target="_blank" rel="noreferrer" style={{ background: '#1565c0', color: '#fff', padding: '3px 10px', borderRadius: 4, textDecoration: 'none', fontSize: 12 }}>📍</a></td>
+                <td><a href={`https://www.google.com/maps/dir/?api=1&destination=${m.loc.lat},${m.loc.lon}`} target="_blank" rel="noreferrer" style={{ background: '#0b5cad', color: '#fff', padding: '3px 10px', borderRadius: 4, textDecoration: 'none', fontSize: 12 }}>📍</a></td>
               </tr>
             ))}
             {located.length > LIST_MAX && (
-              <tr><td colSpan={8} style={{ textAlign: 'center', fontSize: 12, color: '#e65100', background: '#fff8e1', padding: '8px' }}>
+              <tr><td colSpan={8} style={{ textAlign: 'center', fontSize: 12, color: '#d97706', background: '#fff8e1', padding: '8px' }}>
                 … yana {located.length - LIST_MAX} ta mijoz ro'yxatda ko'rsatilmadi (xaritada hammasi bor)
               </td></tr>
             )}

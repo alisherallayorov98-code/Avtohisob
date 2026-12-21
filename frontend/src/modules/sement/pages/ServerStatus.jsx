@@ -42,9 +42,9 @@ export default function ServerStatus() {
   const freePct = 100 - usedPct;
 
   // Holat: bo'sh joy ko'p bo'lsa yashil, kamaysa sariq/qizil
-  let level = { color: '#2e7d32', bg: '#e8f5e9', label: '✅ Joy yetarli', note: 'Server bemalol ishlamoqda.' };
+  let level = { color: '#15803d', bg: '#e8f5e9', label: '✅ Joy yetarli', note: 'Server bemalol ishlamoqda.' };
   if (disk) {
-    if (usedPct >= 90 || disk.free < 1 * 1024 ** 3) level = { color: '#c62828', bg: '#ffebee', label: '⛔ Joy tugayapti', note: 'Diqqat! Disk to\'lib bormoqda — bo\'sh joy ochish kerak.' };
+    if (usedPct >= 90 || disk.free < 1 * 1024 ** 3) level = { color: '#dc2626', bg: '#ffebee', label: '⛔ Joy tugayapti', note: 'Diqqat! Disk to\'lib bormoqda — bo\'sh joy ochish kerak.' };
     else if (usedPct >= 75)                          level = { color: '#ef6c00', bg: '#fff3e0', label: '⚠️ Diqqat', note: 'Disk yarmidan ko\'p band — kuzatib turing.' };
   }
 
@@ -53,17 +53,17 @@ export default function ServerStatus() {
   const ratio = dataBytes > 0 && disk ? Math.floor(disk.free / dataBytes) : null;
 
   return (
-    <div style={{ fontFamily: 'Tahoma, Verdana, Arial, sans-serif', fontSize: 13, paddingBottom: 40, maxWidth: 820 }}>
+    <div style={{ fontFamily: 'inherit', fontSize: 13, paddingBottom: 40, maxWidth: 820 }}>
 
       {/* Izoh */}
-      <div style={{ background: '#e3f2fd', border: '1px solid #bbdefb', borderRadius: 6, padding: '10px 14px', marginBottom: 16, fontSize: 12, color: '#1565c0', lineHeight: 1.6 }}>
+      <div style={{ background: '#e3f2fd', border: '1px solid #bbdefb', borderRadius: 6, padding: '10px 14px', marginBottom: 16, fontSize: 12, color: '#0b5cad', lineHeight: 1.6 }}>
         🖥 <strong>Server holati</strong> — dasturning serverdagi disk va xotira bandligini ko'rsatadi.
         Bu sahifa faqat sizga (admin) ko'rinadi. Har 15 soniyada avtomatik yangilanadi.
       </div>
 
       {loading ? <p style={{ color: '#888' }}>Yuklanmoqda...</p>
-       : err ? <p style={{ color: '#c62828' }}>Xato: {err}</p>
-       : !disk ? <p style={{ color: '#c62828' }}>Disk ma'lumotini olishda muammo (server eski Node versiyasidami?).</p>
+       : err ? <p style={{ color: '#dc2626' }}>Xato: {err}</p>
+       : !disk ? <p style={{ color: '#dc2626' }}>Disk ma'lumotini olishda muammo (server eski Node versiyasidami?).</p>
        : (
         <>
           {/* Asosiy holat banneri */}
@@ -89,7 +89,7 @@ export default function ServerStatus() {
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6, fontSize: 12, color: '#555' }}>
               <span>Band: <strong>{fmtBytes(disk.used)}</strong></span>
-              <span>Bo'sh: <strong style={{ color: '#2e7d32' }}>{fmtBytes(disk.free)}</strong> ({freePct.toFixed(1)}%)</span>
+              <span>Bo'sh: <strong style={{ color: '#15803d' }}>{fmtBytes(disk.free)}</strong> ({freePct.toFixed(1)}%)</span>
               <span>Jami: <strong>{fmtBytes(disk.total)}</strong></span>
             </div>
           </div>
@@ -104,7 +104,7 @@ export default function ServerStatus() {
           </div>
 
           <div style={{ marginTop: 18, display: 'flex', alignItems: 'center', gap: 12 }}>
-            <button onClick={refresh} style={{ padding: '8px 16px', cursor: 'pointer', background: '#1565c0', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 'bold' }}>
+            <button onClick={refresh} style={{ padding: '8px 16px', cursor: 'pointer', background: '#0b5cad', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 'bold' }}>
               🔄 Yangilash
             </button>
             <span style={{ fontSize: 11, color: '#999' }}>
@@ -119,7 +119,7 @@ export default function ServerStatus() {
 
 function Card({ icon, label, value, sub, color }) {
   return (
-    <div style={{ background: '#fff', border: '1px solid #e0e0e0', borderLeft: `4px solid ${color}`, borderRadius: 6, padding: '12px 14px' }}>
+    <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderLeft: `4px solid ${color}`, borderRadius: 6, padding: '12px 14px' }}>
       <div style={{ fontSize: 11, color: '#666' }}>{icon} {label}</div>
       <div style={{ fontSize: 19, fontWeight: 'bold', color, fontFamily: 'monospace', marginTop: 4 }}>{value}</div>
       {sub && <div style={{ fontSize: 11, color: '#999', marginTop: 2 }}>{sub}</div>}

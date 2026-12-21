@@ -26,9 +26,9 @@ const timeStr = (ts) => {
 };
 
 const CH = [
-  { v: 'naqd',  icon: '💵', label: 'Naqd',  color: '#1565c0' },
-  { v: 'bank',  icon: '🏦', label: 'Bank',  color: '#2e7d32' },
-  { v: 'click', icon: '📱', label: 'Click', color: '#6a1b9a' },
+  { v: 'naqd',  icon: '💵', label: 'Naqd',  color: '#0b5cad' },
+  { v: 'bank',  icon: '🏦', label: 'Bank',  color: '#15803d' },
+  { v: 'click', icon: '📱', label: 'Click', color: '#7c3aed' },
 ];
 
 const TRANSFERS = [
@@ -55,8 +55,8 @@ function Toast({ msg, onHide }) {
   return (
     <div style={{
       position: 'fixed', top: 80, left: '50%', transform: 'translateX(-50%)',
-      background: '#1b5e20', color: '#fff', padding: '12px 28px', borderRadius: 8,
-      fontWeight: 'bold', fontSize: 15, zIndex: 9999, boxShadow: '0 4px 16px rgba(0,0,0,0.25)',
+      background: '#0f172a', color: '#fff', padding: '11px 22px', borderRadius: 10,
+      fontWeight: 600, fontSize: 14, zIndex: 9999, boxShadow: '0 10px 30px rgba(15,23,42,0.3)',
       pointerEvents: 'none',
     }}>✅ {msg}</div>
   );
@@ -68,10 +68,10 @@ function ChanBtns({ value, onChange, extra = [] }) {
     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
       {[...CH, ...extra].map(c => (
         <button key={c.v} type="button" onClick={() => onChange(c.v)} style={{
-          padding: '7px 14px', cursor: 'pointer', fontWeight: 'bold', fontSize: 13, borderRadius: 6,
-          border: `2px solid ${value === c.v ? c.color : '#ccc'}`,
-          background: value === c.v ? c.color : '#f9f9f9',
-          color: value === c.v ? '#fff' : '#555',
+          padding: '7px 14px', cursor: 'pointer', fontWeight: 600, fontSize: 13, borderRadius: 999,
+          border: `1px solid ${value === c.v ? c.color : '#cbd5e1'}`,
+          background: value === c.v ? c.color : '#fff',
+          color: value === c.v ? '#fff' : '#475569',
         }}>{c.icon} {c.label}</button>
       ))}
     </div>
@@ -85,7 +85,7 @@ function FRow({ children }) {
 function Field({ label, children }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-      <label style={{ fontSize: 11, color: '#555', fontWeight: 'bold' }}>{label}</label>
+      <label style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>{label}</label>
       {children}
     </div>
   );
@@ -101,12 +101,12 @@ function CustStateBar({ state, name }) {
   return (
     <div style={{
       display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap',
-      margin: '2px 0 12px', padding: '8px 12px', borderRadius: 6,
-      border: `2px solid ${qarzdor ? '#e53935' : adv > 0 ? '#00838f' : '#c8e6c9'}`,
-      background: qarzdor ? '#ffebee' : adv > 0 ? '#e0f7fa' : '#f1f8e9',
+      margin: '2px 0 12px', padding: '9px 14px', borderRadius: 10,
+      border: `1px solid ${qarzdor ? '#fecaca' : adv > 0 ? '#a5f3fc' : '#bbf7d0'}`,
+      background: qarzdor ? '#fef2f2' : adv > 0 ? '#ecfeff' : '#f0fdf4',
     }}>
       <span style={{ fontSize: 12, color: '#555', fontWeight: 'bold' }}>👤 {name}</span>
-      <span style={{ fontSize: 13, color: qarzdor ? '#c62828' : '#9e9e9e', fontWeight: 'bold' }}>
+      <span style={{ fontSize: 13, color: qarzdor ? '#dc2626' : '#9e9e9e', fontWeight: 'bold' }}>
         ⚠️ Qarz: <span style={{ fontFamily: 'monospace', fontSize: 15 }}>{fmt(debt)}</span> so'm
       </span>
       <span style={{ fontSize: 13, color: adv > 0 ? '#00838f' : '#9e9e9e', fontWeight: 'bold' }}>
@@ -114,7 +114,7 @@ function CustStateBar({ state, name }) {
       </span>
       <span style={{
         marginLeft: 'auto', fontSize: 12, padding: '3px 10px', borderRadius: 12, fontWeight: 'bold',
-        background: balans < 0 ? '#c62828' : balans > 0 ? '#00838f' : '#9e9e9e', color: '#fff',
+        background: balans < 0 ? '#dc2626' : balans > 0 ? '#00838f' : '#9e9e9e', color: '#fff',
       }}>
         {balans < 0 ? `Bizga qarzdor: ${fmt(-balans)} so'm`
           : balans > 0 ? `Puli bizda: ${fmt(balans)} so'm`
@@ -128,13 +128,13 @@ function SaveBtn({ color, label }) {
   return (
     <div style={{ marginTop: 12 }}>
       <button type="submit" style={{
-        padding: '10px 32px', background: color, color: '#fff', border: 'none',
-        borderRadius: 6, cursor: 'pointer', fontWeight: 'bold', fontSize: 15,
+        padding: '10px 28px', background: color, color: '#fff', border: 'none',
+        borderRadius: 10, cursor: 'pointer', fontWeight: 600, fontSize: 14, boxShadow: `0 4px 12px ${color}40`,
       }}>{label}</button>
     </div>
   );
 }
-const inp = { padding: '7px 10px', fontSize: 13, border: '1px solid #ccc', borderRadius: 4, fontFamily: 'Tahoma, sans-serif' };
+const inp = { padding: '8px 11px', fontSize: 13, border: '1px solid #cbd5e1', borderRadius: 8, fontFamily: 'inherit', background: '#fff' };
 
 // ── Asosiy komponent ──────────────────────────────────────────────────────────
 export default function Kassir() {
@@ -426,7 +426,7 @@ export default function Kassir() {
   const totalSkladSomSold = sortedSklad.reduce((s, r) => s + Math.abs(Number(r.kg || 0)) * Number(r.pricePerKg || 0), 0);
 
   const chBadge = (ch) => {
-    const colors = { naqd: ['#e8f5e9','#2e7d32'], bank: ['#e3f2fd','#0d47a1'], click: ['#f3e5f5','#4a148c'], nasiya: ['#ffebee','#c62828'], avans: ['#fff8e1','#e65100'] };
+    const colors = { naqd: ['#e8f5e9','#15803d'], bank: ['#e3f2fd','#0a4a8c'], click: ['#f3e5f5','#4a148c'], nasiya: ['#ffebee','#dc2626'], avans: ['#fff8e1','#d97706'] };
     const [bg, fg] = colors[ch] || ['#f5f5f5', '#555'];
     return <span style={{ background: bg, color: fg, padding: '3px 8px', borderRadius: 12, fontSize: 11, fontWeight: 'bold', border: `1px solid ${fg}44` }}>{(ch || '').toUpperCase()}</span>;
   };
@@ -458,32 +458,32 @@ export default function Kassir() {
 
   // ── Tablar ────────────────────────────────────────────────────────────────────
   const TABS = {
-    kirim:  { color: '#2e7d32', bg: '#e8f5e9', label: '➕ Kirim' },
-    chiqim: { color: '#c62828', bg: '#ffebee', label: '➖ Chiqim' },
-    sotuv:  { color: '#4e342e', bg: '#efebe9', label: '🏗 Sotish (kg)' },
+    kirim:  { color: '#15803d', bg: '#f6fbf7', label: '➕ Kirim' },
+    chiqim: { color: '#dc2626', bg: '#fdf7f7', label: '➖ Chiqim' },
+    sotuv:  { color: '#92400e', bg: '#fdfaf5', label: '🏗 Sotish (kg)' },
     // Xarajat hisoboti — faqat admin ko'radi (boshliq nazorati)
-    ...(isAdmin ? { xarajat: { color: '#00695c', bg: '#e0f2f1', label: '📊 Xarajatlar' } } : {}),
+    ...(isAdmin ? { xarajat: { color: '#0f766e', bg: '#f4fbfa', label: '📊 Xarajatlar' } } : {}),
   };
   const activeTab = TABS[tab] || TABS.kirim;
 
   return (
-    <div style={{ fontFamily: 'Tahoma, Verdana, Arial, sans-serif', fontSize: 13, paddingBottom: 30 }}>
+    <div style={{ fontFamily: 'inherit', fontSize: 13, paddingBottom: 30 }}>
       <Toast msg={toast} onHide={() => setToast('')} />
 
       {/* ── BALANSLAR ── */}
       <div style={{
         display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14,
-        paddingBottom: 10, borderBottom: '2px solid #eee',
+        paddingBottom: 14, borderBottom: '1px solid #e2e8f0',
       }}>
         {[
-          { label: '💵 Naqd',  val: totalCashBalance,  color: '#1565c0', bg: '#e3f2fd' },
-          { label: '🏦 Bank',  val: totalBankBalance,  color: '#2e7d32', bg: '#e8f5e9' },
-          { label: '📱 Click', val: totalClickBalance, color: '#6a1b9a', bg: '#f3e5f5' },
-          { label: '🏗 Sklad', val: totalSkladKg, color: '#4e342e', bg: '#efebe9', unit: 'kg' },
+          { label: '💵 Naqd',  val: totalCashBalance,  color: '#0b5cad', bg: '#fff' },
+          { label: '🏦 Bank',  val: totalBankBalance,  color: '#15803d', bg: '#fff' },
+          { label: '📱 Click', val: totalClickBalance, color: '#7c3aed', bg: '#fff' },
+          { label: '🏗 Sklad', val: totalSkladKg, color: '#92400e', bg: '#fff', unit: 'kg' },
         ].map(c => (
-          <div key={c.label} style={{ flex: 1, minWidth: 130, padding: '8px 14px', background: c.bg, borderLeft: `5px solid ${c.color}`, borderRadius: 6 }}>
-            <div style={{ fontSize: 11, color: '#666', fontWeight: 'bold' }}>{c.label} qoldig'i</div>
-            <div style={{ fontSize: 18, fontWeight: 'bold', color: c.val < 0 ? '#c62828' : c.color, fontFamily: 'monospace', marginTop: 2 }}>
+          <div key={c.label} style={{ flex: 1, minWidth: 140, padding: '10px 14px', background: c.bg, border: '1px solid #e2e8f0', borderTop: `3px solid ${c.color}`, borderRadius: 10 }}>
+            <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>{c.label} qoldig'i</div>
+            <div style={{ fontSize: 18, fontWeight: 'bold', color: c.val < 0 ? '#dc2626' : c.color, fontFamily: 'monospace', marginTop: 2 }}>
               {fmt(c.val)} {c.unit || 'so\'m'}
             </div>
           </div>
@@ -491,7 +491,7 @@ export default function Kassir() {
         <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', minWidth: 140 }}>
           <div style={{ fontSize: 11, color: '#666', marginBottom: 3 }}>Kassir:</div>
           <select value={currentWorker} onChange={e => setCurrentWorker(e.target.value)}
-            style={{ padding: '6px 8px', fontSize: 13, border: '1px solid #ccc', borderRadius: 4, fontWeight: 'bold', color: '#003366' }}>
+            style={{ padding: '7px 9px', fontSize: 13, border: '1px solid #cbd5e1', borderRadius: 8, fontWeight: 600, color: '#0b5cad', background: '#fff' }}>
             <option value="">— tanlang —</option>
             {(workers || []).map(w => <option key={w.id} value={w.name}>{w.name}</option>)}
           </select>
@@ -499,19 +499,19 @@ export default function Kassir() {
       </div>
 
       {/* ── 3 ASOSIY TAB ── */}
-      <div style={{ display: 'flex', gap: 10, marginBottom: 14 }}>
+      <div style={{ display: 'flex', gap: 4, marginBottom: 14, padding: 4, background: '#f1f5f9', borderRadius: 12 }}>
         {Object.entries(TABS).map(([v, t]) => (
           <button key={v} onClick={() => setTab(v)} style={{
-            flex: 1, padding: '16px 8px', cursor: 'pointer', fontSize: 16, fontWeight: 'bold',
-            borderRadius: 8, border: `3px solid ${tab === v ? t.color : '#ddd'}`,
-            background: tab === v ? t.color : '#f9f9f9', color: tab === v ? '#fff' : '#444',
-            boxShadow: tab === v ? `0 4px 14px ${t.color}44` : 'none', transition: 'all 0.15s',
+            flex: 1, padding: '11px 8px', cursor: 'pointer', fontSize: 14, fontWeight: 600,
+            borderRadius: 9, border: 'none',
+            background: tab === v ? t.color : 'transparent', color: tab === v ? '#fff' : '#475569',
+            boxShadow: tab === v ? `0 4px 12px ${t.color}40` : 'none', transition: 'all 0.15s',
           }}>{t.label}</button>
         ))}
       </div>
 
       {/* ── FORMA ── */}
-      <div style={{ background: activeTab.bg, border: `2px solid ${activeTab.color}44`, borderRadius: 8, padding: '16px 18px', marginBottom: 16 }}>
+      <div style={{ background: activeTab.bg, border: '1px solid #e2e8f0', borderLeft: `4px solid ${activeTab.color}`, borderRadius: 12, padding: '18px 20px', marginBottom: 18 }}>
 
         {/* ─ KIRIM ─ */}
         {tab === 'kirim' && (
@@ -519,7 +519,7 @@ export default function Kassir() {
             <FRow>
               <Field label="Mijoz (ixtiyoriy)">
                 <CustomerSelect value={kirim.customer} onChange={v => setKirim({ ...kirim, customer: v })}
-                  placeholder="Mijoz (izlash...)" accentColor="#2e7d32" />
+                  placeholder="Mijoz (izlash...)" accentColor="#15803d" />
               </Field>
             </FRow>
             <CustStateBar state={custState(kirim.customer)} name={kirim.customer} />
@@ -530,8 +530,8 @@ export default function Kassir() {
                 {kirim.customer && custDebt > 0 && Number(kirim.amount) > 0 && (
                   <div style={{ fontSize: 11, color: '#555', marginTop: 3 }}>
                     {Number(kirim.amount) >= custDebt
-                      ? <span style={{ color: '#2e7d32' }}>✓ Qarz to'liq yopiladi, {fmt(Number(kirim.amount) - custDebt)} so'm avansga</span>
-                      : <span style={{ color: '#e65100' }}>Qarzdan {fmt(kirim.amount)} yopiladi, {fmt(custDebt - Number(kirim.amount))} qoladi</span>
+                      ? <span style={{ color: '#15803d' }}>✓ Qarz to'liq yopiladi, {fmt(Number(kirim.amount) - custDebt)} so'm avansga</span>
+                      : <span style={{ color: '#d97706' }}>Qarzdan {fmt(kirim.amount)} yopiladi, {fmt(custDebt - Number(kirim.amount))} qoladi</span>
                     }
                   </div>
                 )}
@@ -542,7 +542,7 @@ export default function Kassir() {
               </Field>
             </FRow>
             <Field label="Kanal"><ChanBtns value={kirim.channel} onChange={v => setKirim({ ...kirim, channel: v })} /></Field>
-            <SaveBtn color="#2e7d32" label="✓ Kirim qilish" />
+            <SaveBtn color="#15803d" label="✓ Kirim qilish" />
           </form>
         )}
 
@@ -577,7 +577,7 @@ export default function Kassir() {
               <FRow>
                 <Field label="Mijoz / xarajat guruhi (ixtiyoriy)">
                   <CustomerSelect value={chiqim.customer} onChange={v => setChiqim({ ...chiqim, customer: v })}
-                    placeholder="Kimga / qaysi guruhga? (masalan: Ishxona xarajatlari)" accentColor="#c62828" />
+                    placeholder="Kimga / qaysi guruhga? (masalan: Ishxona xarajatlari)" accentColor="#dc2626" />
                 </Field>
                 {/* Guruh tanlangach — xarajat TURI maydoni ochiladi. Har bir mayda
                     xarajatni alohida mijoz qilib saqlash o'rniga, shu yerda
@@ -608,7 +608,7 @@ export default function Kassir() {
                   placeholder="0" style={{ ...inp, width: 150 }} required />
               </Field>
             </FRow>
-            <SaveBtn color="#c62828" label="✓ Chiqim yozish" />
+            <SaveBtn color="#dc2626" label="✓ Chiqim yozish" />
           </form>
         )}
 
@@ -618,7 +618,7 @@ export default function Kassir() {
             <div style={{ marginBottom: 10, padding: '8px 14px', background: '#fff', borderRadius: 6, border: '1px solid #bcaaa4', fontSize: 13 }}>
               <div style={{ marginBottom: 4 }}>
                 🏗 Jami sklad qoldig'i:
-                <b style={{ color: totalSkladKg < 0 ? '#c62828' : '#4e342e', fontFamily: 'monospace', fontSize: 16, marginLeft: 6 }}>{fmt(totalSkladKg)} kg</b>
+                <b style={{ color: totalSkladKg < 0 ? '#dc2626' : '#4e342e', fontFamily: 'monospace', fontSize: 16, marginLeft: 6 }}>{fmt(totalSkladKg)} kg</b>
               </div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 {cementTypes.map(t => {
@@ -632,7 +632,7 @@ export default function Kassir() {
                 {/* Turi belgilanmagan qoldiq — turlar yig'indisi jamiga to'g'ri
                     kelmasa, farq shu yerda ko'rinadi (aks holda yashirin qolardi) */}
                 {Math.abs(skladKgUntyped) > 0.001 && (
-                  <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 10, border: '1px solid #e65100', background: '#fff3e0', color: '#e65100', fontFamily: 'monospace', fontWeight: 'bold' }}>
+                  <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 10, border: '1px solid #d97706', background: '#fff3e0', color: '#d97706', fontFamily: 'monospace', fontWeight: 'bold' }}>
                     ⚠ Turi belgilanmagan: {fmt(skladKgUntyped)} kg
                   </span>
                 )}
@@ -680,12 +680,12 @@ export default function Kassir() {
                   mijozga sement sotilsa ham qarz yozishdan boshqa yo'l
                   yo'q edi va avans o'z holicha qolib ketardi. */}
               <ChanBtns value={sklad.channel} onChange={v => setSklad({ ...sklad, channel: v })} extra={[
-                { v: 'nasiya', icon: '⚠️', label: 'Nasiya', color: '#c62828' },
+                { v: 'nasiya', icon: '⚠️', label: 'Nasiya', color: '#dc2626' },
                 { v: 'avans',  icon: '🅰️', label: 'Avansdan', color: '#00838f' },
               ]} />
             </Field>
             {sklad.customer && sklad.channel === 'avans' && (
-              <div style={{ fontSize: 12, marginTop: -4, marginBottom: 6, color: skladCustAdv > 0 ? '#00695c' : '#c62828' }}>
+              <div style={{ fontSize: 12, marginTop: -4, marginBottom: 6, color: skladCustAdv > 0 ? '#00695c' : '#dc2626' }}>
                 Mavjud avans: <b>{fmt(skladCustAdv)} so'm</b>
                 {skladCustAdv <= 0 && " — yetmaydi, qolgani qarzga yoziladi"}
               </div>
@@ -702,7 +702,7 @@ export default function Kassir() {
 
       {/* ── SKLAD SAVDO TARIXI (kg) — xarajat hisobotida keraksiz ── */}
       {tab !== 'xarajat' && (
-      <div style={{ marginBottom: 20, background: '#fff', border: '1px solid #e0e0e0', borderRadius: 8, padding: 16 }}>
+      <div style={{ marginBottom: 20, background: '#fff', border: '1px solid #e2e8f0', borderRadius: 8, padding: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
           <span style={{ fontWeight: 'bold', fontSize: 14, color: '#4e342e' }}>🏗 Sklad savdo tarixi (kg)</span>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -730,7 +730,7 @@ export default function Kassir() {
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
           <div style={{ padding: '6px 14px', background: '#efebe9', borderRadius: 6, fontSize: 12 }}>
-            🏗 Qoldiq: <b style={{ color: totalSkladKg < 0 ? '#c62828' : '#4e342e' }}>{fmt(totalSkladKg)} kg</b>
+            🏗 Qoldiq: <b style={{ color: totalSkladKg < 0 ? '#dc2626' : '#4e342e' }}>{fmt(totalSkladKg)} kg</b>
           </div>
           <div style={{ padding: '6px 14px', background: '#e3f2fd', borderRadius: 6, fontSize: 12 }}>
             📦 Jami sotilgan: <b>{fmt(totalSkladKgSold)} kg · {fmt(totalSkladSomSold)} so'm</b>
@@ -769,7 +769,7 @@ export default function Kassir() {
                       <td style={{ fontSize: 12, color: '#555' }}>{r.date}</td>
                       <td>
                         <div onClick={() => setCard(r.customer)} title="Mijoz kartochkasi"
-                          style={{ fontWeight: 'bold', color: '#1565c0', cursor: 'pointer', textDecoration: 'underline', textDecorationStyle: 'dotted' }}>
+                          style={{ fontWeight: 'bold', color: '#0b5cad', cursor: 'pointer', textDecoration: 'underline', textDecorationStyle: 'dotted' }}>
                           {r.customer}
                         </div>
                       </td>
@@ -784,11 +784,11 @@ export default function Kassir() {
                       <td style={{ textAlign: 'center', fontSize: 11, color: '#888' }}>{r.worker || '—'}</td>
                       <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
                         <button onClick={() => printSkladChek(r)} title="Chek chiqarish"
-                          style={{ cursor: 'pointer', background: '#e3f2fd', border: '1px solid #1976d2', color: '#1565c0', borderRadius: 3, padding: '2px 6px', marginRight: 3, fontSize: 13 }}>🧾</button>
+                          style={{ cursor: 'pointer', background: '#e3f2fd', border: '1px solid #1976d2', color: '#0b5cad', borderRadius: 3, padding: '2px 6px', marginRight: 3, fontSize: 13 }}>🧾</button>
                         <button onClick={() => setEditSkladRow(r)} title="Tahrirlash"
-                          style={{ cursor: 'pointer', background: '#fff8e1', border: '1px solid #f9a825', color: '#e65100', borderRadius: 3, padding: '2px 6px', marginRight: 3, fontSize: 13 }}>✏️</button>
+                          style={{ cursor: 'pointer', background: '#fff8e1', border: '1px solid #f9a825', color: '#d97706', borderRadius: 3, padding: '2px 6px', marginRight: 3, fontSize: 13 }}>✏️</button>
                         <button onClick={() => { if (window.confirm("O'chirasizmi? Bog'liq to'lov yozuvlari ham o'chadi.")) deleteSkladSotuv(r.id); }}
-                          style={{ cursor: 'pointer', background: 'none', border: 'none', color: '#c62828', fontSize: 13 }}>✕</button>
+                          style={{ cursor: 'pointer', background: 'none', border: 'none', color: '#dc2626', fontSize: 13 }}>✕</button>
                       </td>
                     </tr>
                   ))}
@@ -805,9 +805,9 @@ export default function Kassir() {
       {tab !== 'xarajat' && (
       <div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8, flexWrap: 'wrap' }}>
-          <span style={{ fontWeight: 'bold', fontSize: 14, color: '#003366' }}>📋 Bugungi kassa operatsiyalari ({journalRows.length} ta)</span>
-          <span style={{ color: '#2e7d32', fontWeight: 'bold', fontSize: 12 }}>+{fmt(todayIn)}</span>
-          <span style={{ color: '#c62828', fontWeight: 'bold', fontSize: 12 }}>{fmt(todayOut)}</span>
+          <span style={{ fontWeight: 'bold', fontSize: 14, color: '#0b5cad' }}>📋 Bugungi kassa operatsiyalari ({journalRows.length} ta)</span>
+          <span style={{ color: '#15803d', fontWeight: 'bold', fontSize: 12 }}>+{fmt(todayIn)}</span>
+          <span style={{ color: '#dc2626', fontWeight: 'bold', fontSize: 12 }}>{fmt(todayOut)}</span>
           <span style={{ color: '#555', fontSize: 12 }}>= <b>{fmt(todayIn + todayOut)}</b> so'm sof</span>
           <ExcelExport
             filename={`Jurnal_${today.replace(/\./g, '-')}`}
@@ -847,7 +847,7 @@ export default function Kassir() {
                 const amt = Number(r.amount || 0);
                 const isNasiyaSklad = r._ch === 'nasiya_sklad';
                 const ch = isNasiyaSklad
-                  ? { icon: '⚠️', label: 'Nasiya', color: '#c62828' }
+                  ? { icon: '⚠️', label: 'Nasiya', color: '#dc2626' }
                   : CH.find(c => c.v === r._ch);
                 const opLabel = OP_LABELS[r.sourceType] || (amt > 0 ? '➕ Kirim' : '➖ Chiqim');
                 return (
@@ -857,11 +857,11 @@ export default function Kassir() {
                   }}>
                     <td style={{ fontSize: 11, color: '#888', fontFamily: 'monospace' }}>{timeStr(r.createdAt)}</td>
                     <td style={{ fontSize: 11, color: ch?.color || '#555' }}>{ch?.icon} {ch?.label || r._ch}</td>
-                    <td style={{ fontWeight: 'bold', color: '#003366', fontSize: 12 }}>{opLabel}</td>
+                    <td style={{ fontWeight: 'bold', color: '#0b5cad', fontSize: 12 }}>{opLabel}</td>
                     <td>
                       {r.customer
                         ? <span onClick={() => setCard(r.customer)} title="Mijoz kartochkasi"
-                            style={{ fontWeight: 'bold', color: '#1565c0', cursor: 'pointer', textDecoration: 'underline', textDecorationStyle: 'dotted', fontSize: 12 }}>
+                            style={{ fontWeight: 'bold', color: '#0b5cad', cursor: 'pointer', textDecoration: 'underline', textDecorationStyle: 'dotted', fontSize: 12 }}>
                             {r.customer}
                           </span>
                         : <span style={{ color: '#ccc', fontSize: 11 }}>—</span>
@@ -870,8 +870,8 @@ export default function Kassir() {
                     <td style={{ fontSize: 12, color: '#555', maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.desc || r.note || '—'}</td>
                     <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold', fontSize: 14 }}>
                       {isNasiyaSklad
-                        ? <span style={{ color: '#e65100' }}>{fmt(r._nasiyaAmt)} <span style={{ fontSize: 10, background: '#ffe0b2', color: '#e65100', borderRadius: 4, padding: '1px 5px' }}>NASIYA</span></span>
-                        : <span style={{ color: amt >= 0 ? '#2e7d32' : '#c62828' }}>{amt >= 0 ? '+' : ''}{fmt(amt)}</span>
+                        ? <span style={{ color: '#d97706' }}>{fmt(r._nasiyaAmt)} <span style={{ fontSize: 10, background: '#ffe0b2', color: '#d97706', borderRadius: 4, padding: '1px 5px' }}>NASIYA</span></span>
+                        : <span style={{ color: amt >= 0 ? '#15803d' : '#dc2626' }}>{amt >= 0 ? '+' : ''}{fmt(amt)}</span>
                       }
                     </td>
                     <td style={{ fontSize: 11, color: '#888' }}>{r.worker || '—'}</td>
@@ -884,7 +884,7 @@ export default function Kassir() {
                             const q = customerSummary(sale.customer, data).qolganQarz;
                             printSaleReceipt(sale, { appName: appSettings?.appName || 'SEMENT', phone: appSettings?.companyPhone || '', address: appSettings?.companyAddress || '', qolganQarz: q });
                           }}
-                            style={{ padding: '2px 6px', background: '#1565c0', color: '#fff', border: 'none', borderRadius: 3, cursor: 'pointer', fontSize: 11, marginRight: 3 }}>
+                            style={{ padding: '2px 6px', background: '#0b5cad', color: '#fff', border: 'none', borderRadius: 3, cursor: 'pointer', fontSize: 11, marginRight: 3 }}>
                             🧾
                           </button>
                         );
@@ -902,14 +902,14 @@ export default function Kassir() {
                       {!isNasiyaSklad && r.transferId && (
                         <button type="button" onClick={() => handleDelTransfer(r)}
                           title="O'tkazmani bekor qilish (juftligi bilan)"
-                          style={{ padding: '2px 6px', background: '#ffebee', border: '1px solid #ef9a9a', color: '#c62828', borderRadius: 3, cursor: 'pointer', fontSize: 11, marginLeft: 3 }}>
+                          style={{ padding: '2px 6px', background: '#ffebee', border: '1px solid #ef9a9a', color: '#dc2626', borderRadius: 3, cursor: 'pointer', fontSize: 11, marginLeft: 3 }}>
                           🗑
                         </button>
                       )}
                       {!isNasiyaSklad && !r.transferId && !r.auto && (
                         <button type="button" onClick={() => handleDelRow(r)}
                           title="O'chirish"
-                          style={{ padding: '2px 6px', background: '#ffebee', border: '1px solid #ef9a9a', color: '#c62828', borderRadius: 3, cursor: 'pointer', fontSize: 11, marginLeft: 3 }}>
+                          style={{ padding: '2px 6px', background: '#ffebee', border: '1px solid #ef9a9a', color: '#dc2626', borderRadius: 3, cursor: 'pointer', fontSize: 11, marginLeft: 3 }}>
                           🗑
                         </button>
                       )}
@@ -921,7 +921,7 @@ export default function Kassir() {
                 {/* Jurnal naqd + bank + click hammasini ko'rsatadi — yorliq
                     "(naqd)" degani xato edi, xodim faqat naqd deb o'ylardi. */}
                 <td colSpan={5} style={{ textAlign: 'right', padding: '6px 8px' }}>BUGUNGI JAMI (naqd+bank+click):</td>
-                <td style={{ textAlign: 'right', fontFamily: 'monospace', color: (todayIn + todayOut) >= 0 ? '#2e7d32' : '#c62828', fontSize: 14 }}>
+                <td style={{ textAlign: 'right', fontFamily: 'monospace', color: (todayIn + todayOut) >= 0 ? '#15803d' : '#dc2626', fontSize: 14 }}>
                   {(todayIn + todayOut) >= 0 ? '+' : ''}{fmt(todayIn + todayOut)}
                 </td>
                 <td colSpan={2}></td>
@@ -939,12 +939,12 @@ export default function Kassir() {
       {/* Tahrirlash xabari confirm */}
       {notifyConfirm && (
         <div onClick={() => setNotifyConfirm(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 9500, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div onClick={e => e.stopPropagation()} style={{ background: '#fff', borderRadius: 8, padding: 24, maxWidth: 360, width: '90%', boxShadow: '0 8px 32px rgba(0,0,0,0.25)', fontFamily: 'Tahoma, sans-serif' }}>
+          <div onClick={e => e.stopPropagation()} style={{ background: '#fff', borderRadius: 8, padding: 24, maxWidth: 360, width: '90%', boxShadow: '0 8px 32px rgba(0,0,0,0.25)', fontFamily: 'inherit' }}>
             <div style={{ fontWeight: 'bold', fontSize: 15, marginBottom: 10, color: '#283593' }}>📨 Xabar yuborilsinmi?</div>
             <div style={{ fontSize: 13, color: '#555', marginBottom: 18, lineHeight: 1.6 }}>
               <b>{notifyConfirm.customer}</b> ga tahrirlangan to'lov ma'lumoti yuborilsinmi?
               <br />
-              <span style={{ color: '#1565c0', fontWeight: 'bold' }}>{fmt(notifyConfirm.amount)} so'm</span>
+              <span style={{ color: '#0b5cad', fontWeight: 'bold' }}>{fmt(notifyConfirm.amount)} so'm</span>
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
               <button onClick={() => {
@@ -952,7 +952,7 @@ export default function Kassir() {
                   .catch(() => {});
                 setNotifyConfirm(null);
                 showToast('Xabar yuborildi');
-              }} style={{ flex: 1, padding: '9px 0', background: '#1565c0', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 'bold', cursor: 'pointer', fontSize: 13 }}>
+              }} style={{ flex: 1, padding: '9px 0', background: '#0b5cad', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 'bold', cursor: 'pointer', fontSize: 13 }}>
                 ✓ Ha, yuborish
               </button>
               <button onClick={() => setNotifyConfirm(null)} style={{ flex: 1, padding: '9px 0', background: '#f5f5f5', border: '1px solid #ccc', borderRadius: 6, cursor: 'pointer', fontSize: 13 }}>
@@ -998,13 +998,13 @@ function EditModal({ row, channel, onSave, onClose }) {
     onSave(fields);
   };
 
-  const chColor = { naqd: '#1565c0', bank: '#2e7d32', click: '#6a1b9a' }[channel] || '#333';
+  const chColor = { naqd: '#0b5cad', bank: '#15803d', click: '#7c3aed' }[channel] || '#333';
   const isOut = Number(row.amount) < 0;
 
   return (
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 9000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: '#fff', borderRadius: 8, width: '100%', maxWidth: 420, fontFamily: 'Tahoma, sans-serif', boxShadow: '0 8px 32px rgba(0,0,0,0.25)' }}>
-        <div style={{ background: chColor, color: '#fff', padding: '12px 16px', borderRadius: '8px 8px 0 0', fontWeight: 'bold', display: 'flex', justifyContent: 'space-between' }}>
+      <div onClick={e => e.stopPropagation()} style={{ background: '#fff', borderRadius: 14, width: '100%', maxWidth: 420, fontFamily: 'inherit', boxShadow: '0 20px 50px rgba(15,23,42,0.3)' }}>
+        <div style={{ background: chColor, color: '#fff', padding: '13px 18px', borderRadius: '14px 14px 0 0', fontWeight: 600, display: 'flex', justifyContent: 'space-between' }}>
           <span>✏️ Tahrirlash — {channel?.toUpperCase()}</span>
           <button onClick={onClose} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', fontSize: 18 }}>✕</button>
         </div>
@@ -1012,7 +1012,7 @@ function EditModal({ row, channel, onSave, onClose }) {
           <div style={{ fontSize: 12, color: '#888' }}>
             {row.date} · {isOut ? 'Chiqim' : 'Kirim'}
             {isAuto && (
-              <span style={{ marginLeft: 8, background: '#fff3e0', color: '#e65100', padding: '2px 8px', borderRadius: 10, fontSize: 11 }}>
+              <span style={{ marginLeft: 8, background: '#fff3e0', color: '#d97706', padding: '2px 8px', borderRadius: 10, fontSize: 11 }}>
                 {isTransfer
                   ? "o'tkazma — juftlik muvozanati buzilmasligi uchun faqat izoh tahrir qilinadi"
                   : 'avtomatik yozuv — faqat izoh tahrir qilinadi'}
@@ -1034,8 +1034,8 @@ function EditModal({ row, channel, onSave, onClose }) {
             </div>
           )}
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 4 }}>
-            <button type="button" onClick={onClose} style={{ padding: '8px 20px', border: '1px solid #ccc', borderRadius: 6, cursor: 'pointer', background: '#f5f5f5' }}>Bekor</button>
-            <button type="submit" style={{ padding: '8px 24px', background: chColor, color: '#fff', border: 'none', borderRadius: 6, cursor: 'pointer', fontWeight: 'bold' }}>✓ Saqlash</button>
+            <button type="button" onClick={onClose} style={{ padding: '8px 20px', border: '1px solid #cbd5e1', borderRadius: 8, cursor: 'pointer', background: '#fff' }}>Bekor</button>
+            <button type="submit" style={{ padding: '8px 24px', background: chColor, color: '#fff', border: 'none', borderRadius: 8, cursor: 'pointer', fontWeight: 600 }}>✓ Saqlash</button>
           </div>
         </form>
       </div>
@@ -1056,8 +1056,8 @@ function SkladEditModal({ row, onSave, onClose }) {
 
   return (
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 9000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: '#fff', borderRadius: 8, width: '100%', maxWidth: 420, fontFamily: 'Tahoma, sans-serif', boxShadow: '0 8px 32px rgba(0,0,0,0.25)' }}>
-        <div style={{ background: '#4e342e', color: '#fff', padding: '12px 16px', borderRadius: '8px 8px 0 0', fontWeight: 'bold', display: 'flex', justifyContent: 'space-between' }}>
+      <div onClick={e => e.stopPropagation()} style={{ background: '#fff', borderRadius: 14, width: '100%', maxWidth: 420, fontFamily: 'inherit', boxShadow: '0 20px 50px rgba(15,23,42,0.3)' }}>
+        <div style={{ background: '#4e342e', color: '#fff', padding: '13px 18px', borderRadius: '14px 14px 0 0', fontWeight: 600, display: 'flex', justifyContent: 'space-between' }}>
           <span>✏️ Sklad sotuv tahrirlash</span>
           <button onClick={onClose} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', fontSize: 18 }}>✕</button>
         </div>
@@ -1076,8 +1076,8 @@ function SkladEditModal({ row, onSave, onClose }) {
               style={{ ...inpS, width: '100%', boxSizing: 'border-box' }} placeholder="Ixtiyoriy" />
           </div>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 4 }}>
-            <button type="button" onClick={onClose} style={{ padding: '8px 20px', border: '1px solid #ccc', borderRadius: 6, cursor: 'pointer', background: '#f5f5f5' }}>Bekor</button>
-            <button type="submit" style={{ padding: '8px 24px', background: '#4e342e', color: '#fff', border: 'none', borderRadius: 6, cursor: 'pointer', fontWeight: 'bold' }}>✓ Saqlash</button>
+            <button type="button" onClick={onClose} style={{ padding: '8px 20px', border: '1px solid #cbd5e1', borderRadius: 8, cursor: 'pointer', background: '#fff' }}>Bekor</button>
+            <button type="submit" style={{ padding: '8px 24px', background: '#92400e', color: '#fff', border: 'none', borderRadius: 8, cursor: 'pointer', fontWeight: 600 }}>✓ Saqlash</button>
           </div>
         </form>
       </div>
@@ -1085,4 +1085,4 @@ function SkladEditModal({ row, onSave, onClose }) {
   );
 }
 
-const inpS = { padding: '7px 10px', fontSize: 13, border: '1px solid #ccc', borderRadius: 4, fontFamily: 'Tahoma, sans-serif' };
+const inpS = { padding: '8px 11px', fontSize: 13, border: '1px solid #cbd5e1', borderRadius: 8, fontFamily: 'inherit', background: '#fff' };

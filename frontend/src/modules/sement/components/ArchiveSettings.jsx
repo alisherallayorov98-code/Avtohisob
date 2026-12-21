@@ -22,7 +22,7 @@ const PERIODS = [
 
 const fmtTime = (ts) => ts ? new Date(ts).toLocaleString('ru-RU') : "hali olinmagan";
 
-export default function ArchiveSettings({ themeColor = '#003366' }) {
+export default function ArchiveSettings({ themeColor = '#0b5cad' }) {
   const data = useData();
   const [supported]  = useState(isSupported());
   const [folder,     setFolder]     = useState('');
@@ -104,7 +104,7 @@ export default function ArchiveSettings({ themeColor = '#003366' }) {
       </p>
 
       {!supported ? (
-        <div style={{ fontSize: 12.5, color: '#b71c1c', background: '#ffebee', border: '1px solid #ef9a9a', padding: 12, borderRadius: 4, lineHeight: 1.6 }}>
+        <div style={{ fontSize: 12.5, color: '#b91c1c', background: '#ffebee', border: '1px solid #ef9a9a', padding: 12, borderRadius: 4, lineHeight: 1.6 }}>
           ⚠️ Bu brauzer papkaga yozishni qo'llab-quvvatlamaydi.
           <br />
           <b>Chrome</b> yoki <b>Microsoft Edge</b> dan kiring — o'sha yerda ishlaydi.
@@ -122,8 +122,8 @@ export default function ArchiveSettings({ themeColor = '#003366' }) {
                 <span style={{ fontSize: 13, color: '#333' }}>
                   Tanlangan: <b>{folder}</b>
                   {granted
-                    ? <span style={{ color: '#2e7d32', marginLeft: 8 }}>✓ ruxsat bor</span>
-                    : <span style={{ color: '#e65100', marginLeft: 8 }}>⚠ ruxsat tasdiqlanishi kerak</span>}
+                    ? <span style={{ color: '#15803d', marginLeft: 8 }}>✓ ruxsat bor</span>
+                    : <span style={{ color: '#d97706', marginLeft: 8 }}>⚠ ruxsat tasdiqlanishi kerak</span>}
                 </span>
                 <button onClick={disconnect}
                   style={{ ...btn, background: '#eceff1', color: '#555', fontWeight: 'normal' }}>
@@ -134,13 +134,13 @@ export default function ArchiveSettings({ themeColor = '#003366' }) {
           </div>
 
           {!folder && (
-            <div style={{ fontSize: 12.5, color: '#1565c0', background: '#e3f2fd', border: '1px solid #bbdefb', padding: 10, borderRadius: 4, marginBottom: 14, lineHeight: 1.6 }}>
+            <div style={{ fontSize: 12.5, color: '#0b5cad', background: '#e3f2fd', border: '1px solid #bbdefb', padding: 10, borderRadius: 4, marginBottom: 14, lineHeight: 1.6 }}>
               💡 Maslahat: D diskda <b>sementchi.uz</b> nomli papka ochib, o'shani tanlang.
             </div>
           )}
 
           {folder && !granted && (
-            <div style={{ fontSize: 12.5, color: '#e65100', background: '#fff3e0', border: '1px solid #ffcc80', padding: 10, borderRadius: 4, marginBottom: 14, lineHeight: 1.6 }}>
+            <div style={{ fontSize: 12.5, color: '#d97706', background: '#fff3e0', border: '1px solid #ffcc80', padding: 10, borderRadius: 4, marginBottom: 14, lineHeight: 1.6 }}>
               ⚠️ Brauzer papkaga yozish ruxsatini qayta so'rayapti (bu vaqti-vaqti bilan
               bo'ladi). <b>"Hozir arxivlash"</b> tugmasini bosing va ruxsatni tasdiqlang —
               shundan keyin avtomatik ishlashda davom etadi.
@@ -180,7 +180,7 @@ export default function ArchiveSettings({ themeColor = '#003366' }) {
           {/* Amal */}
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
             <button onClick={runNow} disabled={busy || !folder}
-              style={{ ...btn, background: busy || !folder ? '#bbb' : '#2e7d32', cursor: busy || !folder ? 'default' : 'pointer' }}>
+              style={{ ...btn, background: busy || !folder ? '#bbb' : '#15803d', cursor: busy || !folder ? 'default' : 'pointer' }}>
               {busy ? 'Yozilmoqda…' : '▶ Hozir arxivlash'}
             </button>
             <span style={{ fontSize: 12.5, color: '#666' }}>
@@ -190,8 +190,8 @@ export default function ArchiveSettings({ themeColor = '#003366' }) {
 
           {busy && progress && (
             <div style={{ marginTop: 12 }}>
-              <div style={{ height: 8, background: '#e0e0e0', borderRadius: 4, overflow: 'hidden' }}>
-                <div style={{ height: '100%', width: `${Math.round(progress.done / progress.total * 100)}%`, background: '#2e7d32', transition: 'width .2s' }} />
+              <div style={{ height: 8, background: '#e2e8f0', borderRadius: 4, overflow: 'hidden' }}>
+                <div style={{ height: '100%', width: `${Math.round(progress.done / progress.total * 100)}%`, background: '#15803d', transition: 'width .2s' }} />
               </div>
               <div style={{ fontSize: 11.5, color: '#666', marginTop: 4 }}>
                 {progress.done} / {progress.total} — {progress.label}
@@ -199,8 +199,8 @@ export default function ArchiveSettings({ themeColor = '#003366' }) {
             </div>
           )}
 
-          {msg && <div style={{ marginTop: 12, fontSize: 12.5, color: '#1b5e20', background: '#e8f5e9', border: '1px solid #a5d6a7', padding: 10, borderRadius: 4 }}>✓ {msg}</div>}
-          {err && <div style={{ marginTop: 12, fontSize: 12.5, color: '#b71c1c', background: '#ffebee', border: '1px solid #ef9a9a', padding: 10, borderRadius: 4 }}>⚠️ {err}</div>}
+          {msg && <div style={{ marginTop: 12, fontSize: 12.5, color: '#166534', background: '#e8f5e9', border: '1px solid #a5d6a7', padding: 10, borderRadius: 4 }}>✓ {msg}</div>}
+          {err && <div style={{ marginTop: 12, fontSize: 12.5, color: '#b91c1c', background: '#ffebee', border: '1px solid #ef9a9a', padding: 10, borderRadius: 4 }}>⚠️ {err}</div>}
 
           {/* Nima yoziladi */}
           <details style={{ marginTop: 16, fontSize: 12.5, color: '#555' }}>

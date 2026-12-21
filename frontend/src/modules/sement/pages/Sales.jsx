@@ -135,19 +135,19 @@ export default function Sales({ lang }) {
   useEffect(() => { setPage(1); }, [search, range.from, range.to]);
   const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  const inp = { padding: '6px 10px', fontSize: 13, border: '1px solid #ccc', borderRadius: 4, fontFamily: 'Tahoma, sans-serif' };
+  const inp = { padding: '6px 10px', fontSize: 13, border: '1px solid #ccc', borderRadius: 4, fontFamily: 'inherit' };
 
   return (
-    <div style={{ fontFamily: 'Tahoma, Verdana, Arial, sans-serif', fontSize: 13, paddingBottom: 30 }}>
+    <div style={{ fontFamily: 'inherit', fontSize: 13, paddingBottom: 30 }}>
 
       {/* ── STATISTIKA VA QOLDIQ PANELI ───────────────────────────────────── */}
       <div style={{ display: 'flex', gap: 16, marginBottom: 20, flexWrap: 'wrap' }}>
         {/* Joriy Sement Qoldig'i (Katta qizil/yashil karta) */}
-        <div style={{ background: '#fff3e0', borderLeft: `6px solid #e65100`, padding: '16px 20px', borderRadius: 8, boxShadow: '0 2px 8px rgba(0,0,0,0.06)', minWidth: 220 }}>
-          <div style={{ fontSize: 12, color: '#e65100', marginBottom: 4, fontWeight: 'bold' }}>
+        <div style={{ background: '#fff3e0', borderLeft: `6px solid #d97706`, padding: '16px 20px', borderRadius: 8, boxShadow: '0 2px 8px rgba(0,0,0,0.06)', minWidth: 220 }}>
+          <div style={{ fontSize: 12, color: '#d97706', marginBottom: 4, fontWeight: 'bold' }}>
             {warehouses.length > 1 ? `Qoldiq: ${whName(activeWh)}` : "Joriy Sement Qoldig'i"}
           </div>
-          <div style={{ fontSize: 28, fontWeight: 'bold', color: whBalance > 0 ? '#1b5e20' : '#c62828', fontFamily: 'monospace' }}>
+          <div style={{ fontSize: 28, fontWeight: 'bold', color: whBalance > 0 ? '#166534' : '#dc2626', fontFamily: 'monospace' }}>
             {fmtTons(whBalance)} <span style={{ fontSize: 14, color: '#888' }}>tn</span>
           </div>
           <div style={{ fontSize: 11, color: '#888', marginTop: 4 }}>
@@ -156,22 +156,22 @@ export default function Sales({ lang }) {
         </div>
 
         {/* Jami Savdo */}
-        <div style={{ background: '#e8f5e9', borderLeft: `6px solid #2e7d32`, padding: '16px 20px', borderRadius: 8, boxShadow: '0 2px 8px rgba(0,0,0,0.06)', minWidth: 220, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-          <div style={{ fontSize: 12, color: '#2e7d32', marginBottom: 4, fontWeight: 'bold' }}>Jami Sotilgan</div>
-          <div style={{ fontSize: 20, fontWeight: 'bold', color: '#1b5e20', fontFamily: 'monospace' }}>
+        <div style={{ background: '#e8f5e9', borderLeft: `6px solid #15803d`, padding: '16px 20px', borderRadius: 8, boxShadow: '0 2px 8px rgba(0,0,0,0.06)', minWidth: 220, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+          <div style={{ fontSize: 12, color: '#15803d', marginBottom: 4, fontWeight: 'bold' }}>Jami Sotilgan</div>
+          <div style={{ fontSize: 20, fontWeight: 'bold', color: '#166534', fontFamily: 'monospace' }}>
             {fmtTons(totalTons)} <span style={{ fontSize: 12, color: '#888' }}>tn</span>
           </div>
-          <div style={{ fontSize: 16, fontWeight: 'bold', color: '#2e7d32', fontFamily: 'monospace', marginTop: 4 }}>
+          <div style={{ fontSize: 16, fontWeight: 'bold', color: '#15803d', fontFamily: 'monospace', marginTop: 4 }}>
             {fmt(totalSum)} <span style={{ fontSize: 12, color: '#888' }}>so'm</span>
           </div>
         </div>
 
         {/* To'lov turlari bo'yicha tushumlar */}
-        <div style={{ background: '#fff', border: '1px solid #e0e0e0', borderRadius: 8, boxShadow: '0 2px 8px rgba(0,0,0,0.04)', padding: '12px 16px', display: 'flex', flexWrap: 'wrap', gap: 16, minWidth: 300 }}>
+        <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 8, boxShadow: '0 2px 8px rgba(0,0,0,0.04)', padding: '12px 16px', display: 'flex', flexWrap: 'wrap', gap: 16, minWidth: 300 }}>
           <div><div style={{ fontSize: 11, color: '#666' }}>💵 Naqd savdo</div><div style={{ fontWeight: 'bold', fontFamily: 'monospace' }}>{fmt(sumNaqd)}</div></div>
           <div><div style={{ fontSize: 11, color: '#666' }}>🏦 Bank savdo</div><div style={{ fontWeight: 'bold', fontFamily: 'monospace' }}>{fmt(sumBank)}</div></div>
           <div><div style={{ fontSize: 11, color: '#666' }}>💜 Click savdo</div><div style={{ fontWeight: 'bold', fontFamily: 'monospace' }}>{fmt(sumClick)}</div></div>
-          <div><div style={{ fontSize: 11, color: '#c62828' }}>⚠️ Nasiya savdo</div><div style={{ fontWeight: 'bold', fontFamily: 'monospace', color: '#c62828' }}>{fmt(sumNasiya)}</div></div>
+          <div><div style={{ fontSize: 11, color: '#dc2626' }}>⚠️ Nasiya savdo</div><div style={{ fontWeight: 'bold', fontFamily: 'monospace', color: '#dc2626' }}>{fmt(sumNasiya)}</div></div>
         </div>
       </div>
 
@@ -180,7 +180,7 @@ export default function Sales({ lang }) {
         <div style={{ fontSize: 14, fontWeight: 'bold', color: ACCENT, marginBottom: 12, display: 'flex', alignItems: 'center', gap: 10 }}>
           🛒 Yangi savdoni ro'yxatga olish
           {isKassir && appSettings?.autoPrintReceipt !== false && (
-            <span style={{ fontSize: 11, background: '#e8f5e9', color: '#2e7d32', border: '1px solid #2e7d32', borderRadius: 12, padding: '2px 10px', fontWeight: 'bold' }}>
+            <span style={{ fontSize: 11, background: '#e8f5e9', color: '#15803d', border: '1px solid #15803d', borderRadius: 12, padding: '2px 10px', fontWeight: 'bold' }}>
               🧾 Chek avtomatik chiqadi (kassir)
             </span>
           )}
@@ -209,7 +209,7 @@ export default function Sales({ lang }) {
           {warehouses.length > 1 && (
             <div>
               <label style={{ display: 'block', fontSize: 11, fontWeight: 'bold', color: '#555', marginBottom: 4 }}>Qaysi skladdan *</label>
-              <select value={activeWh} onChange={e => setForm({ ...form, warehouseId: e.target.value })} style={{ ...inp, width: 150, fontWeight: 'bold', color: '#1b5e20' }}>
+              <select value={activeWh} onChange={e => setForm({ ...form, warehouseId: e.target.value })} style={{ ...inp, width: 150, fontWeight: 'bold', color: '#166534' }}>
                 {warehouses.map(w => <option key={w.id} value={w.id}>🏬 {w.name}</option>)}
               </select>
             </div>
@@ -226,18 +226,18 @@ export default function Sales({ lang }) {
             {/* Nasiyada ham ogohlantiramiz: avansi bor mijozga nasiya sotilsa,
                 summa avvo avansdan yechiladi — xodim buni oldindan ko'rsin. */}
             {form.customer && (form.paymentChannel === 'avans' || form.paymentChannel === 'nasiya') && custAdvance > 0 && (
-              <div style={{ fontSize: 11, color: '#2e7d32', marginTop: 3 }}>
+              <div style={{ fontSize: 11, color: '#15803d', marginTop: 3 }}>
                 Mavjud avans: <b>{fmt(custAdvance)} so'm</b> — avvo shundan yechiladi, qolgani qarzga
               </div>
             )}
             {form.customer && form.paymentChannel === 'avans' && custAdvance <= 0 && (
-              <div style={{ fontSize: 11, color: '#c62828', marginTop: 3 }}>
+              <div style={{ fontSize: 11, color: '#dc2626', marginTop: 3 }}>
                 Avans yo'q — summa to'liq qarzga yoziladi
               </div>
             )}
           </div>
           <div>
-            <label style={{ display: 'block', fontSize: 11, fontWeight: 'bold', color: '#c62828', marginBottom: 4 }}>📅 Sotuv sanasi *</label>
+            <label style={{ display: 'block', fontSize: 11, fontWeight: 'bold', color: '#dc2626', marginBottom: 4 }}>📅 Sotuv sanasi *</label>
             <input type="date" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} style={{ ...inp, width: 150 }} required />
           </div>
           <div style={{ flex: 1, minWidth: 200 }}>
@@ -282,7 +282,7 @@ export default function Sales({ lang }) {
         />
       </div>
 
-      <div style={{ background: '#fff', border: '1px solid #e0e0e0', borderRadius: 6, overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+      <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6, overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
             <tr style={{ background: ACCENT, color: '#fff', borderBottom: '2px solid #eee' }}>
@@ -300,7 +300,7 @@ export default function Sales({ lang }) {
             {filtered.length === 0 ? (
               <tr><td colSpan={8} style={{ padding: '30px', textAlign: 'center', color: '#888', fontStyle: 'italic' }}>Savdo topilmadi.</td></tr>
             ) : paged.map((r, i) => {
-              const typeColor = r.paymentChannel === 'naqd' ? '#2e7d32' : r.paymentChannel === 'bank' ? '#0d47a1' : r.paymentChannel === 'click' ? '#4a148c' : '#c62828';
+              const typeColor = r.paymentChannel === 'naqd' ? '#15803d' : r.paymentChannel === 'bank' ? '#0a4a8c' : r.paymentChannel === 'click' ? '#4a148c' : '#dc2626';
               const typeBg    = r.paymentChannel === 'naqd' ? '#e8f5e9' : r.paymentChannel === 'bank' ? '#e3f2fd' : r.paymentChannel === 'click' ? '#f3e5f5' : '#ffebee';
               return (
                 <tr key={r.id} style={{ borderBottom: '1px solid #eee', background: i % 2 === 0 ? '#fff' : '#fafafa' }}>
@@ -310,14 +310,14 @@ export default function Sales({ lang }) {
                     {/* Mijoz olgan vaqt: taqsimlashda — zavoddan chiqqan vaqt,
                         qo'lda sotuvda — yozuv kiritilgan vaqt. */}
                     {r.factoryTime
-                      ? <div style={{ fontSize: 10, fontWeight: 'bold', color: '#e65100' }} title="Zavoddan chiqqan vaqt">{r.factoryTime}</div>
+                      ? <div style={{ fontSize: 10, fontWeight: 'bold', color: '#d97706' }} title="Zavoddan chiqqan vaqt">{r.factoryTime}</div>
                       : (takenAt(r)?.time
                           ? <div style={{ fontSize: 10, color: '#888' }} title="Kiritilgan vaqt">🕒 {takenAt(r).time}</div>
                           : null)}
                   </td>
                   <td style={{ ...tdS, width: 220 }}>
                     <div onClick={() => setCard(r.customer)} title="Mijoz ma'lumotlarini ochish"
-                      style={{ fontWeight: 'bold', color: '#1565c0', cursor: 'pointer', textDecoration: 'underline', textDecorationStyle: 'dotted' }}>
+                      style={{ fontWeight: 'bold', color: '#0b5cad', cursor: 'pointer', textDecoration: 'underline', textDecorationStyle: 'dotted' }}>
                       {r.customer}
                     </div>
                     <div style={{ fontSize: 11, color: '#777' }}>{r.note || '—'}</div>
@@ -335,12 +335,12 @@ export default function Sales({ lang }) {
                   </td>
                   <td style={{ ...tdS, textAlign: 'center', whiteSpace: 'nowrap' }}>
                     <button onClick={() => printChek(r)} title="Chek chiqarish"
-                      style={{ cursor: 'pointer', background: '#e3f2fd', border: '1px solid #1976d2', color: '#1565c0', borderRadius: 3, padding: '2px 7px', marginRight: 4, fontSize: 13 }}>🧾</button>
+                      style={{ cursor: 'pointer', background: '#e3f2fd', border: '1px solid #1976d2', color: '#0b5cad', borderRadius: 3, padding: '2px 7px', marginRight: 4, fontSize: 13 }}>🧾</button>
                     <button onClick={() => openNotify(r)} title="Xabar yuborish (Telegram/SMS)"
-                      style={{ cursor: 'pointer', background: '#e8f5e9', border: '1px solid #2e7d32', color: '#2e7d32', borderRadius: 3, padding: '2px 7px', marginRight: 4, fontSize: 13 }}>✉️</button>
+                      style={{ cursor: 'pointer', background: '#e8f5e9', border: '1px solid #15803d', color: '#15803d', borderRadius: 3, padding: '2px 7px', marginRight: 4, fontSize: 13 }}>✉️</button>
                     <button onClick={() => { if(window.confirm("O'chirasizmi? (Sement qoldig'i joyiga qaytadi)")) deleteSaleRow(r.id); }}
                       title="O'chirish"
-                      style={{ cursor: 'pointer', background: 'none', border: 'none', color: '#c62828' }}>✕</button>
+                      style={{ cursor: 'pointer', background: 'none', border: 'none', color: '#dc2626' }}>✕</button>
                   </td>
                 </tr>
               );

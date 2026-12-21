@@ -17,7 +17,7 @@ import { excelDateToStr } from '../lib/excelDate';
 
 const norm = (s) => String(s ?? '').trim().toLowerCase().replace(/[ʻʼ'`]/g, "'");
 
-export default function ExcelImport({ title, color = '#003366', sheetName, templateName, columns, onImport, hint }) {
+export default function ExcelImport({ title, color = '#0b5cad', sheetName, templateName, columns, onImport, hint }) {
   const [preview, setPreview] = useState(null); // { rows, total, invalid }
 
   // ── Shablon yuklab olish ─────────────────────────────────────────────────
@@ -88,7 +88,7 @@ export default function ExcelImport({ title, color = '#003366', sheetName, templ
   const btn = { padding: '10px 18px', border: 'none', borderRadius: 4, cursor: 'pointer', fontWeight: 'bold', fontSize: 13 };
 
   return (
-    <div style={{ background: '#fff', border: '1px solid #e0e0e0', borderRadius: 8, marginBottom: 18, overflow: 'hidden' }}>
+    <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 8, marginBottom: 18, overflow: 'hidden' }}>
       <div style={{ background: color, color: '#fff', padding: '10px 16px', fontWeight: 'bold' }}>{title}</div>
       <div style={{ padding: 16 }}>
         {hint && <p style={{ fontSize: 13, color: '#555', marginTop: 0, lineHeight: 1.6 }}>{hint}</p>}
@@ -113,8 +113,8 @@ export default function ExcelImport({ title, color = '#003366', sheetName, templ
           <div style={{ marginTop: 16, background: '#f9f9f9', border: '1px solid #eee', borderRadius: 6, padding: 14 }}>
             <div style={{ fontSize: 14, marginBottom: 10 }}>
               Faylda <strong>{preview.total}</strong> ta qator topildi.
-              Import qilinadi: <strong style={{ color: '#2e7d32' }}>{preview.rows.length}</strong> ta.
-              {preview.invalid > 0 && <span style={{ color: '#c62828' }}>  (majburiy maydoni bo'sh: {preview.invalid} ta o'tkazib yuboriladi)</span>}
+              Import qilinadi: <strong style={{ color: '#15803d' }}>{preview.rows.length}</strong> ta.
+              {preview.invalid > 0 && <span style={{ color: '#dc2626' }}>  (majburiy maydoni bo'sh: {preview.invalid} ta o'tkazib yuboriladi)</span>}
             </div>
 
             {preview.rows.length > 0 && (
@@ -132,7 +132,7 @@ export default function ExcelImport({ title, color = '#003366', sheetName, templ
             {preview.rows.length > 5 && <div style={{ fontSize: 12, color: '#888', marginBottom: 10 }}>... va yana {preview.rows.length - 5} ta</div>}
 
             <div style={{ display: 'flex', gap: 10 }}>
-              <button onClick={doImport} disabled={!preview.rows.length} style={{ ...btn, background: '#2e7d32', color: '#fff', opacity: preview.rows.length ? 1 : 0.5 }}>
+              <button onClick={doImport} disabled={!preview.rows.length} style={{ ...btn, background: '#15803d', color: '#fff', opacity: preview.rows.length ? 1 : 0.5 }}>
                 ✓ {preview.rows.length} ta yozuvni import qilish
               </button>
               <button onClick={() => setPreview(null)} style={{ ...btn, background: '#eee', color: '#333' }}>Bekor qilish</button>

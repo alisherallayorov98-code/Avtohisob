@@ -51,7 +51,7 @@ function GenInfo({ lang }) {
     <div>
       {groups.map((g, gi) => (
         <div key={gi} style={{ marginBottom: 20 }}>
-          <div style={{ background: '#003366', color: '#fff', padding: '4px 10px', fontWeight: 'bold', fontSize: 13, marginBottom: 0 }}>
+          <div style={{ background: '#0b5cad', color: '#fff', padding: '4px 10px', fontWeight: 'bold', fontSize: 13, marginBottom: 0 }}>
             {g.title[lang]}
           </div>
           <table className="data-table" style={{ width: 460, marginBottom: 0 }}>

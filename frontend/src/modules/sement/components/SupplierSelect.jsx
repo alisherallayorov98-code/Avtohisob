@@ -60,7 +60,7 @@ export default function SupplierSelect({
   };
 
   const inputStyle = {
-    padding: '3px 6px', fontFamily: 'Tahoma, sans-serif', fontSize: 12,
+    padding: '3px 6px', fontFamily: 'inherit', fontSize: 12,
     border: '2px inset #ffffff', width, ...style,
   };
 
@@ -92,7 +92,7 @@ export default function SupplierSelect({
                     key={n}
                     onMouseDown={() => select(n)}
                     style={{
-                      padding: '6px 10px', cursor: 'pointer', borderBottom: '1px solid #f0f0f0',
+                      padding: '6px 10px', cursor: 'pointer', borderBottom: '1px solid #f1f5f9',
                       display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                     }}
                     onMouseEnter={e => e.currentTarget.style.background = '#e0f2f1'}
@@ -192,7 +192,7 @@ export default function SupplierSelect({
                 <button type="submit" style={{ flex: 1, padding: '7px 0', fontWeight: 'bold', fontSize: 13, background: accentColor, color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer' }}>
                   ✓ Saqlash
                 </button>
-                <button type="button" onClick={() => setModal(false)} style={{ flex: 1, padding: '7px 0', fontSize: 13, background: '#ffebee', border: '1px solid #e53935', borderRadius: 4, cursor: 'pointer', color: '#c62828' }}>
+                <button type="button" onClick={() => setModal(false)} style={{ flex: 1, padding: '7px 0', fontSize: 13, background: '#ffebee', border: '1px solid #e53935', borderRadius: 4, cursor: 'pointer', color: '#dc2626' }}>
                   ✕ Bekor
                 </button>
               </div>

@@ -18,7 +18,7 @@ const LOG_MAX = 100;
 
 export default function Tiketlar() {
   const { tickets, addTicket, closeTicket, reopenTicket, deleteTicket, appSettings } = useData();
-  const color = appSettings.themeColor || '#1565c0';
+  const color = appSettings.themeColor || '#0b5cad';
 
   const [form, setForm]           = useState({ number: '', marka: '', totalTonna: '' });
   const [showClosed, setShowClosed] = useState(false);
@@ -70,10 +70,10 @@ export default function Tiketlar() {
   };
 
   return (
-    <div style={{ fontFamily: 'Tahoma, sans-serif', maxWidth: 860 }}>
+    <div style={{ fontFamily: 'inherit', maxWidth: 860 }}>
 
       {/* Yangi tiket qo'shish */}
-      <div style={{ background: '#fff', border: '1px solid #e0e0e0', borderRadius: 8, padding: 20, marginBottom: 24 }}>
+      <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 8, padding: 20, marginBottom: 24 }}>
         <h3 style={{ margin: '0 0 14px', color }}>Yangi tiket ochish</h3>
         <form onSubmit={handleAdd} style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: '1 1 140px' }}>
@@ -111,7 +111,7 @@ export default function Tiketlar() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <h3 style={{ margin: 0, color }}>
           Ochiq tiketlar
-          <span style={{ marginLeft: 8, fontSize: 13, background: '#e8f5e9', color: '#1b5e20', padding: '2px 8px', borderRadius: 12, fontWeight: 'normal' }}>
+          <span style={{ marginLeft: 8, fontSize: 13, background: '#e8f5e9', color: '#166534', padding: '2px 8px', borderRadius: 12, fontWeight: 'normal' }}>
             {openTickets.length} ta
           </span>
         </h3>
@@ -162,7 +162,7 @@ export default function Tiketlar() {
                 />
               ))}
               {filtered(closedTickets).length > CLOSED_MAX && (
-                <div style={{ fontSize: 12, color: '#e65100', background: '#fff8e1', padding: '8px 12px', borderRadius: 6, textAlign: 'center' }}>
+                <div style={{ fontSize: 12, color: '#d97706', background: '#fff8e1', padding: '8px 12px', borderRadius: 6, textAlign: 'center' }}>
                   … yana {filtered(closedTickets).length - CLOSED_MAX} ta yopilgan tiket — kerakligini yuqoridagi qidiruvdan toping.
                 </div>
               )}
@@ -190,12 +190,12 @@ function TicketCard({ ticket, color, closed, onDetail, onClose, onReopen, delete
   const total     = ticket.totalTonna || 0;
   const remaining = total - used;
   const progress  = pct(used, total);
-  const progressColor = progress >= 100 ? '#c62828' : progress >= 80 ? '#f57f17' : '#2e7d32';
+  const progressColor = progress >= 100 ? '#dc2626' : progress >= 80 ? '#f57f17' : '#15803d';
 
   return (
     <div style={{
       background: closed ? '#fafafa' : '#fff',
-      border: `1px solid ${closed ? '#e0e0e0' : (remaining <= 0 ? '#ffcdd2' : '#c8e6c9')}`,
+      border: `1px solid ${closed ? '#e2e8f0' : (remaining <= 0 ? '#ffcdd2' : '#c8e6c9')}`,
       borderRadius: 8, padding: '14px 18px',
       opacity: closed ? 0.75 : 1,
     }}>
@@ -212,18 +212,18 @@ function TicketCard({ ticket, color, closed, onDetail, onClose, onReopen, delete
             </span>
             {closed && <span style={{ fontSize: 11, color: '#999', fontStyle: 'italic' }}>yopilgan</span>}
             {!closed && remaining <= 0 && (
-              <span style={{ fontSize: 11, color: '#c62828', fontWeight: 'bold', background: '#ffebee', padding: '2px 6px', borderRadius: 4 }}>TUGADI</span>
+              <span style={{ fontSize: 11, color: '#dc2626', fontWeight: 'bold', background: '#ffebee', padding: '2px 6px', borderRadius: 4 }}>TUGADI</span>
             )}
             <span style={{ fontSize: 11, color: '#888' }}>📋 hisobot</span>
           </div>
 
-          <div style={{ background: '#e0e0e0', borderRadius: 6, height: 10, width: '100%', marginBottom: 6, overflow: 'hidden' }}>
+          <div style={{ background: '#e2e8f0', borderRadius: 6, height: 10, width: '100%', marginBottom: 6, overflow: 'hidden' }}>
             <div style={{ background: progressColor, height: '100%', width: `${Math.min(100, progress)}%`, borderRadius: 6, transition: 'width 0.3s' }} />
           </div>
 
           <div style={{ display: 'flex', gap: 16, fontSize: 13 }}>
             <span style={{ color: '#555' }}>Jami: <strong>{fmt(total)} t</strong></span>
-            <span style={{ color: '#c62828' }}>Ketdi: <strong>{fmt(used)} t</strong></span>
+            <span style={{ color: '#dc2626' }}>Ketdi: <strong>{fmt(used)} t</strong></span>
             <span style={{ color: progressColor, fontWeight: 'bold' }}>Qoldi: {fmt(remaining)} t ({100 - progress}%)</span>
           </div>
         </div>
@@ -237,7 +237,7 @@ function TicketCard({ ticket, color, closed, onDetail, onClose, onReopen, delete
             </button>
           ) : (
             <button onClick={onReopen}
-              style={{ padding: '5px 12px', background: '#e8f5e9', border: '1px solid #a5d6a7', borderRadius: 4, cursor: 'pointer', fontSize: 12, color: '#2e7d32', fontWeight: 'bold' }}>
+              style={{ padding: '5px 12px', background: '#e8f5e9', border: '1px solid #a5d6a7', borderRadius: 4, cursor: 'pointer', fontSize: 12, color: '#15803d', fontWeight: 'bold' }}>
               Ochish
             </button>
           )}
@@ -245,9 +245,9 @@ function TicketCard({ ticket, color, closed, onDetail, onClose, onReopen, delete
           {/* O'chirish — ikki bosqich */}
           {deleteConfirm ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: 4, background: '#ffebee', border: '1px solid #ef9a9a', borderRadius: 6, padding: '4px 8px' }}>
-              <span style={{ fontSize: 11, color: '#c62828', fontWeight: 'bold' }}>O'chirasizmi?</span>
+              <span style={{ fontSize: 11, color: '#dc2626', fontWeight: 'bold' }}>O'chirasizmi?</span>
               <button onClick={onDeleteConfirm}
-                style={{ padding: '3px 8px', background: '#c62828', color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer', fontSize: 11, fontWeight: 'bold' }}>
+                style={{ padding: '3px 8px', background: '#dc2626', color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer', fontSize: 11, fontWeight: 'bold' }}>
                 Ha
               </button>
               <button onClick={onDeleteCancel}
@@ -257,7 +257,7 @@ function TicketCard({ ticket, color, closed, onDetail, onClose, onReopen, delete
             </div>
           ) : (
             <button onClick={onDeleteRequest}
-              style={{ padding: '5px 10px', background: '#ffebee', border: '1px solid #ef9a9a', borderRadius: 4, cursor: 'pointer', fontSize: 12, color: '#c62828' }}>
+              style={{ padding: '5px 10px', background: '#ffebee', border: '1px solid #ef9a9a', borderRadius: 4, cursor: 'pointer', fontSize: 12, color: '#dc2626' }}>
               ✕
             </button>
           )}
@@ -278,7 +278,7 @@ function TicketDetailModal({ ticket, log, loading, onClose, color }) {
   const used  = ticket.usedTonna || 0;
   const total = ticket.totalTonna || 0;
   const progress = pct(used, total);
-  const progressColor = progress >= 100 ? '#c62828' : progress >= 80 ? '#f57f17' : '#2e7d32';
+  const progressColor = progress >= 100 ? '#dc2626' : progress >= 80 ? '#f57f17' : '#15803d';
 
   const totalTonna = log.filter(z => !z.cancelled).reduce((s, z) => {
     const t = Number(z.values?.tonna || z.values?.ton || 0);
@@ -290,7 +290,7 @@ function TicketDetailModal({ ticket, log, loading, onClose, color }) {
       <div onClick={e => e.stopPropagation()} style={{
         background: '#fff', borderRadius: 10, width: '100%', maxWidth: 640,
         maxHeight: '85vh', display: 'flex', flexDirection: 'column',
-        boxShadow: '0 8px 32px rgba(0,0,0,0.25)', fontFamily: 'Tahoma, sans-serif',
+        boxShadow: '0 8px 32px rgba(0,0,0,0.25)', fontFamily: 'inherit',
       }}>
         {/* Header */}
         <div style={{ background: color, color: '#fff', padding: '14px 20px', borderRadius: '10px 10px 0 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -303,12 +303,12 @@ function TicketDetailModal({ ticket, log, loading, onClose, color }) {
 
         {/* Progress */}
         <div style={{ padding: '14px 20px', borderBottom: '1px solid #eee' }}>
-          <div style={{ background: '#e0e0e0', borderRadius: 6, height: 12, overflow: 'hidden', marginBottom: 8 }}>
+          <div style={{ background: '#e2e8f0', borderRadius: 6, height: 12, overflow: 'hidden', marginBottom: 8 }}>
             <div style={{ background: progressColor, height: '100%', width: `${Math.min(100, progress)}%`, borderRadius: 6 }} />
           </div>
           <div style={{ display: 'flex', gap: 20, fontSize: 13 }}>
             <span>Jami: <b>{fmt(total)} t</b></span>
-            <span style={{ color: '#c62828' }}>Ketdi: <b>{fmt(used)} t</b></span>
+            <span style={{ color: '#dc2626' }}>Ketdi: <b>{fmt(used)} t</b></span>
             <span style={{ color: progressColor, fontWeight: 'bold' }}>Qoldi: {fmt(total - used)} t ({100 - progress}%)</span>
             <span style={{ color: '#888' }}>Zayavkalar: <b>{log.filter(z => !z.cancelled).length} ta</b></span>
           </div>
@@ -326,11 +326,11 @@ function TicketDetailModal({ ticket, log, loading, onClose, color }) {
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
               <thead>
                 <tr style={{ background: '#f5f5f5' }}>
-                  <th style={{ padding: '7px 10px', textAlign: 'left', borderBottom: '2px solid #e0e0e0', color: '#555', fontWeight: 'bold' }}>#</th>
-                  <th style={{ padding: '7px 10px', textAlign: 'left', borderBottom: '2px solid #e0e0e0', color: '#555', fontWeight: 'bold' }}>Sana</th>
-                  <th style={{ padding: '7px 10px', textAlign: 'left', borderBottom: '2px solid #e0e0e0', color: '#555', fontWeight: 'bold' }}>Ma'lumot</th>
-                  <th style={{ padding: '7px 10px', textAlign: 'right', borderBottom: '2px solid #e0e0e0', color: '#555', fontWeight: 'bold' }}>Tonna</th>
-                  <th style={{ padding: '7px 10px', textAlign: 'center', borderBottom: '2px solid #e0e0e0', color: '#555', fontWeight: 'bold' }}>Holat</th>
+                  <th style={{ padding: '7px 10px', textAlign: 'left', borderBottom: '2px solid #e2e8f0', color: '#555', fontWeight: 'bold' }}>#</th>
+                  <th style={{ padding: '7px 10px', textAlign: 'left', borderBottom: '2px solid #e2e8f0', color: '#555', fontWeight: 'bold' }}>Sana</th>
+                  <th style={{ padding: '7px 10px', textAlign: 'left', borderBottom: '2px solid #e2e8f0', color: '#555', fontWeight: 'bold' }}>Ma'lumot</th>
+                  <th style={{ padding: '7px 10px', textAlign: 'right', borderBottom: '2px solid #e2e8f0', color: '#555', fontWeight: 'bold' }}>Tonna</th>
+                  <th style={{ padding: '7px 10px', textAlign: 'center', borderBottom: '2px solid #e2e8f0', color: '#555', fontWeight: 'bold' }}>Holat</th>
                 </tr>
               </thead>
               <tbody>
@@ -347,13 +347,13 @@ function TicketDetailModal({ ticket, log, loading, onClose, color }) {
                       <td style={{ padding: '7px 10px', color: '#333', maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={infoFields || z.text}>
                         {infoFields || <span style={{ color: '#aaa', fontSize: 11 }}>{z.text?.slice(0, 60)}</span>}
                       </td>
-                      <td style={{ padding: '7px 10px', textAlign: 'right', fontWeight: 'bold', fontFamily: 'monospace', color: z.cancelled ? '#aaa' : '#1565c0' }}>
+                      <td style={{ padding: '7px 10px', textAlign: 'right', fontWeight: 'bold', fontFamily: 'monospace', color: z.cancelled ? '#aaa' : '#0b5cad' }}>
                         {tonna > 0 ? `${fmt(tonna)} t` : '—'}
                       </td>
                       <td style={{ padding: '7px 10px', textAlign: 'center' }}>
                         {z.cancelled
-                          ? <span style={{ fontSize: 11, color: '#c62828', background: '#ffebee', padding: '2px 6px', borderRadius: 8 }}>Bekor</span>
-                          : <span style={{ fontSize: 11, color: '#2e7d32', background: '#e8f5e9', padding: '2px 6px', borderRadius: 8 }}>✓</span>
+                          ? <span style={{ fontSize: 11, color: '#dc2626', background: '#ffebee', padding: '2px 6px', borderRadius: 8 }}>Bekor</span>
+                          : <span style={{ fontSize: 11, color: '#15803d', background: '#e8f5e9', padding: '2px 6px', borderRadius: 8 }}>✓</span>
                         }
                       </td>
                     </tr>

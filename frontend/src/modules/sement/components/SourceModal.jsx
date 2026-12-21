@@ -93,7 +93,7 @@ export default function SourceModal({ kind, row, onClose }) {
                     boxShadow:'0 12px 40px rgba(0,0,0,0.35)', fontFamily:'Tahoma, Arial, sans-serif' }}>
 
         {/* Sarlavha */}
-        <div style={{ background:'#003366', color:'#fff', padding:'12px 16px', borderRadius:'8px 8px 0 0',
+        <div style={{ background:'#0b5cad', color:'#fff', padding:'12px 16px', borderRadius:'8px 8px 0 0',
                       display:'flex', justifyContent:'space-between', alignItems:'center' }}>
           <div>
             <div style={{ fontWeight:'bold', fontSize:15 }}>{meta.icon} {meta.title}</div>
@@ -117,7 +117,7 @@ export default function SourceModal({ kind, row, onClose }) {
             <table style={{ width:'100%', borderCollapse:'collapse', fontSize:13, marginBottom:14 }}>
               <tbody>
                 {fields.map((f, i) => (
-                  <tr key={i} style={{ borderBottom:'1px solid #f0f0f0' }}>
+                  <tr key={i} style={{ borderBottom:'1px solid #f1f5f9' }}>
                     <td style={{ padding:'6px 8px 6px 0', color:'#777', width:150 }}>{f.label}</td>
                     <td style={{ padding:'6px 0', fontWeight:'bold', color:'#333' }}>{f.value}</td>
                   </tr>
@@ -128,7 +128,7 @@ export default function SourceModal({ kind, row, onClose }) {
 
           {/* Tahrirlash formasi (ulgurji sotuv) */}
           {edit && (
-            <div style={{ border:'2px solid #1565c0', borderRadius:6, padding:12, marginBottom:14, background:'#f5fbff' }}>
+            <div style={{ border:'2px solid #0b5cad', borderRadius:6, padding:12, marginBottom:14, background:'#f5fbff' }}>
               <div style={{ fontWeight:'bold', color:'#01579b', marginBottom:10 }}>✎ Sotuvni tahrirlash</div>
               <div style={{ display:'flex', gap:10, flexWrap:'wrap' }}>
                 <L label="Mijoz *" w={230}>
@@ -157,12 +157,12 @@ export default function SourceModal({ kind, row, onClose }) {
                   <input value={edit.note} onChange={e => setEdit({ ...edit, note: e.target.value })} style={inp} />
                 </L>
               </div>
-              <div style={{ fontSize:11, color:'#e65100', marginTop:10, lineHeight:1.5 }}>
+              <div style={{ fontSize:11, color:'#d97706', marginTop:10, lineHeight:1.5 }}>
                 Saqlanganda bu sotuvdan yaratilgan qarz, kassa kirimi va avans yechimi
                 BEKOR QILINIB, yangi qiymatlar bo'yicha qaytadan yoziladi.
               </div>
               <div style={{ display:'flex', gap:8, marginTop:12 }}>
-                <button onClick={saveEdit} style={{ ...btn, background:'#2e7d32', color:'#fff', border:'none' }}>✓ Saqlash</button>
+                <button onClick={saveEdit} style={{ ...btn, background:'#15803d', color:'#fff', border:'none' }}>✓ Saqlash</button>
                 <button onClick={() => setEdit(null)} style={btn}>Bekor</button>
               </div>
             </div>
@@ -170,7 +170,7 @@ export default function SourceModal({ kind, row, onClose }) {
 
           {/* Tahrirlash bo'yicha maslahat */}
           {hint && !edit && (
-            <div style={{ fontSize:12, color:'#e65100', background:'#fff3e0', border:'1px solid #ffcc80',
+            <div style={{ fontSize:12, color:'#d97706', background:'#fff3e0', border:'1px solid #ffcc80',
                           borderRadius:6, padding:'9px 11px', marginBottom:14, lineHeight:1.6 }}>
               ⚠️ {hint}
             </div>
@@ -182,7 +182,7 @@ export default function SourceModal({ kind, row, onClose }) {
               {chain.slice(1).map((c, i) => {
                 const m = kindMeta(c.kind);
                 return (
-                  <div key={i} style={{ display:'flex', alignItems:'center', gap:8, padding:'7px 0', borderBottom:'1px solid #f0f0f0' }}>
+                  <div key={i} style={{ display:'flex', alignItems:'center', gap:8, padding:'7px 0', borderBottom:'1px solid #f1f5f9' }}>
                     <span style={{ fontSize:16 }}>{m.icon}</span>
                     <span style={{ flex:1, fontSize:12 }}>
                       <b>{m.title}</b>
@@ -204,11 +204,11 @@ export default function SourceModal({ kind, row, onClose }) {
               {derived.map((d, i) => {
                 const m = kindMeta(d.kind);
                 return (
-                  <div key={i} style={{ display:'flex', alignItems:'center', gap:8, padding:'7px 0', borderBottom:'1px solid #f0f0f0' }}>
+                  <div key={i} style={{ display:'flex', alignItems:'center', gap:8, padding:'7px 0', borderBottom:'1px solid #f1f5f9' }}>
                     <span style={{ fontSize:16 }}>{m.icon}</span>
                     <span style={{ flex:1, fontSize:12 }}>
                       <b>{m.title}</b> <span style={{ color:'#888' }}>· {d.label}</span>
-                      {d.note && <div style={{ color:'#c62828', fontSize:11, marginTop:2 }}>{d.note}</div>}
+                      {d.note && <div style={{ color:'#dc2626', fontSize:11, marginTop:2 }}>{d.note}</div>}
                     </span>
                     {d.row && <button onClick={() => jump(d.kind, d.row)} style={linkBtn}>Ochish →</button>}
                   </div>
@@ -221,7 +221,7 @@ export default function SourceModal({ kind, row, onClose }) {
           {!edit && (
             <div style={{ display:'flex', gap:8, marginTop:16, flexWrap:'wrap' }}>
               {canEditHere && !cur.row.auto && (
-                <button onClick={startEdit} style={{ ...btn, background:'#1565c0', color:'#fff', border:'none' }}>
+                <button onClick={startEdit} style={{ ...btn, background:'#0b5cad', color:'#fff', border:'none' }}>
                   ✎ Shu yerda tahrirlash
                 </button>
               )}
@@ -231,7 +231,7 @@ export default function SourceModal({ kind, row, onClose }) {
                 </button>
               )}
               {canEditHere && !cur.row.auto && (
-                <button onClick={removeSale} style={{ ...btn, background:'#ffebee', border:'1px solid #e57373', color:'#c62828', marginLeft:'auto' }}>
+                <button onClick={removeSale} style={{ ...btn, background:'#ffebee', border:'1px solid #e57373', color:'#dc2626', marginLeft:'auto' }}>
                   🗑 O'chirish
                 </button>
               )}
@@ -264,4 +264,4 @@ function L({ label, w, children }) {
 
 const inp     = { width:'100%', boxSizing:'border-box', padding:'6px 8px', fontSize:13, border:'1px solid #ccc', borderRadius:4, fontFamily:'Tahoma, sans-serif' };
 const btn     = { padding:'8px 16px', fontSize:13, cursor:'pointer', background:'#f5f5f5', border:'1px solid #ccc', borderRadius:6, fontFamily:'Tahoma, sans-serif' };
-const linkBtn = { padding:'3px 10px', fontSize:11, cursor:'pointer', background:'#e3f2fd', border:'1px solid #90caf9', color:'#1565c0', borderRadius:4, whiteSpace:'nowrap' };
+const linkBtn = { padding:'3px 10px', fontSize:11, cursor:'pointer', background:'#e3f2fd', border:'1px solid #90caf9', color:'#0b5cad', borderRadius:4, whiteSpace:'nowrap' };

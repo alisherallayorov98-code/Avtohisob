@@ -170,12 +170,12 @@ export default function ExpenseReport({ cashRows = [], bankRows = [], clickRows 
                       return (
                         <div key={t.name}>
                           <div onClick={() => setOpenType(p => ({ ...p, [tKey]: !tOpen }))}
-                            style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 14px 8px 34px', cursor: 'pointer', borderTop: '1px solid #f0f0f0' }}>
+                            style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 14px 8px 34px', cursor: 'pointer', borderTop: '1px solid #f1f5f9' }}>
                             <span style={{ fontSize: 10, color: '#888', width: 12 }}>{tOpen ? '▼' : '▶'}</span>
                             <span style={{ fontSize: 13, flex: 1, color: t.name === UNTYPED ? '#999' : '#333' }}>
                               {t.name} <span style={{ color: '#aaa', fontSize: 11 }}>({t.rows.length} ta)</span>
                             </span>
-                            <span style={{ fontFamily: 'monospace', fontWeight: 'bold', fontSize: 13, color: '#c62828', minWidth: 120, textAlign: 'right' }}>
+                            <span style={{ fontFamily: 'monospace', fontWeight: 'bold', fontSize: 13, color: '#dc2626', minWidth: 120, textAlign: 'right' }}>
                               {fmt(t.total)}
                             </span>
                           </div>
@@ -192,13 +192,13 @@ export default function ExpenseReport({ cashRows = [], bankRows = [], clickRows 
                                     <td style={{ padding: '5px 14px 5px 56px', color: '#666', whiteSpace: 'nowrap' }}>{r.date}</td>
                                     <td style={{ padding: '5px 8px', textAlign: 'center' }}>{CH_LBL[r._ch] || ''}</td>
                                     <td style={{ padding: '5px 8px', color: '#555' }}>{r.desc || '—'}</td>
-                                    <td style={{ padding: '5px 14px', textAlign: 'right', fontFamily: 'monospace', color: '#c62828', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
+                                    <td style={{ padding: '5px 14px', textAlign: 'right', fontFamily: 'monospace', color: '#dc2626', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
                                       {fmt(r._abs)}
                                     </td>
                                   </tr>
                                 ))}
                                 {t.rows.length > ROWS_MAX && (
-                                  <tr><td colSpan={4} style={{ padding: '6px 14px 6px 56px', fontSize: 11, color: '#e65100', background: '#fff8e1' }}>
+                                  <tr><td colSpan={4} style={{ padding: '6px 14px 6px 56px', fontSize: 11, color: '#d97706', background: '#fff8e1' }}>
                                     … yana {t.rows.length - ROWS_MAX} ta yozuv (yig'indi to'liq hisoblangan)
                                   </td></tr>
                                 )}

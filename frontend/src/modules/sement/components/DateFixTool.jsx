@@ -35,7 +35,7 @@ const SCOPES = [
   { v: 'both',    label: 'Ikkalasi' },
 ];
 
-export default function DateFixTool({ themeColor = '#003366' }) {
+export default function DateFixTool({ themeColor = '#0b5cad' }) {
   const { debtRows, advanceRows, fixRowDates } = useData();
   const [scope, setScope] = useState('both');
   const [from, setFrom]   = useState('');
@@ -81,7 +81,7 @@ export default function DateFixTool({ themeColor = '#003366' }) {
 
   return (
     <div style={box}>
-      <h3 style={{ marginTop: 0, color: '#e65100', fontSize: 15 }}>🛠 Sanani ommaviy to'g'rilash</h3>
+      <h3 style={{ marginTop: 0, color: '#d97706', fontSize: 15 }}>🛠 Sanani ommaviy to'g'rilash</h3>
       <p style={{ fontSize: 12.5, color: '#555', lineHeight: 1.7, marginTop: 0 }}>
         Import paytida sana xato qo'yilgan bo'lsa shu yerdan tuzatiladi.
         Bitta sanadagi <b>hamma</b> qarz/avans yozuvi yangi sanaga o'tadi.
@@ -116,7 +116,7 @@ export default function DateFixTool({ themeColor = '#003366' }) {
         <button onClick={apply} disabled={!total}
           style={{
             padding: '9px 20px', border: 'none', borderRadius: 5, fontWeight: 'bold', fontSize: 13,
-            color: '#fff', background: total ? '#e65100' : '#bbb',
+            color: '#fff', background: total ? '#d97706' : '#bbb',
             cursor: total ? 'pointer' : 'default',
           }}>
           To'g'rilash
@@ -126,7 +126,7 @@ export default function DateFixTool({ themeColor = '#003366' }) {
       {/* Jonli hisoblagich — bosishdan oldin nima o'zgarishini ko'rsatadi */}
       {validDate(from) && (
         <div style={{ marginTop: 12, fontSize: 12.5, lineHeight: 1.7,
-          color: total ? '#1b5e20' : '#b71c1c',
+          color: total ? '#166534' : '#b91c1c',
           background: total ? '#e8f5e9' : '#ffebee',
           border: `1px solid ${total ? '#a5d6a7' : '#ef9a9a'}`,
           padding: 10, borderRadius: 4 }}>
@@ -141,7 +141,7 @@ export default function DateFixTool({ themeColor = '#003366' }) {
       )}
 
       {msg && (
-        <div style={{ marginTop: 12, fontSize: 12.5, color: '#1b5e20', background: '#e8f5e9', border: '1px solid #a5d6a7', padding: 10, borderRadius: 4 }}>
+        <div style={{ marginTop: 12, fontSize: 12.5, color: '#166534', background: '#e8f5e9', border: '1px solid #a5d6a7', padding: 10, borderRadius: 4 }}>
           {msg}
         </div>
       )}

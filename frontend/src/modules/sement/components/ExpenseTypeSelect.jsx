@@ -22,7 +22,7 @@ export default function ExpenseTypeSelect({
   onChange,
   placeholder = 'Xarajat turi (masalan: moyka, taksi, remont...)',
   width = 260,
-  accentColor = '#c62828',
+  accentColor = '#dc2626',
 }) {
   const { cashRows = [], bankRows = [], clickRows = [] } = useData();
   const [open, setOpen] = useState(false);
@@ -51,7 +51,7 @@ export default function ExpenseTypeSelect({
 
   const inputStyle = {
     padding: '6px 10px', fontSize: 13, border: `1px solid ${accentColor}55`,
-    borderRadius: 4, fontFamily: 'Tahoma, sans-serif', width, boxSizing: 'border-box',
+    borderRadius: 4, fontFamily: 'inherit', width, boxSizing: 'border-box',
   };
 
   return (
@@ -79,7 +79,7 @@ export default function ExpenseTypeSelect({
                 onMouseDown={() => { onChange(t.name); setOpen(false); }}
                 style={{
                   padding: '6px 10px', cursor: 'pointer', fontSize: 13,
-                  borderBottom: '1px solid #f0f0f0', display: 'flex',
+                  borderBottom: '1px solid #f1f5f9', display: 'flex',
                   justifyContent: 'space-between', alignItems: 'center', gap: 10,
                 }}
                 onMouseEnter={e => e.currentTarget.style.background = '#fff5f5'}

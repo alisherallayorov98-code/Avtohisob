@@ -27,7 +27,7 @@ function PasswordCell({ workerId, onSave }) {
         placeholder="Yangi parol" autoFocus
         style={{ padding:'3px 6px', width:90, borderRadius:3, border:'1px solid #ccc', fontSize:12 }} />
       <button onClick={() => { if (val.trim()) { onSave(val.trim()); setEditing(false); } }}
-        style={{ padding:'3px 8px', cursor:'pointer', background:'#2e7d32', color:'#fff', border:'none', borderRadius:3, fontSize:12 }}>✓</button>
+        style={{ padding:'3px 8px', cursor:'pointer', background:'#15803d', color:'#fff', border:'none', borderRadius:3, fontSize:12 }}>✓</button>
       <button onClick={() => setEditing(false)}
         style={{ padding:'3px 8px', cursor:'pointer', background:'#ffcccc', border:'1px solid #c00', borderRadius:3, fontSize:12 }}>✕</button>
     </div>
@@ -62,7 +62,7 @@ function TariffCard({ tariff, onRename, onDelete, onAddPrice, onRemovePrice, the
   const fmt = (n) => Number(n || 0).toLocaleString('ru-RU').replace(/,/g, ' ');
 
   return (
-    <div style={{ background: '#fff', border: '2px solid #e0e0e0', borderRadius: 8, padding: 16, minWidth: 220, flex: '1 1 220px', maxWidth: 300 }}>
+    <div style={{ background: '#fff', border: '2px solid #e2e8f0', borderRadius: 8, padding: 16, minWidth: 220, flex: '1 1 220px', maxWidth: 300 }}>
       {/* Tarif nomi */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         {editName ? (
@@ -71,14 +71,14 @@ function TariffCard({ tariff, onRename, onDelete, onAddPrice, onRemovePrice, the
               onKeyDown={e => { if (e.key === 'Enter') { onRename(nameVal); setEditName(false); } if (e.key === 'Escape') setEditName(false); }}
               style={{ flex: 1, padding: '3px 6px', fontSize: 13, border: '1px solid #ccc', borderRadius: 3 }} />
             <button onClick={() => { onRename(nameVal); setEditName(false); }}
-              style={{ padding: '2px 8px', background: '#2e7d32', color: '#fff', border: 'none', borderRadius: 3, cursor: 'pointer', fontSize: 12 }}>✓</button>
+              style={{ padding: '2px 8px', background: '#15803d', color: '#fff', border: 'none', borderRadius: 3, cursor: 'pointer', fontSize: 12 }}>✓</button>
           </div>
         ) : (
           <span style={{ fontWeight: 'bold', fontSize: 15, color: themeColor, cursor: 'pointer' }} onClick={() => { setNameVal(tariff.name); setEditName(true); }}>
             {tariff.name} ✎
           </span>
         )}
-        <button onClick={onDelete} style={{ background: 'none', border: 'none', color: '#c62828', fontSize: 16, cursor: 'pointer', marginLeft: 4 }}>🗑</button>
+        <button onClick={onDelete} style={{ background: 'none', border: 'none', color: '#dc2626', fontSize: 16, cursor: 'pointer', marginLeft: 4 }}>🗑</button>
       </div>
 
       {/* Narxlar ro'yxati */}
@@ -86,9 +86,9 @@ function TariffCard({ tariff, onRename, onDelete, onAddPrice, onRemovePrice, the
         {tariff.prices.length === 0 && <div style={{ color: '#bbb', fontSize: 12, fontStyle: 'italic' }}>Narx yo'q</div>}
         {tariff.prices.map(p => (
           <div key={p} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 8px', marginBottom: 4, background: '#f5f5f5', borderRadius: 5 }}>
-            <span style={{ fontWeight: 'bold', fontFamily: 'monospace', color: '#1565c0', fontSize: 14 }}>{fmt(p)} so'm</span>
+            <span style={{ fontWeight: 'bold', fontFamily: 'monospace', color: '#0b5cad', fontSize: 14 }}>{fmt(p)} so'm</span>
             <button onClick={() => onRemovePrice(p)}
-              style={{ background: 'none', border: 'none', color: '#c62828', cursor: 'pointer', fontSize: 14, lineHeight: 1 }}>✕</button>
+              style={{ background: 'none', border: 'none', color: '#dc2626', cursor: 'pointer', fontSize: 14, lineHeight: 1 }}>✕</button>
           </div>
         ))}
       </div>
@@ -226,7 +226,7 @@ function ZayavkaBotSettings({ themeColor }) {
     <div style={{ maxWidth: 720 }}>
       {/* Yo'riqnoma */}
       <div style={{ background: '#e8f5e9', border: '1px solid #a5d6a7', borderRadius: 8, padding: 16, marginBottom: 20, fontSize: 13, lineHeight: 1.7 }}>
-        <strong style={{ color: '#1b5e20', fontSize: 14 }}>Zayavka Bot — qanday ishlaydi?</strong>
+        <strong style={{ color: '#166534', fontSize: 14 }}>Zayavka Bot — qanday ishlaydi?</strong>
         <ol style={{ margin: '8px 0 0 20px', padding: 0 }}>
           <li>BotFather'dan bot yarating → tokenini kiriting → <strong>Saqlang</strong></li>
           <li>Botni guruhga <strong>admin</strong> qilib qo'shing ({"Xabarlarni o'chirish"} huquqi bilan)</li>
@@ -243,7 +243,7 @@ function ZayavkaBotSettings({ themeColor }) {
       </div>
 
       {/* Token va Chat ID */}
-      <div style={{ background: '#fff', border: '1px solid #e0e0e0', borderRadius: 8, padding: 20, marginBottom: 16 }}>
+      <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 8, padding: 20, marginBottom: 16 }}>
         <h4 style={{ margin: '0 0 14px', color: themeColor }}>Bot sozlamalari</h4>
         <div style={{ display: 'grid', gap: 12 }}>
           <div>
@@ -282,7 +282,7 @@ function ZayavkaBotSettings({ themeColor }) {
           const link = `https://t.me/${botUser}?start=${inviteCode}`;
           return (
             <div style={{ marginTop: 18, background: '#e8f5e9', border: '1px solid #a5d6a7', borderRadius: 6, padding: 14 }}>
-              <div style={{ fontSize: 12, fontWeight: 'bold', color: '#1b5e20', marginBottom: 8 }}>
+              <div style={{ fontSize: 12, fontWeight: 'bold', color: '#166534', marginBottom: 8 }}>
                 Xodim uchun invite havola (shu link orqali kiradi)
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -327,7 +327,7 @@ function ZayavkaBotSettings({ themeColor }) {
                     setRegenLoading(false);
                   }}
                   disabled={regenLoading}
-                  style={{ fontSize: 11, background: 'none', border: '1px solid #ef9a9a', borderRadius: 3, padding: '3px 10px', cursor: 'pointer', color: '#c62828' }}>
+                  style={{ fontSize: 11, background: 'none', border: '1px solid #ef9a9a', borderRadius: 3, padding: '3px 10px', cursor: 'pointer', color: '#dc2626' }}>
                   Barcha xodimlarni chiqarish + yangi havola
                 </button>
               </div>
@@ -337,7 +337,7 @@ function ZayavkaBotSettings({ themeColor }) {
       </div>
 
       {/* Shablon */}
-      <div style={{ background: '#fff', border: '1px solid #e0e0e0', borderRadius: 8, padding: 20, marginBottom: 16 }}>
+      <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 8, padding: 20, marginBottom: 16 }}>
         <h4 style={{ margin: '0 0 4px', color: themeColor }}>Xabar shabloni</h4>
         <div style={{ fontSize: 12, color: '#888', marginBottom: 10 }}>Markdown qo'llashingiz mumkin (*qalin*, _kursiv_). {`{number}`} = tartib raqam. Har safar /zayavka bosganda maydonlar ketma-ket so'raladi.</div>
         <textarea
@@ -349,25 +349,25 @@ function ZayavkaBotSettings({ themeColor }) {
         <div style={{ marginTop: 8, fontSize: 12, color: '#666' }}>
           <strong>Shablon dagi maydonlar:</strong>{' '}
           {templateFields.length === 0
-            ? <span style={{ color: '#c62828' }}>Hech qanday maydon topilmadi. {`{sana}`} kabi yozing.</span>
-            : templateFields.map(f => <code key={f} style={{ marginRight: 6, background: '#f0f4ff', padding: '1px 5px', borderRadius: 3, color: '#1565c0' }}>{`{${f}}`}</code>)
+            ? <span style={{ color: '#dc2626' }}>Hech qanday maydon topilmadi. {`{sana}`} kabi yozing.</span>
+            : templateFields.map(f => <code key={f} style={{ marginRight: 6, background: '#f0f4ff', padding: '1px 5px', borderRadius: 3, color: '#0b5cad' }}>{`{${f}}`}</code>)
           }
         </div>
       </div>
 
       {/* Maydon sozlamalari */}
       {templateFields.length > 0 && (
-        <div style={{ background: '#fff', border: '1px solid #e0e0e0', borderRadius: 8, padding: 20, marginBottom: 16 }}>
+        <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 8, padding: 20, marginBottom: 16 }}>
           <h4 style={{ margin: '0 0 14px', color: themeColor }}>Maydon sozlamalari</h4>
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
               <thead>
                 <tr style={{ background: '#f5f5f5' }}>
-                  <th style={{ padding: '8px 10px', textAlign: 'left', borderBottom: '2px solid #e0e0e0', whiteSpace: 'nowrap' }}>Maydon</th>
-                  <th style={{ padding: '8px 10px', textAlign: 'left', borderBottom: '2px solid #e0e0e0' }}>Yorliq / Подпись (botda ko'rinadi)</th>
-                  <th style={{ padding: '8px 10px', textAlign: 'left', borderBottom: '2px solid #e0e0e0' }}>Tez tugmalar (vergul bilan)</th>
-                  <th style={{ padding: '8px 10px', textAlign: 'center', borderBottom: '2px solid #e0e0e0', whiteSpace: 'nowrap' }}>🤖 Auto</th>
-                  <th style={{ padding: '8px 10px', textAlign: 'center', borderBottom: '2px solid #e0e0e0', whiteSpace: 'nowrap' }}>Ixtiyoriy</th>
+                  <th style={{ padding: '8px 10px', textAlign: 'left', borderBottom: '2px solid #e2e8f0', whiteSpace: 'nowrap' }}>Maydon</th>
+                  <th style={{ padding: '8px 10px', textAlign: 'left', borderBottom: '2px solid #e2e8f0' }}>Yorliq / Подпись (botda ko'rinadi)</th>
+                  <th style={{ padding: '8px 10px', textAlign: 'left', borderBottom: '2px solid #e2e8f0' }}>Tez tugmalar (vergul bilan)</th>
+                  <th style={{ padding: '8px 10px', textAlign: 'center', borderBottom: '2px solid #e2e8f0', whiteSpace: 'nowrap' }}>🤖 Auto</th>
+                  <th style={{ padding: '8px 10px', textAlign: 'center', borderBottom: '2px solid #e2e8f0', whiteSpace: 'nowrap' }}>Ixtiyoriy</th>
                 </tr>
               </thead>
               <tbody>
@@ -375,9 +375,9 @@ function ZayavkaBotSettings({ themeColor }) {
                   const isAuto     = (form.autoFields || []).includes(field);
                   const isOptional = (form.optionalFields || []).includes(field);
                   return (
-                    <tr key={field} style={{ borderBottom: '1px solid #f0f0f0', background: isAuto ? '#fffde7' : (i % 2 === 0 ? '#fff' : '#fafafa') }}>
+                    <tr key={field} style={{ borderBottom: '1px solid #f1f5f9', background: isAuto ? '#fffde7' : (i % 2 === 0 ? '#fff' : '#fafafa') }}>
                       <td style={{ padding: '7px 10px' }}>
-                        <code style={{ background: '#f0f4ff', padding: '2px 6px', borderRadius: 3, color: '#1565c0', fontSize: 12 }}>{`{${field}}`}</code>
+                        <code style={{ background: '#f0f4ff', padding: '2px 6px', borderRadius: 3, color: '#0b5cad', fontSize: 12 }}>{`{${field}}`}</code>
                         {isAuto && <span style={{ marginLeft: 4, fontSize: 10, color: '#f57f17', fontWeight: 'bold' }}>AUTO</span>}
                       </td>
                       <td style={{ padding: '7px 10px' }}>
@@ -452,20 +452,20 @@ function ZayavkaBotSettings({ themeColor }) {
         </button>
       </div>
       {msg && (
-        <div style={{ background: msg.startsWith('✅') ? '#e8f5e9' : '#ffebee', border: `1px solid ${msg.startsWith('✅') ? '#a5d6a7' : '#ef9a9a'}`, borderRadius: 6, padding: '10px 14px', marginBottom: 16, fontWeight: 'bold', color: msg.startsWith('✅') ? '#1b5e20' : '#c62828' }}>
+        <div style={{ background: msg.startsWith('✅') ? '#e8f5e9' : '#ffebee', border: `1px solid ${msg.startsWith('✅') ? '#a5d6a7' : '#ef9a9a'}`, borderRadius: 6, padding: '10px 14px', marginBottom: 16, fontWeight: 'bold', color: msg.startsWith('✅') ? '#166534' : '#dc2626' }}>
           {msg}
         </div>
       )}
 
       {/* Zayavkalar tarixi */}
       {showLog && (
-        <div style={{ background: '#fff', border: '1px solid #e0e0e0', borderRadius: 8, padding: 20 }}>
+        <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 8, padding: 20 }}>
           <h4 style={{ margin: '0 0 12px', color: themeColor }}>Oxirgi 20 ta zayavka</h4>
           {log.length === 0 && <div style={{ color: '#999', fontSize: 13 }}>Hali zayavka yuborilmagan.</div>}
           {log.map((z, i) => (
-            <div key={i} style={{ borderBottom: '1px solid #f0f0f0', paddingBottom: 10, marginBottom: 10 }}>
+            <div key={i} style={{ borderBottom: '1px solid #f1f5f9', paddingBottom: 10, marginBottom: 10 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                <span style={{ fontWeight: 'bold', color: '#1565c0' }}>#{z.id} — {z.date}</span>
+                <span style={{ fontWeight: 'bold', color: '#0b5cad' }}>#{z.id} — {z.date}</span>
                 <span style={{ fontSize: 11, color: '#999' }}>{z.sentAt ? new Date(z.sentAt).toLocaleString('uz-UZ') : ''}</span>
               </div>
               <pre style={{ margin: 0, fontSize: 12, fontFamily: 'monospace', whiteSpace: 'pre-wrap', background: '#f5f5f5', padding: 8, borderRadius: 4, color: '#333' }}>{z.text}</pre>
@@ -547,7 +547,7 @@ function BrandTypeTable() {
         (<span style={{ color: '#ef6c00' }}>≈</span>) va tasdiqlangach shu yerga yoziladi.
       </p>
       {bosh > 0 && (
-        <div style={{ fontSize: 12, color: '#e65100', background: '#fff3e0', padding: '7px 10px', borderRadius: 4, marginBottom: 10 }}>
+        <div style={{ fontSize: 12, color: '#d97706', background: '#fff3e0', padding: '7px 10px', borderRadius: 4, marginBottom: 10 }}>
           ⚠️ {bosh} ta marka hali biriktirilmagan — quyida turini tanlang.
         </div>
       )}
@@ -570,7 +570,7 @@ function BrandTypeTable() {
                   <td style={cell}>
                     <select value={r.source === 'map' ? r.type : ''} onChange={e => setBrandType(r.brand, e.target.value)}
                       style={{ width: '100%', padding: '5px 8px', fontSize: 13, borderRadius: 4,
-                               border: `1px solid ${r.source === 'map' ? '#ccc' : '#e65100'}`,
+                               border: `1px solid ${r.source === 'map' ? '#ccc' : '#d97706'}`,
                                fontWeight: 'bold', color: r.source === 'map' ? '#4a148c' : '#999' }}>
                       <option value="">{r.type ? `≈ ${r.type} (taxmin)` : '— biriktirilmagan —'}</option>
                       {cementTypes.map(t => <option key={t} value={t}>{t}</option>)}
@@ -739,7 +739,7 @@ export default function Settings({ lang }) {
   const btn = { padding: '8px 16px', background: appSettings.themeColor, color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer', fontWeight: 'bold' };
 
   return (
-    <div style={{ fontFamily: 'Tahoma, sans-serif' }}>
+    <div style={{ fontFamily: 'inherit' }}>
       
       {/* TABS */}
       <div style={{ display: 'flex', gap: 10, borderBottom: '2px solid #eee', marginBottom: 20 }}>
@@ -805,7 +805,7 @@ export default function Settings({ lang }) {
       {tab === 'import' && (
         <div style={{ maxWidth: 760 }}>
           <div style={{ fontSize: 13, color: '#555', background: '#e3f2fd', border: '1px solid #bbdefb', padding: 12, borderRadius: 6, marginBottom: 16, lineHeight: 1.6 }}>
-            <strong style={{ color: '#1565c0' }}>MoySklad yoki boshqa joydan ma'lumot ko'chirish:</strong>
+            <strong style={{ color: '#0b5cad' }}>MoySklad yoki boshqa joydan ma'lumot ko'chirish:</strong>
             <ol style={{ margin: '6px 0 0 18px', padding: 0 }}>
               <li>Kerakli bo'lim shablonini yuklab oling.</li>
               <li>Excel'da ustunlarga ma'lumotni to'ldiring (sarlavha qatorini o'zgartirmang).</li>
@@ -834,7 +834,7 @@ export default function Settings({ lang }) {
 
           <ExcelImport
             title="💳 Qarzlar ro'yxatini import qilish"
-            color="#c62828"
+            color="#dc2626"
             sheetName="Qarzlar"
             templateName="qarzlar-shablon.xlsx"
             hint="Summa raqam bo'lishi kerak (masalan: 1500000). Manfiy summa (1C oborotkasi) ham qabul qilinadi — moduli olinadi. Sana ustunini Excelda sana formatida qoldiring. Mijoz bazada bo'lmasa avtomatik ochiladi."
@@ -891,7 +891,7 @@ export default function Settings({ lang }) {
               </label>
             </div>
 
-            <div style={{ fontSize: 12, color: '#b71c1c', background: '#ffebee', border: '1px solid #ef9a9a', padding: 10, borderRadius: 4, marginTop: 16 }}>
+            <div style={{ fontSize: 12, color: '#b91c1c', background: '#ffebee', border: '1px solid #ef9a9a', padding: 10, borderRadius: 4, marginTop: 16 }}>
               ⚠️ <strong>Diqqat:</strong> "Tiklash" hozirgi barcha ma'lumotni faylga almashtiradi.
               Faqat ishonchli zaxira fayli bilan ishlating.
             </div>
@@ -921,7 +921,7 @@ export default function Settings({ lang }) {
                       if (cementTypes.length <= 1) { alert("Kamida bitta tur bo'lishi kerak."); return; }
                       if (window.confirm(`"${t}" turini o'chirasizmi?`)) removeCementType(t);
                     }}
-                    style={{ background: 'none', border: 'none', color: '#c62828', fontSize: 18, cursor: 'pointer', lineHeight: 1 }}
+                    style={{ background: 'none', border: 'none', color: '#dc2626', fontSize: 18, cursor: 'pointer', lineHeight: 1 }}
                     title="O'chirish"
                   >✕</button>
                 </div>
@@ -980,7 +980,7 @@ export default function Settings({ lang }) {
         <>
         {/* ── SKLADLAR (OMBORLAR) BOSHQARUVI ──────────────────────────────── */}
         <div style={{ background: '#e8f5e9', border: '1px solid #a5d6a7', borderRadius: 8, padding: 16, marginBottom: 20 }}>
-          <h3 style={{ marginTop: 0, color: '#1b5e20' }}>🏬 Skladlar (omborlar)</h3>
+          <h3 style={{ marginTop: 0, color: '#166534' }}>🏬 Skladlar (omborlar)</h3>
           <p style={{ fontSize: 12, color: '#555', margin: '0 0 10px' }}>
             Har bir sklad alohida qoldiqqa ega. Xodimga sklad biriktirsangiz — u kirganda o'z skladi tanlangan bo'ladi.
           </p>
@@ -991,7 +991,7 @@ export default function Settings({ lang }) {
                   style={{ border: '1px solid #ddd', borderRadius: 4, padding: '4px 8px', fontSize: 13, width: 160 }} />
                 {warehouses.length > 1 && (
                   <button onClick={() => { if (window.confirm(`"${w.name}" skladini o'chirasizmi?\n\nEslatma: skladda sement qoldig'i bo'lsa o'chirilmaydi — avval qoldiqni nolga tushiring.`)) deleteWarehouse(w.id); }}
-                    style={{ background: '#ffebee', color: '#c62828', border: '1px solid #ef9a9a', borderRadius: 4, cursor: 'pointer', padding: '4px 8px', fontSize: 12 }}>✕</button>
+                    style={{ background: '#ffebee', color: '#dc2626', border: '1px solid #ef9a9a', borderRadius: 4, cursor: 'pointer', padding: '4px 8px', fontSize: 12 }}>✕</button>
                 )}
               </div>
             ))}
@@ -1000,7 +1000,7 @@ export default function Settings({ lang }) {
             <input value={newWh} onChange={e => setNewWh(e.target.value)} placeholder="Yangi sklad nomi (masalan: Chakana do'kon)"
               style={{ border: '1px solid #a5d6a7', borderRadius: 4, padding: '7px 10px', fontSize: 13, width: 280 }} />
             <button onClick={() => { if (newWh.trim()) { addWarehouse(newWh.trim()); setNewWh(''); } }}
-              style={{ background: '#2e7d32', color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer', padding: '7px 16px', fontWeight: 'bold' }}>
+              style={{ background: '#15803d', color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer', padding: '7px 16px', fontWeight: 'bold' }}>
               + Sklad qo'shish
             </button>
           </div>
@@ -1085,13 +1085,13 @@ export default function Settings({ lang }) {
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                             {w.telegramChatId
-                              ? <span style={{ fontSize: 11, background: '#e8f5e9', color: '#2e7d32', padding: '1px 6px', borderRadius: 10, border: '1px solid #a5d6a7' }}>✓ Ulangan</span>
-                              : <span style={{ fontSize: 11, background: '#fff3e0', color: '#e65100', padding: '1px 6px', borderRadius: 10, border: '1px solid #ffcc80' }}>Ulanmagan</span>
+                              ? <span style={{ fontSize: 11, background: '#e8f5e9', color: '#15803d', padding: '1px 6px', borderRadius: 10, border: '1px solid #a5d6a7' }}>✓ Ulangan</span>
+                              : <span style={{ fontSize: 11, background: '#fff3e0', color: '#d97706', padding: '1px 6px', borderRadius: 10, border: '1px solid #ffcc80' }}>Ulanmagan</span>
                             }
                           </div>
                           <button
                             onClick={() => { navigator.clipboard.writeText(`https://t.me/sementchiuzbot?start=${w.linkCode}`); alert('Havola nusxalandi!'); }}
-                            style={{ fontSize: 11, padding: '2px 8px', cursor: 'pointer', background: '#e3f2fd', border: '1px solid #90caf9', borderRadius: 4, color: '#0d47a1' }}>
+                            style={{ fontSize: 11, padding: '2px 8px', cursor: 'pointer', background: '#e3f2fd', border: '1px solid #90caf9', borderRadius: 4, color: '#0a4a8c' }}>
                             🔗 Havola nusxalash
                           </button>
                         </div>
@@ -1104,7 +1104,7 @@ export default function Settings({ lang }) {
                       )}
                     </td>
                     <td style={{ padding: 12 }}>
-                      <button onClick={() => { if(window.confirm("Rostdan ham o'chirasizmi?")) deleteWorker(w.id) }} style={{ background: '#ffebee', color: '#c62828', border: '1px solid #ef9a9a', borderRadius: 4, cursor: 'pointer', padding: '4px 8px' }}>
+                      <button onClick={() => { if(window.confirm("Rostdan ham o'chirasizmi?")) deleteWorker(w.id) }} style={{ background: '#ffebee', color: '#dc2626', border: '1px solid #ef9a9a', borderRadius: 4, cursor: 'pointer', padding: '4px 8px' }}>
                         O'chirish
                       </button>
                     </td>
@@ -1140,7 +1140,7 @@ export default function Settings({ lang }) {
 
             {/* Chek (sotuv cheki) uchun ma'lumotlar */}
             <div style={{ borderTop: '1px solid #eee', paddingTop: 14 }}>
-              <div style={{ fontSize: 13, fontWeight: 'bold', color: '#1565c0', marginBottom: 8 }}>🧾 Chekda chiqadigan korxona ma'lumotlari</div>
+              <div style={{ fontSize: 13, fontWeight: 'bold', color: '#0b5cad', marginBottom: 8 }}>🧾 Chekda chiqadigan korxona ma'lumotlari</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div>
                   <label style={{ fontSize: 12, color: '#555', marginBottom: 4, display: 'block' }}>Korxona telefoni (chek tepasida)</label>
@@ -1164,7 +1164,7 @@ export default function Settings({ lang }) {
             <div>
               <label style={{ fontSize: 13, fontWeight: 'bold', color: '#444', marginBottom: 6, display: 'block' }}>Telegram Bot</label>
               <div style={{ fontSize: 12, color: '#666', background: '#e3f2fd', padding: 10, borderRadius: 4, border: '1px solid #bbdefb' }}>
-                <strong style={{ color: '#1565c0' }}>Bot endi serverda (backend) boshqariladi.</strong>
+                <strong style={{ color: '#0b5cad' }}>Bot endi serverda (backend) boshqariladi.</strong>
                 <p style={{ margin: '6px 0' }}>
                   Xavfsizlik uchun bot tokeni brauzerda emas, balki serverda — <code>backend/.env</code> faylida saqlanadi.
                   Botni ulash uchun:
@@ -1182,8 +1182,8 @@ export default function Settings({ lang }) {
             <div>
               <label style={{ fontSize: 13, fontWeight: 'bold', color: '#444', marginBottom: 6, display: 'block' }}>📨 Mijozga xabar yuborish (Telegram / SMS)</label>
               <div style={{ fontSize: 12, color: '#666', background: '#f1f8e9', padding: 10, borderRadius: 4, border: '1px solid #c5e1a5' }}>
-                <p style={{ margin: '0 0 6px' }}><strong style={{ color: '#2e7d32' }}>📱 Telegram (bepul):</strong> Mijoz botingizga kirib <code>/ulash</code> yozadi va "📱 Raqamni ulashish" tugmasini bosadi. Shundan so'ng uning kartochkasida "Telegram ulangan ✓" chiqadi va siz kompyuterdan xabar yuborasiz.</p>
-                <p style={{ margin: '0 0 6px' }}><strong style={{ color: '#1565c0' }}>✉️ SMS (Eskiz.uz):</strong> <code>backend/.env</code> fayliga <code>ESKIZ_EMAIL</code>, <code>ESKIZ_PASSWORD</code> va <code>ESKIZ_FROM</code> (tasdiqlangan nom) yozing va backendni qayta ishga tushiring. SMS pullik — Eskiz balansingizdan yechiladi.</p>
+                <p style={{ margin: '0 0 6px' }}><strong style={{ color: '#15803d' }}>📱 Telegram (bepul):</strong> Mijoz botingizga kirib <code>/ulash</code> yozadi va "📱 Raqamni ulashish" tugmasini bosadi. Shundan so'ng uning kartochkasida "Telegram ulangan ✓" chiqadi va siz kompyuterdan xabar yuborasiz.</p>
+                <p style={{ margin: '0 0 6px' }}><strong style={{ color: '#0b5cad' }}>✉️ SMS (Eskiz.uz):</strong> <code>backend/.env</code> fayliga <code>ESKIZ_EMAIL</code>, <code>ESKIZ_PASSWORD</code> va <code>ESKIZ_FROM</code> (tasdiqlangan nom) yozing va backendni qayta ishga tushiring. SMS pullik — Eskiz balansingizdan yechiladi.</p>
                 <p style={{ margin: 0 }}><strong style={{ color: '#6a1b9a' }}>📞 Qo'ng'iroq:</strong> Mijoz telefoni yonidagi 📞 tugmasi (mobil/planshetda) dialerni ochadi.</p>
                 <p style={{ margin: '6px 0 0', fontStyle: 'italic' }}>Xabar yuborish: mijoz kartochkasi, "Sotish" yoki "Qarzlar" sahifasidagi ✉️ tugmasi orqali.</p>
               </div>
@@ -1228,12 +1228,12 @@ function OpeningBalances() {
     { key: 'cement', label: '📦 Sement',    cur: cementOpening, set: setCementOpening, field: 'tons',   unit: 'tn'   },
   ];
 
-  const inp = { padding: '7px 10px', fontSize: 13, border: '1px solid #ccc', borderRadius: 4, fontFamily: 'Tahoma, sans-serif' };
+  const inp = { padding: '7px 10px', fontSize: 13, border: '1px solid #ccc', borderRadius: 4, fontFamily: 'inherit' };
   const fmtN = (n) => Number(n || 0).toLocaleString('ru-RU').replace(/,/g, ' ');
 
   return (
     <div style={{ maxWidth: 720 }}>
-      <div style={{ background: '#fff3e0', border: '1px solid #ffcc80', borderRadius: 6, padding: 14, marginBottom: 18, fontSize: 13, lineHeight: 1.7, color: '#e65100' }}>
+      <div style={{ background: '#fff3e0', border: '1px solid #ffcc80', borderRadius: 6, padding: 14, marginBottom: 18, fontSize: 13, lineHeight: 1.7, color: '#d97706' }}>
         <b>Bu nima?</b><br />
         Dasturdan foydalanishni boshlagan paytda qo'lingizda bo'lgan pul va sement miqdori.
         Bu qiymatlar <b>hech qanday yozuvga bog'lanmagan</b> — savdo va kassa qatorlarini
@@ -1245,7 +1245,7 @@ function OpeningBalances() {
       </div>
 
       {saved && (
-        <div style={{ background: '#e8f5e9', color: '#2e7d32', border: '1px solid #a5d6a7', borderRadius: 6, padding: '9px 12px', marginBottom: 14, fontSize: 13 }}>
+        <div style={{ background: '#e8f5e9', color: '#15803d', border: '1px solid #a5d6a7', borderRadius: 6, padding: '9px 12px', marginBottom: 14, fontSize: 13 }}>
           ✅ {saved}
         </div>
       )}
@@ -1253,10 +1253,10 @@ function OpeningBalances() {
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
         <thead>
           <tr style={{ background: '#f5f7fa' }}>
-            <th style={{ padding: '9px 10px', textAlign: 'left', borderBottom: '2px solid #e0e0e0' }}>Bo'lim</th>
-            <th style={{ padding: '9px 10px', textAlign: 'right', borderBottom: '2px solid #e0e0e0', width: 170 }}>Boshlang'ich qiymat</th>
-            <th style={{ padding: '9px 10px', textAlign: 'left', borderBottom: '2px solid #e0e0e0', width: 150 }}>Sana (holatiga)</th>
-            <th style={{ padding: '9px 10px', borderBottom: '2px solid #e0e0e0', width: 90 }} />
+            <th style={{ padding: '9px 10px', textAlign: 'left', borderBottom: '2px solid #e2e8f0' }}>Bo'lim</th>
+            <th style={{ padding: '9px 10px', textAlign: 'right', borderBottom: '2px solid #e2e8f0', width: 170 }}>Boshlang'ich qiymat</th>
+            <th style={{ padding: '9px 10px', textAlign: 'left', borderBottom: '2px solid #e2e8f0', width: 150 }}>Sana (holatiga)</th>
+            <th style={{ padding: '9px 10px', borderBottom: '2px solid #e2e8f0', width: 90 }} />
           </tr>
         </thead>
         <tbody>
@@ -1304,7 +1304,7 @@ function OpeningRow({ row, inp, fmtN, onSaved }) {
       <td style={{ padding: '11px 10px', fontWeight: 'bold' }}>
         {label}
         {current !== 0 && (
-          <div style={{ fontSize: 11, color: '#e65100', fontWeight: 'normal', marginTop: 3 }}>
+          <div style={{ fontSize: 11, color: '#d97706', fontWeight: 'normal', marginTop: 3 }}>
             Hozir jamiga {fmtN(current)} {unit} qo'shmoqda
           </div>
         )}
@@ -1321,7 +1321,7 @@ function OpeningRow({ row, inp, fmtN, onSaved }) {
         <button onClick={save} disabled={!dirty}
           style={{
             padding: '6px 14px', border: 'none', borderRadius: 4, fontWeight: 'bold',
-            background: dirty ? '#2e7d32' : '#e0e0e0', color: dirty ? '#fff' : '#999',
+            background: dirty ? '#15803d' : '#e2e8f0', color: dirty ? '#fff' : '#999',
             cursor: dirty ? 'pointer' : 'default', fontSize: 12,
           }}>
           Saqlash

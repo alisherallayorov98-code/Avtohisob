@@ -48,9 +48,9 @@ function getStatus(amount, used) {
 }
 
 const STATUS_STYLE = {
-  full:    { bg: '#fff3e0', border: '#ff9800', color: '#e65100', label: { latn: "To'liq ishlatilgan", cyrl: 'Тўлиқ ишлатилган' } },
-  partial: { bg: '#e3f2fd', border: '#1976d2', color: '#1565c0', label: { latn: 'Qisman',             cyrl: 'Қисман'            } },
-  none:    { bg: '#fff',    border: '#4caf50', color: '#2e7d32', label: { latn: 'Tugamagan',           cyrl: 'Тугамаган'         } },
+  full:    { bg: '#fff3e0', border: '#ff9800', color: '#d97706', label: { latn: "To'liq ishlatilgan", cyrl: 'Тўлиқ ишлатилган' } },
+  partial: { bg: '#e3f2fd', border: '#1976d2', color: '#0b5cad', label: { latn: 'Qisman',             cyrl: 'Қисман'            } },
+  none:    { bg: '#fff',    border: '#4caf50', color: '#15803d', label: { latn: 'Tugamagan',           cyrl: 'Тугамаган'         } },
 };
 
 // ─── ASOSIY KOMPONENT ────────────────────────────────────────────────────────
@@ -111,13 +111,13 @@ export default function Advances({ lang }) {
 
   // ─── Render ─────────────────────────────────────────────────────────────────
   return (
-    <div style={{ fontFamily: 'Tahoma, Verdana, Arial, sans-serif', fontSize: 13 }}>
+    <div style={{ fontFamily: 'inherit', fontSize: 13 }}>
 
       {/* ── STATISTIKA PANELI ─────────────────────────────────────────────── */}
       <div style={{ display: 'flex', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
         <StatCard label={L.jamiAll[lang]}  value={fmt(totalAdvancesAll)}  color="#333"    bg="#f5f5f5" />
-        <StatCard label={L.jamiUsed[lang]} value={fmt(totalAdvancesUsed)} color="#e65100" bg="#fff3e0" />
-        <StatCard label={L.jamiLeft[lang]} value={fmt(totalAdvances)}     color="#2e7d32" bg="#e8f5e9" />
+        <StatCard label={L.jamiUsed[lang]} value={fmt(totalAdvancesUsed)} color="#d97706" bg="#fff3e0" />
+        <StatCard label={L.jamiLeft[lang]} value={fmt(totalAdvances)}     color="#15803d" bg="#e8f5e9" />
       </div>
 
       {/* Bu bo'lim — FAQAT KO'RISH (hisobot va tarix), xuddi Qarzlar kabi.
@@ -139,7 +139,7 @@ export default function Advances({ lang }) {
       </div>
 
       {/* ── SANA ORALIG'I FILTRI ──────────────────────────────────────────── */}
-      <DateRangeFilter value={range} onChange={setRange} color="#e65100" />
+      <DateRangeFilter value={range} onChange={setRange} color="#d97706" />
 
       {/* ── FILTER va QIDIRUV ─────────────────────────────────────────────── */}
       <div style={{ display: 'flex', gap: 8, marginBottom: 10, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -199,7 +199,7 @@ export default function Advances({ lang }) {
               const usages = row?.usages || [];
               return (
                 <>
-                  <div style={{ fontWeight: 'bold', fontSize: 15, marginBottom: 12, color: '#003366' }}>
+                  <div style={{ fontWeight: 'bold', fontSize: 15, marginBottom: 12, color: '#0b5cad' }}>
                     {L.tarix[lang]}: {row?.customer}
                   </div>
                   {usages.length === 0 ? (
@@ -207,7 +207,7 @@ export default function Advances({ lang }) {
                   ) : (
                     <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
                       <thead>
-                        <tr style={{ background: '#e65100', color: '#fff' }}>
+                        <tr style={{ background: '#d97706', color: '#fff' }}>
                           <th style={th}>#</th>
                           <th style={th}>{L.sana[lang]}</th>
                           <th style={{ ...th, textAlign: 'right' }}>{L.miqdor[lang]}</th>
@@ -221,7 +221,7 @@ export default function Advances({ lang }) {
                           <tr key={u.id} style={{ background: i % 2 === 0 ? '#f9f9f9' : '#fff' }}>
                             <td style={td}>{i + 1}</td>
                             <td style={td}>{u.date}</td>
-                            <td style={{ ...td, textAlign: 'right', color: '#e65100', fontWeight: 'bold' }}>{fmt(u.amount)}</td>
+                            <td style={{ ...td, textAlign: 'right', color: '#d97706', fontWeight: 'bold' }}>{fmt(u.amount)}</td>
                             {/* Sarf qaysi sotuvdan kelganini ko'rsatamiz — ilgari
                                 faqat "Sotuvga ishlatildi" degan umumiy izoh
                                 turardi va qaysi sotuv ekanini topib bo'lmasdi. */}
@@ -232,7 +232,7 @@ export default function Advances({ lang }) {
                         ))}
                         <tr style={{ background: '#fff3e0', fontWeight: 'bold' }}>
                           <td colSpan={2} style={td}>Jami ishlatildi:</td>
-                          <td style={{ ...td, textAlign: 'right', color: '#e65100' }}>{fmt(usages.reduce((s, u) => s + Number(u.amount || 0), 0))}</td>
+                          <td style={{ ...td, textAlign: 'right', color: '#d97706' }}>{fmt(usages.reduce((s, u) => s + Number(u.amount || 0), 0))}</td>
                           <td colSpan={3} style={td}></td>
                         </tr>
                       </tbody>
@@ -241,7 +241,7 @@ export default function Advances({ lang }) {
                   <div style={{ marginTop: 16, textAlign: 'right' }}>
                     <button
                       onClick={() => setHistory(null)}
-                      style={{ padding: '5px 20px', cursor: 'pointer', background: '#003366', color: '#fff', border: 'none', borderRadius: 3 }}
+                      style={{ padding: '5px 20px', cursor: 'pointer', background: '#0b5cad', color: '#fff', border: 'none', borderRadius: 3 }}
                     >
                       {L.yopish[lang]}
                     </button>
@@ -266,7 +266,7 @@ export default function Advances({ lang }) {
               <th>{L.mijoz[lang]}</th>
               <th style={{ textAlign: 'right', width: 120 }}>{L.avans[lang]}</th>
               <th style={{ textAlign: 'right', width: 110 }}>{L.ishlatildi[lang]}</th>
-              <th style={{ textAlign: 'right', width: 110, color: '#2e7d32' }}>{L.qoldi[lang]}</th>
+              <th style={{ textAlign: 'right', width: 110, color: '#15803d' }}>{L.qoldi[lang]}</th>
               <th style={{ width: 110 }}>{L.holat[lang]}</th>
               <th>{L.izoh[lang]}</th>
               <th style={{ width: 140 }}>Amal</th>
@@ -284,10 +284,10 @@ export default function Advances({ lang }) {
                   <td style={{ textAlign: 'center', color: '#888', fontSize: 11 }}>{i + 1}</td>
                   <td style={{ fontSize: 12 }}>{r.date}</td>
                   <td onClick={() => setCard(r.customer)} title="Mijoz ma'lumotlarini ochish"
-                    style={{ fontWeight: 'bold', color: '#003366', cursor: 'pointer', textDecoration: 'underline', textDecorationStyle: 'dotted' }}>{r.customer}</td>
+                    style={{ fontWeight: 'bold', color: '#0b5cad', cursor: 'pointer', textDecoration: 'underline', textDecorationStyle: 'dotted' }}>{r.customer}</td>
                   <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>{fmt(r.amount)}</td>
-                  <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#e65100', fontWeight: 'bold' }}>{fmt(r.used)}</td>
-                  <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#2e7d32', fontWeight: 'bold' }}>{fmt(remaining)}</td>
+                  <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#d97706', fontWeight: 'bold' }}>{fmt(r.used)}</td>
+                  <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#15803d', fontWeight: 'bold' }}>{fmt(remaining)}</td>
                   <td>
                     <span style={{
                       display: 'inline-block', padding: '2px 7px', fontSize: 11,
@@ -306,7 +306,7 @@ export default function Advances({ lang }) {
                       {(r.usages || []).length > 0 && (
                         <button
                           onClick={() => setHistory(r.id)}
-                          style={{ fontSize: 11, cursor: 'pointer', padding: '2px 7px', background: '#e3f2fd', border: '1px solid #1976d2', borderRadius: 3, color: '#1565c0' }}
+                          style={{ fontSize: 11, cursor: 'pointer', padding: '2px 7px', background: '#e3f2fd', border: '1px solid #1976d2', borderRadius: 3, color: '#0b5cad' }}
                         >
                           📋 {L.tarix[lang]}
                         </button>
@@ -326,8 +326,8 @@ export default function Advances({ lang }) {
             <tr style={{ background: '#ffff00', fontWeight: 'bold' }}>
               <td colSpan={3} style={{ paddingLeft: 8 }}>{L.jami[lang]}</td>
               <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>{fmt(filtered.reduce((s, r) => s + Number(r.amount), 0))}</td>
-              <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#e65100' }}>{fmt(filtered.reduce((s, r) => s + Number(r.used), 0))}</td>
-              <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#2e7d32' }}>{fmt(filtered.reduce((s, r) => s + Math.max(0, Number(r.amount) - Number(r.used)), 0))}</td>
+              <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#d97706' }}>{fmt(filtered.reduce((s, r) => s + Number(r.used), 0))}</td>
+              <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#15803d' }}>{fmt(filtered.reduce((s, r) => s + Math.max(0, Number(r.amount) - Number(r.used)), 0))}</td>
               <td colSpan={3}></td>
             </tr>
           </tbody>
@@ -363,9 +363,9 @@ const inp = {
 
 const filterBtn = (active) => ({
   padding: '3px 10px', cursor: 'pointer',
-  fontFamily: 'Tahoma, sans-serif', fontSize: 12,
+  fontFamily: 'inherit', fontSize: 12,
   border: active ? '2px inset #ffffff' : '2px outset #ffffff',
-  background: active ? '#003366' : '#f0f0f0',
+  background: active ? '#0b5cad' : '#f1f5f9',
   color: active ? '#fff' : '#333',
   fontWeight: active ? 'bold' : 'normal',
 });

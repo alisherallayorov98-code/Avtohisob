@@ -11,10 +11,10 @@ import DailyWork from './DailyWork';
 // qaysi biri bosilsa — o'sha bo'lim shu yerda (o'ngda) ochiladi.
 // (Bu bo'limlar endi asosiy chap menyuda alohida ko'rinmaydi.)
 const TABS = [
-  { key: 'cash',   latn: "Naqd pul qoldig'i", cyrl: "Нақд пул қолдиғи", color: '#1565c0', roles: ['admin', 'sotuvchi'] },
-  { key: 'bank',   latn: "Bank qoldig'i",     cyrl: "Банк қолдиғи",     color: '#0d47a1', roles: ['admin', 'sotuvchi'] },
+  { key: 'cash',   latn: "Naqd pul qoldig'i", cyrl: "Нақд пул қолдиғи", color: '#0b5cad', roles: ['admin', 'sotuvchi'] },
+  { key: 'bank',   latn: "Bank qoldig'i",     cyrl: "Банк қолдиғи",     color: '#0a4a8c', roles: ['admin', 'sotuvchi'] },
   { key: 'click',  latn: "Click qoldig'i",    cyrl: "Клик қолдиғи",     color: '#6a1b9a', roles: ['admin', 'sotuvchi'] },
-  { key: 'cement', latn: "Sement qoldig'i",   cyrl: "Цемент қолдиғи",   color: '#e65100', roles: ['admin', 'omborchi', 'sotuvchi'] },
+  { key: 'cement', latn: "Sement qoldig'i",   cyrl: "Цемент қолдиғи",   color: '#d97706', roles: ['admin', 'omborchi', 'sotuvchi'] },
   { key: 'daily',  latn: "Kunlik ish",        cyrl: "Кунлик иш",        color: '#00695c', roles: ['admin'] },
 ];
 
@@ -51,7 +51,7 @@ export default function UmumiyMalumot({ lang = 'latn' }) {
   }
 
   return (
-    <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start', fontFamily: 'Tahoma, Verdana, Arial, sans-serif' }}>
+    <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start', fontFamily: 'inherit' }}>
 
       {/* ── Chap ustun: bo'limlar ro'yxati ── */}
       <div style={{
@@ -69,7 +69,7 @@ export default function UmumiyMalumot({ lang = 'latn' }) {
               onClick={() => setActive(t.key)}
               style={{
                 display: 'block', width: '100%', textAlign: 'left', cursor: 'pointer',
-                padding: '10px 12px', fontSize: 13, fontFamily: 'Tahoma, sans-serif',
+                padding: '10px 12px', fontSize: 13, fontFamily: 'inherit',
                 background: on ? '#e8eef6' : '#fff',
                 borderLeft: `3px solid ${on ? t.color : 'transparent'}`,
                 borderBottom: '1px solid #f0f1f3', borderTop: 'none', borderRight: 'none',

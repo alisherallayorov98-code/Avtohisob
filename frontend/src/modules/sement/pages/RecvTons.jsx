@@ -473,7 +473,7 @@ export default function RecvTons({ lang }) {
         h2 { text-align:center; text-transform:uppercase; margin-bottom:4px; }
         table { width:100%; border-collapse:collapse; margin:8px 0; }
         th,td { border:1px solid #000; padding:4px 7px; font-size:11px; }
-        th { background:#f0f0f0; font-weight:bold; }
+        th { background:#f1f5f9; font-weight:bold; }
         .total-row { background:#ffff00; font-weight:bold; }
         .sign { display:flex; justify-content:space-between; margin-top:40px; }
         @media print { button { display:none; } }
@@ -510,12 +510,12 @@ export default function RecvTons({ lang }) {
         paddingTop:30, boxSizing:'border-box', overflowY:'auto',
       }} onClick={e => { if(e.target===e.currentTarget) setModalSource(null); }}>
         <div style={{
-          background:'#fff', border:'2px solid #003366',
+          background:'#fff', border:'2px solid #0b5cad',
           width:'95%', maxWidth:960, maxHeight:'90vh', overflowY:'auto',
           boxShadow:'4px 4px 16px rgba(0,0,0,0.4)',
         }}>
           {/* Header */}
-          <div style={{ background:'#003366', color:'#fff', padding:'8px 14px', display:'flex', justifyContent:'space-between', alignItems:'center' }}>
+          <div style={{ background:'#0b5cad', color:'#fff', padding:'8px 14px', display:'flex', justifyContent:'space-between', alignItems:'center' }}>
             <b style={{ fontSize:14 }}>{L.tarixi[lang]}: {modalSource}</b>
             <div style={{ display:'flex', gap:6 }}>
               <button onClick={handlePrint} style={{ ...btnS, background:'#006600', color:'#fff', fontWeight:'bold' }}>
@@ -540,7 +540,7 @@ export default function RecvTons({ lang }) {
             <p style={{ fontWeight:'bold', marginBottom:4 }}>Yetkazilgan sementlar:</p>
             <table style={{ width:'100%', borderCollapse:'collapse', marginBottom:12 }}>
               <thead>
-                <tr style={{ background:'#f0f0f0' }}>
+                <tr style={{ background:'#f1f5f9' }}>
                   <th style={thS}>#</th>
                   <th style={thS}>{L.sana[lang]}</th>
                   <th style={thS}>{L.marka[lang]}</th>
@@ -561,7 +561,7 @@ export default function RecvTons({ lang }) {
                     <tr key={r.id} style={{ background: i%2===0?'#fff':'#f5f5f5' }}>
                       <td style={tdS}>{i+1}</td>
                       <td style={tdS}>{r.date}</td>
-                      <td style={{ ...tdS, fontWeight:'bold', color:'#003366' }}>{r.brand||'—'}</td>
+                      <td style={{ ...tdS, fontWeight:'bold', color:'#0b5cad' }}>{r.brand||'—'}</td>
                       <td style={tdS}>{r.vehicleNo||'—'}</td>
                       <td style={{ ...tdS, fontSize:11 }}>{r.factoryTime||'—'}</td>
                       <td style={{ ...tdS, textAlign:'right', fontWeight:'bold', fontFamily:'monospace' }}>{fmtT(r.tons)}</td>
@@ -583,7 +583,7 @@ export default function RecvTons({ lang }) {
                 </tr>
                 {/* Tasdiqlanmagan yuklar aktdan tashqarida — lekin yashirilmaydi */}
                 {pendTons > 0 && (
-                  <tr style={{ background:'#fffde7', color:'#e65100' }}>
+                  <tr style={{ background:'#fffde7', color:'#d97706' }}>
                     <td colSpan={5} style={{ ...tdS, textAlign:'right' }}>
                       🟡 Tasdiqlanmagan (aktga kirmagan):
                     </td>
@@ -601,9 +601,9 @@ export default function RecvTons({ lang }) {
               <tbody>
                 <tr>
                   <td style={{ border:'1px solid #999', padding:'6px 14px', background:'#f0f8ff' }}>
-                    <b style={{ color:'#003366' }}>Jami olingan tonna:</b>
+                    <b style={{ color:'#0b5cad' }}>Jami olingan tonna:</b>
                   </td>
-                  <td style={{ border:'1px solid #999', padding:'6px 14px', background:'#f0f8ff', fontFamily:'monospace', fontWeight:'bold', color:'#003366' }}>
+                  <td style={{ border:'1px solid #999', padding:'6px 14px', background:'#f0f8ff', fontFamily:'monospace', fontWeight:'bold', color:'#0b5cad' }}>
                     {fmtT(totTons)} tn
                   </td>
                   <td style={{ border:'2px solid #006699', padding:'6px 14px', background:'#006699' }}>
@@ -705,10 +705,10 @@ export default function RecvTons({ lang }) {
                 {importRows.slice(0, PREVIEW_MAX).map((r, i) => (
                   <tr key={i} style={{ background: i%2===0?'#f0fff0':'#fff' }}>
                     <td style={{ textAlign:'center', color:'#888', fontSize:11 }}>{i+1}</td>
-                    <td style={{ fontWeight:'bold', color:'#003366', fontSize:11 }}>{r.source}</td>
+                    <td style={{ fontWeight:'bold', color:'#0b5cad', fontSize:11 }}>{r.source}</td>
                     <td style={{ color:'#006699' }}>{r.brand}</td>
                     <td style={{ fontSize:11 }}>{r.vehicleNo}</td>
-                    <td style={{ fontSize:11, fontWeight:'bold', color: r.contractNo ? '#00695c' : '#e65100' }}>
+                    <td style={{ fontSize:11, fontWeight:'bold', color: r.contractNo ? '#00695c' : '#d97706' }}>
                       {r.contractNo || '⚠ yo‘q'}
                     </td>
                     <td style={{ textAlign:'right', fontWeight:'bold', fontFamily:'monospace' }}>{fmtT(r.tons)}</td>
@@ -720,7 +720,7 @@ export default function RecvTons({ lang }) {
                 ))}
                 {importRows.length > PREVIEW_MAX && (
                   <tr>
-                    <td colSpan={10} style={{ textAlign:'center', fontSize:12, color:'#e65100', background:'#fff8e1', padding:'8px' }}>
+                    <td colSpan={10} style={{ textAlign:'center', fontSize:12, color:'#d97706', background:'#fff8e1', padding:'8px' }}>
                       … yana {importRows.length - PREVIEW_MAX} ta qator ko'rsatilmadi (hammasi import qilinadi)
                     </td>
                   </tr>
@@ -741,7 +741,7 @@ export default function RecvTons({ lang }) {
   };
 
   const inp = { padding:'3px 6px', fontFamily:'Tahoma, sans-serif', fontSize:12, border:'2px inset #ffffff' };
-  const btnS = { padding:'3px 12px', fontFamily:'Tahoma, sans-serif', fontSize:12, cursor:'pointer', border:'2px outset #ffffff', background:'#f0f0f0' };
+  const btnS = { padding:'3px 12px', fontFamily:'Tahoma, sans-serif', fontSize:12, cursor:'pointer', border:'2px outset #ffffff', background:'#f1f5f9' };
 
   return (
     <div style={{ fontFamily:'Tahoma, Verdana, Arial, sans-serif', fontSize:13 }}>
@@ -768,7 +768,7 @@ export default function RecvTons({ lang }) {
 
       {/* ── Qo'lda qo'shish formasi ── */}
       <details style={{ marginBottom:12 }}>
-        <summary style={{ cursor:'pointer', fontWeight:'bold', color:'#003366', padding:'4px 0', userSelect:'none' }}>
+        <summary style={{ cursor:'pointer', fontWeight:'bold', color:'#0b5cad', padding:'4px 0', userSelect:'none' }}>
           ✏️ Qo'lda qo'shish (kengaytirish uchun bosing)
         </summary>
         <form onSubmit={handleAdd} style={{ display:'flex', gap:5, marginTop:8, alignItems:'center', flexWrap:'wrap' }}>
@@ -794,7 +794,7 @@ export default function RecvTons({ lang }) {
           <input type="number" placeholder={L.tonna[lang]} value={form.tons} onChange={e=>setForm({...form,tons:e.target.value})} style={{ ...inp, width:90 }} required />
           <input type="number" placeholder={L.narx[lang]}  value={form.pricePerTon} onChange={e=>setForm({...form,pricePerTon:e.target.value})} style={{ ...inp, width:110 }} />
           {warehouses.length > 1 && (
-            <select value={form.warehouseId || myWh} onChange={e=>setForm({...form,warehouseId:e.target.value})} style={{ ...inp, fontWeight:'bold', color:'#1b5e20' }} title="Qaysi skladga">
+            <select value={form.warehouseId || myWh} onChange={e=>setForm({...form,warehouseId:e.target.value})} style={{ ...inp, fontWeight:'bold', color:'#166534' }} title="Qaysi skladga">
               {warehouses.map(w => <option key={w.id} value={w.id}>🏬 {w.name}</option>)}
             </select>
           )}
@@ -805,11 +805,11 @@ export default function RecvTons({ lang }) {
           <input placeholder={L.vaqt[lang]}   value={form.factoryTime} onChange={e=>setForm({...form,factoryTime:e.target.value})} style={{ ...inp, width:120 }} />
           <input placeholder={L.izoh[lang]}   value={form.izoh}       onChange={e=>setForm({...form,izoh:e.target.value})}       style={{ ...inp, width:130 }} />
           <select value={currentWorker} onChange={e=>setCurrentWorker(e.target.value)}
-            style={{ ...inp, color:currentWorker?'#003366':'#999', fontWeight:currentWorker?'bold':'normal' }}>
+            style={{ ...inp, color:currentWorker?'#0b5cad':'#999', fontWeight:currentWorker?'bold':'normal' }}>
             <option value="">— xodim —</option>
             {XODIMLAR.map(x=><option key={x} value={x}>{x}</option>)}
           </select>
-          <button type="submit" style={{ ...inp, border:'2px outset #ffffff', cursor:'pointer', background:'#003366', color:'#fff', fontWeight:'bold', padding:'3px 14px' }}>
+          <button type="submit" style={{ ...inp, border:'2px outset #ffffff', cursor:'pointer', background:'#0b5cad', color:'#fff', fontWeight:'bold', padding:'3px 14px' }}>
             {L.qoshish[lang]}
           </button>
         </form>
@@ -820,8 +820,8 @@ export default function RecvTons({ lang }) {
         <tbody>
           <tr>
             <td style={{ border:'1px solid #999', padding:'5px 14px', background:'#f0f8ff', textAlign:'center', minWidth:160 }}>
-              <div style={{ fontSize:11, fontWeight:'bold', color:'#003366' }}>{L.jami_ton[lang]}</div>
-              <div style={{ fontSize:15, fontWeight:'bold', color:'#003366', fontFamily:'monospace' }}>{fmtT(totalTons)} tn</div>
+              <div style={{ fontSize:11, fontWeight:'bold', color:'#0b5cad' }}>{L.jami_ton[lang]}</div>
+              <div style={{ fontSize:15, fontWeight:'bold', color:'#0b5cad', fontFamily:'monospace' }}>{fmtT(totalTons)} tn</div>
             </td>
             <td style={{ border:'1px solid #999', padding:'5px 14px', background:'#f0fff0', textAlign:'center', minWidth:180 }}>
               <div style={{ fontSize:11, fontWeight:'bold', color:'#006600' }}>{L.jami_summa[lang]}</div>
@@ -836,7 +836,7 @@ export default function RecvTons({ lang }) {
       </table>
 
       {/* ── Sana oralig'i filtri ── */}
-      <DateRangeFilter value={range} onChange={setRange} color="#003366" />
+      <DateRangeFilter value={range} onChange={setRange} color="#0b5cad" />
 
       {/* ── Filter paneli ── */}
       <table style={{ borderCollapse:'collapse', marginBottom:8 }}>
@@ -916,15 +916,15 @@ export default function RecvTons({ lang }) {
             xodim yozuvlarni belgilab o'chira olardi). */}
         {bulkOn && (
         <div style={{ display:'flex', alignItems:'center', gap:10, marginBottom:6, padding:'6px 10px', background:'#fff3e0', border:'1px solid #ffcc80', borderRadius:6 }}>
-          <span style={{ fontSize:12, color:'#e65100', fontWeight:'bold' }}>☑ Ommaviy o'chirish:</span>
+          <span style={{ fontSize:12, color:'#d97706', fontWeight:'bold' }}>☑ Ommaviy o'chirish:</span>
           {selected.size > 0 ? (
             <>
               <button onClick={handleBulkDelete}
-                style={{ fontSize:12, cursor:'pointer', background:'#c62828', color:'#fff', border:'none', borderRadius:4, padding:'4px 14px', fontWeight:'bold' }}>
+                style={{ fontSize:12, cursor:'pointer', background:'#dc2626', color:'#fff', border:'none', borderRadius:4, padding:'4px 14px', fontWeight:'bold' }}>
                 🗑 {selected.size} ta yozuvni o'chirish
               </button>
               <button onClick={() => setSelected(new Set())}
-                style={{ fontSize:11, cursor:'pointer', background:'#f0f0f0', border:'1px solid #ccc', borderRadius:4, padding:'3px 10px' }}>
+                style={{ fontSize:11, cursor:'pointer', background:'#f1f5f9', border:'1px solid #ccc', borderRadius:4, padding:'3px 10px' }}>
                 Bekor qilish
               </button>
             </>
@@ -977,13 +977,13 @@ export default function RecvTons({ lang }) {
                       </td>
                     )}
                     <td style={{ textAlign:'center', color:'#888', fontSize:11 }}>
-                      {r.pending ? <span title="Tekshirilmagan" style={{ color:'#e65100' }}>⚠</span> : filtered.length-absIdx}
+                      {r.pending ? <span title="Tekshirilmagan" style={{ color:'#d97706' }}>⚠</span> : filtered.length-absIdx}
                     </td>
                     <td style={{ fontSize:12 }}>{r.date}</td>
                     <td>
                       <button
                         onClick={() => setModalSource(r.source)}
-                        style={{ background:'none', border:'none', cursor:'pointer', color:'#003366', fontWeight:'bold', fontSize:12, padding:0, textDecoration:'underline' }}
+                        style={{ background:'none', border:'none', cursor:'pointer', color:'#0b5cad', fontWeight:'bold', fontSize:12, padding:0, textDecoration:'underline' }}
                       >
                         {r.source}
                       </button>
@@ -1003,20 +1003,20 @@ export default function RecvTons({ lang }) {
                     <td style={{ fontSize:12 }}>{r.paymentChannel||'—'}</td>
                     <td style={{ fontSize:11, color:'#555' }}>{r.cardName||'—'}</td>
                     <td style={{ fontSize:10, color:'#555' }}>{r.factoryTime||'—'}</td>
-                    <td style={{ fontSize:11, color:'#003366', fontWeight:r.worker?'bold':'normal' }}>{r.worker||'—'}</td>
+                    <td style={{ fontSize:11, color:'#0b5cad', fontWeight:r.worker?'bold':'normal' }}>{r.worker||'—'}</td>
                     <td style={{ whiteSpace:'nowrap' }}>
                       {r.pending && (
                         <button
                           onClick={() => openVerify(r)}
                           title="Tekshirib tasdiqlash"
-                          style={{ fontSize:11, cursor:'pointer', background:'#2e7d32', color:'#fff', border:'none', borderRadius:3, padding:'3px 8px', marginRight:4, fontWeight:'bold' }}
+                          style={{ fontSize:11, cursor:'pointer', background:'#15803d', color:'#fff', border:'none', borderRadius:3, padding:'3px 8px', marginRight:4, fontWeight:'bold' }}
                         >✓ Tekshirish</button>
                       )}
                       {!r.pending && skladSourceIds.has(r.id) && (
-                        <span title="Asosiy skladga (chakana) qo'shilgan" style={{ fontSize:11, color:'#2e7d32', fontWeight:'bold', marginRight:4 }}>📦✓</span>
+                        <span title="Asosiy skladga (chakana) qo'shilgan" style={{ fontSize:11, color:'#15803d', fontWeight:'bold', marginRight:4 }}>📦✓</span>
                       )}
                       {!r.pending && salesRows.some(s => s.recvId === r.id) && (
-                        <span title="Ulgurji sotilgan (birdan sotish)" style={{ fontSize:11, color:'#1565c0', fontWeight:'bold', marginRight:4 }}>🛒✓</span>
+                        <span title="Ulgurji sotilgan (birdan sotish)" style={{ fontSize:11, color:'#0b5cad', fontWeight:'bold', marginRight:4 }}>🛒✓</span>
                       )}
                       {/* Tasdiqlangan, lekin na sotilgan, na skladga o'tkazilgan
                           yuk — u ombor qoldig'ida turibdi. Ilgari bu holat
@@ -1028,7 +1028,7 @@ export default function RecvTons({ lang }) {
                       <button
                         onClick={() => setEditRecv({ ...r })}
                         title="Tahrirlash"
-                        style={{ fontSize:11, cursor:'pointer', background:'#1565c0', color:'#fff', border:'none', borderRadius:3, padding:'3px 7px', marginRight:4 }}
+                        style={{ fontSize:11, cursor:'pointer', background:'#0b5cad', color:'#fff', border:'none', borderRadius:3, padding:'3px 7px', marginRight:4 }}
                       >✏️</button>
                       {/* Uch nuqta → menyu → "O'chirish" → tasdiq.
                           Menyu PORTAL orqali chiziladi: jadval "overflow-x:auto"
@@ -1042,7 +1042,7 @@ export default function RecvTons({ lang }) {
                           setMenuId(r.id);
                         }}
                         title="Yana"
-                        style={{ ...moreBtn, background: menuId === r.id ? '#e0e0e0' : '#f5f5f5' }}
+                        style={{ ...moreBtn, background: menuId === r.id ? '#e2e8f0' : '#f5f5f5' }}
                       >⋮</button>
                     </td>
                   </tr>
@@ -1079,7 +1079,7 @@ export default function RecvTons({ lang }) {
               style={{
                 display:'block', width:'100%', textAlign:'left', cursor:'pointer',
                 padding:'9px 13px', fontSize:12.5, border:'none', whiteSpace:'nowrap',
-                background:'#fff', color:'#c62828', fontFamily:'Tahoma, sans-serif',
+                background:'#fff', color:'#dc2626', fontFamily:'Tahoma, sans-serif',
               }}
               onMouseEnter={e => { e.currentTarget.style.background = '#ffebee'; }}
               onMouseLeave={e => { e.currentTarget.style.background = '#fff'; }}
@@ -1118,7 +1118,7 @@ export default function RecvTons({ lang }) {
       {verifyRow && createPortal(
         <div onClick={closeVerify} style={{ position:'fixed', inset:0, background:'rgba(0,0,0,0.5)', zIndex:9000, display:'flex', alignItems:'flex-start', justifyContent:'center', padding:16, overflowY:'auto' }}>
           <div onClick={e => e.stopPropagation()} style={{ background:'#fff', borderRadius:8, width:'100%', maxWidth:480, marginTop:20, fontFamily:'Tahoma, sans-serif' }}>
-            <div style={{ background:'#e65100', color:'#fff', padding:'12px 16px', borderRadius:'8px 8px 0 0', fontWeight:'bold' }}>
+            <div style={{ background:'#d97706', color:'#fff', padding:'12px 16px', borderRadius:'8px 8px 0 0', fontWeight:'bold' }}>
               ✓ Yetkazmani tekshirib tasdiqlash
             </div>
             <div style={{ padding:16, display:'flex', flexDirection:'column', gap:10 }}>
@@ -1149,21 +1149,21 @@ export default function RecvTons({ lang }) {
               <Field label="Sement turi *">
                 <select value={verifyRow.cementType || ''}
                   onChange={e => setVerifyRow({ ...verifyRow, cementType: e.target.value, typeTouched: true })}
-                  style={{ ...vInp, borderColor: verifyRow.cementType ? '#ccc' : '#c62828', fontWeight: 'bold' }}>
+                  style={{ ...vInp, borderColor: verifyRow.cementType ? '#ccc' : '#dc2626', fontWeight: 'bold' }}>
                   <option value="">— tanlang —</option>
                   {cementTypes.map(t => <option key={t} value={t}>{t}</option>)}
                 </select>
                 {(() => {
                   const src = cementTypeOfBrand(verifyRow.brand);
                   if (!verifyRow.cementType) {
-                    return <div style={{ fontSize: 11, color: '#c62828', marginTop: 3 }}>
+                    return <div style={{ fontSize: 11, color: '#dc2626', marginTop: 3 }}>
                       ⚠️ "{verifyRow.brand || 'marka yo‘q'}" markasi hech qaysi turga biriktirilmagan — tanlang, keyingi safar avtomat qo'yiladi.
                     </div>;
                   }
                   if (verifyRow.typeTouched || src.type !== verifyRow.cementType) {
-                    return <div style={{ fontSize: 11, color: '#e65100', marginTop: 3 }}>✍️ Qo'lda tanlandi — tasdiqlansa shu marka uchun eslab qolinadi.</div>;
+                    return <div style={{ fontSize: 11, color: '#d97706', marginTop: 3 }}>✍️ Qo'lda tanlandi — tasdiqlansa shu marka uchun eslab qolinadi.</div>;
                   }
-                  return <div style={{ fontSize: 11, color: src.source === 'map' ? '#2e7d32' : '#ef6c00', marginTop: 3 }}>
+                  return <div style={{ fontSize: 11, color: src.source === 'map' ? '#15803d' : '#ef6c00', marginTop: 3 }}>
                     {src.source === 'map' ? '✓ Markadan avtomat' : '≈ Markadan taxmin qilindi — to‘g‘ri bo‘lsa tasdiqlang'} ({verifyRow.brand})
                   </div>;
                 })()}
@@ -1197,7 +1197,7 @@ export default function RecvTons({ lang }) {
                      qoldig'iga qo'shiladi. Ilgari bu yerda shunchaki
                      "faqat tasdiqlash yoziladi" deb turardi va xodim
                      tonna qayerga ketganini bilmasdi. */
-                  <div style={{ fontSize:12, color:'#e65100', background:'#fff3e0', border:'1px solid #ffcc80', borderRadius:6, padding:'8px 10px', lineHeight:1.6 }}>
+                  <div style={{ fontSize:12, color:'#d97706', background:'#fff3e0', border:'1px solid #ffcc80', borderRadius:6, padding:'8px 10px', lineHeight:1.6 }}>
                     Hech narsa taqsimlanmadi — <b>{fmtT(verifyRow.tons)} tn</b> to'liq
                     <b> "{whNameOf(verifyRow.warehouseId || myWh)}"</b> ombor qoldig'iga qo'shiladi.
                     <div style={{ fontSize:11, color:'#8d6e63', marginTop:3 }}>
@@ -1269,7 +1269,7 @@ export default function RecvTons({ lang }) {
                   const left = total - used;
                   return (
                     <div style={{ fontSize:12, padding:'5px 8px', borderRadius:4, background: Math.abs(left) < 0.001 ? '#e8f5e9' : left < 0 ? '#ffebee' : '#fff9c4', color: left < 0 ? '#c00' : '#555' }}>
-                      Jami: <b>{total} tn</b> · Taqsimlangan: <b>{used} tn</b> · Qoldi: <b style={{ color: left < 0 ? '#c00' : left < 0.001 ? '#2e7d32' : '#e65100' }}>{left.toFixed(3)} tn</b>
+                      Jami: <b>{total} tn</b> · Taqsimlangan: <b>{used} tn</b> · Qoldi: <b style={{ color: left < 0 ? '#c00' : left < 0.001 ? '#15803d' : '#d97706' }}>{left.toFixed(3)} tn</b>
                       {left > 0.001 && (
                         <div style={{ fontSize:11, color:'#8d6e63', marginTop:3 }}>
                           Taqsimlanmagan {left.toFixed(2)} tn → <b>"{whNameOf(verifyRow.warehouseId || myWh)}"</b> ombor qoldig'ida qoladi (hali sotilmagan).
@@ -1287,10 +1287,10 @@ export default function RecvTons({ lang }) {
 
               <div style={{ display:'flex', gap:8, marginTop:4 }}>
                 <button onClick={confirmVerify}
-                  style={{ flex:1, padding:'9px 0', background:'#2e7d32', color:'#fff', border:'none', borderRadius:6, fontWeight:'bold', cursor:'pointer' }}>
+                  style={{ flex:1, padding:'9px 0', background:'#15803d', color:'#fff', border:'none', borderRadius:6, fontWeight:'bold', cursor:'pointer' }}>
                   ✓ Tasdiqlash
                 </button>
-                <button onClick={closeVerify} style={{ padding:'9px 16px', background:'#f0f0f0', border:'1px solid #ccc', borderRadius:6, cursor:'pointer' }}>Bekor</button>
+                <button onClick={closeVerify} style={{ padding:'9px 16px', background:'#f1f5f9', border:'1px solid #ccc', borderRadius:6, cursor:'pointer' }}>Bekor</button>
               </div>
             </div>
           </div>
@@ -1310,15 +1310,15 @@ function CustBalance({ advance, debt, sum, channel, autoAvans }) {
   const fromAdv  = isCredit ? Math.min(advance, sum) : 0;
   const toDebt   = isCredit ? Math.max(0, sum - fromAdv) : 0;
   return (
-    <div style={{ fontSize:11, background:'#fff', border:'1px solid #e0e0e0', borderRadius:4, padding:'6px 8px' }}>
+    <div style={{ fontSize:11, background:'#fff', border:'1px solid #e2e8f0', borderRadius:4, padding:'6px 8px' }}>
       <div style={{ display:'flex', gap:12, flexWrap:'wrap', alignItems:'center' }}>
         <span style={{ color: advance > 0 ? '#00838f' : '#aaa', fontWeight: advance > 0 ? 'bold' : 'normal' }}>
           🅰️ Avans: {fmt(advance)} so'm
         </span>
-        <span style={{ color: debt > 0 ? '#c62828' : '#aaa', fontWeight: debt > 0 ? 'bold' : 'normal' }}>
+        <span style={{ color: debt > 0 ? '#dc2626' : '#aaa', fontWeight: debt > 0 ? 'bold' : 'normal' }}>
           ⚠️ Qarz: {fmt(debt)} so'm
         </span>
-        {advance <= 0 && debt <= 0 && <span style={{ color:'#2e7d32' }}>✓ Hisob toza</span>}
+        {advance <= 0 && debt <= 0 && <span style={{ color:'#15803d' }}>✓ Hisob toza</span>}
       </div>
       {autoAvans && channel === 'avans' && (
         <div style={{ color:'#00838f', marginTop:4 }}>
@@ -1328,11 +1328,11 @@ function CustBalance({ advance, debt, sum, channel, autoAvans }) {
       {isCredit && sum > 0 && (
         <div style={{ marginTop:4, color:'#555' }}>
           Avansdan yopiladi: <b style={{ color:'#00838f' }}>{fmt(fromAdv)}</b>
-          {' · '}Qarzga qoladi: <b style={{ color: toDebt > 0 ? '#c62828' : '#2e7d32' }}>{fmt(toDebt)}</b>
+          {' · '}Qarzga qoladi: <b style={{ color: toDebt > 0 ? '#dc2626' : '#15803d' }}>{fmt(toDebt)}</b>
         </div>
       )}
       {!isCredit && advance > 0 && (
-        <div style={{ color:'#e65100', marginTop:4 }}>
+        <div style={{ color:'#d97706', marginTop:4 }}>
           Diqqat: mijozning avansi bor. Pulni hozir olmayotgan bo'lsangiz, <b>"Avansdan"</b> tanlang.
         </div>
       )}
@@ -1373,18 +1373,18 @@ export function RecvEditModal({ row, warehouses, myWh, onSave, onClose, linkedSa
   return createPortal(
     <div onClick={onClose} style={{ position:'fixed', inset:0, background:'rgba(0,0,0,0.5)', zIndex:9100, display:'flex', alignItems:'flex-start', justifyContent:'center', padding:16, overflowY:'auto' }}>
       <div onClick={e => e.stopPropagation()} style={{ background:'#fff', borderRadius:8, width:'100%', maxWidth:520, marginTop:20, fontFamily:'Tahoma, sans-serif' }}>
-        <div style={{ background:'#1565c0', color:'#fff', padding:'12px 16px', borderRadius:'8px 8px 0 0', fontWeight:'bold', display:'flex', justifyContent:'space-between' }}>
+        <div style={{ background:'#0b5cad', color:'#fff', padding:'12px 16px', borderRadius:'8px 8px 0 0', fontWeight:'bold', display:'flex', justifyContent:'space-between' }}>
           <span>✏️ Yozuvni tahrirlash</span>
           <button onClick={onClose} style={{ background:'none', border:'none', color:'#fff', cursor:'pointer', fontSize:18, lineHeight:1 }}>✕</button>
         </div>
         <form onSubmit={handle} style={{ padding:16, display:'flex', flexDirection:'column', gap:10 }}>
           {!f.pending && (
-            <div style={{ fontSize:12, color:'#e65100', background:'#fff3e0', padding:8, borderRadius:4 }}>
+            <div style={{ fontSize:12, color:'#d97706', background:'#fff3e0', padding:8, borderRadius:4 }}>
               ⚠ Tasdiqlangan yozuv — tonnani o'zgartirish yetkazib beruvchi qarziga ta'sir qilmaydi (qo'lda tekshiring)
             </div>
           )}
           {/* ── Kirim (RecvRow) ma'lumotlari ── */}
-          <div style={{ fontWeight:'bold', fontSize:12, color:'#1565c0', borderBottom:'1px solid #e3f2fd', paddingBottom:4 }}>📦 Kirim ma'lumotlari</div>
+          <div style={{ fontWeight:'bold', fontSize:12, color:'#0b5cad', borderBottom:'1px solid #e3f2fd', paddingBottom:4 }}>📦 Kirim ma'lumotlari</div>
           <div style={{ display:'flex', gap:10 }}>
             <Field label="Zavod / Manba *">
               <input value={f.source||''} onChange={sv('source')} style={vInp} placeholder="Zavod nomi" required />
@@ -1451,7 +1451,7 @@ export function RecvEditModal({ row, warehouses, myWh, onSave, onClose, linkedSa
           {/* ── Sotuv (birdan sotish) ma'lumotlari — faqat bog'liq savdo bo'lsa ── */}
           {sf && (
             <>
-              <div style={{ fontWeight:'bold', fontSize:12, color:'#2e7d32', borderBottom:'1px solid #e8f5e9', paddingBottom:4, marginTop:4 }}>
+              <div style={{ fontWeight:'bold', fontSize:12, color:'#15803d', borderBottom:'1px solid #e8f5e9', paddingBottom:4, marginTop:4 }}>
                 🛒 Ulgurji sotuv ma'lumotlari
               </div>
               <div style={{ fontSize:11, color:'#555', background:'#f1f8e9', padding:'6px 10px', borderRadius:4 }}>
@@ -1484,7 +1484,7 @@ export function RecvEditModal({ row, warehouses, myWh, onSave, onClose, linkedSa
 
           <div style={{ display:'flex', gap:8, justifyContent:'flex-end', marginTop:4 }}>
             <button type="button" onClick={onClose} style={{ padding:'8px 20px', border:'1px solid #ccc', borderRadius:6, cursor:'pointer', background:'#f5f5f5' }}>Bekor</button>
-            <button type="submit" style={{ padding:'8px 28px', background:'#1565c0', color:'#fff', border:'none', borderRadius:6, cursor:'pointer', fontWeight:'bold', fontSize:14 }}>✓ Saqlash</button>
+            <button type="submit" style={{ padding:'8px 28px', background:'#0b5cad', color:'#fff', border:'none', borderRadius:6, cursor:'pointer', fontWeight:'bold', fontSize:14 }}>✓ Saqlash</button>
           </div>
         </form>
       </div>
@@ -1493,7 +1493,7 @@ export function RecvEditModal({ row, warehouses, myWh, onSave, onClose, linkedSa
   );
 }
 
-const thS = { border:'1px solid #999', padding:'5px 8px', background:'#f0f0f0', fontWeight:'bold', fontSize:12, textAlign:'left' };
+const thS = { border:'1px solid #999', padding:'5px 8px', background:'#f1f5f9', fontWeight:'bold', fontSize:12, textAlign:'left' };
 const tdS = { border:'1px solid #ccc', padding:'5px 8px', fontSize:12 };
 // "⋮" — neytral ko'rinish: bu tugma o'zi hech narsa o'chirmaydi, faqat menyu
 // ochadi. Qizil rang bermaymiz, aks holda yana "xavfli" tuyulardi.

@@ -90,10 +90,10 @@ export default function Reports() {
     { k: 'month', l: 'Shu oy' }, { k: 'lastmonth', l: "O'tgan oy" }, { k: 'year', l: 'Shu yil' }, { k: 'all', l: 'Hammasi' },
   ];
 
-  const inp = { padding: '5px 8px', fontSize: 13, border: '1px solid #ccc', borderRadius: 4, fontFamily: 'Tahoma, sans-serif' };
+  const inp = { padding: '5px 8px', fontSize: 13, border: '1px solid #ccc', borderRadius: 4, fontFamily: 'inherit' };
 
   return (
-    <div style={{ fontFamily: 'Tahoma, Verdana, Arial, sans-serif', fontSize: 13, paddingBottom: 40 }}>
+    <div style={{ fontFamily: 'inherit', fontSize: 13, paddingBottom: 40 }}>
 
       {/* ── DAVR TANLASH + EXCEL ──────────────────────────────────────────── */}
       <div style={{ background: '#f5f5f5', border: '1px solid #ddd', borderRadius: 8, padding: '12px 16px', marginBottom: 18 }}>
@@ -101,7 +101,7 @@ export default function Reports() {
           {presets.map(p => (
             <button key={p.k} onClick={() => setPresetRange(p.k)} style={{
               padding: '5px 12px', cursor: 'pointer', borderRadius: 4, fontSize: 12, fontWeight: 'bold',
-              border: '1px solid #1565c0', background: preset === p.k ? '#1565c0' : '#fff', color: preset === p.k ? '#fff' : '#1565c0',
+              border: '1px solid #0b5cad', background: preset === p.k ? '#0b5cad' : '#fff', color: preset === p.k ? '#fff' : '#0b5cad',
             }}>{p.l}</button>
           ))}
         </div>
@@ -112,7 +112,7 @@ export default function Reports() {
           <input type="date" value={to} min={from} max={todayISO()} onChange={e => { setPreset('custom'); setRange([from, e.target.value]); }} style={inp} />
           <button onClick={handleExcel} disabled={busy} style={{
             marginLeft: 'auto', padding: '8px 20px', cursor: busy ? 'wait' : 'pointer',
-            background: '#1b5e20', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 'bold', fontSize: 14, opacity: busy ? 0.7 : 1,
+            background: '#166534', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 'bold', fontSize: 14, opacity: busy ? 0.7 : 1,
           }}>
             {busy ? 'Tayyorlanmoqda...' : '⬇️ Excel hisobotni yuklab olish'}
           </button>
@@ -121,67 +121,67 @@ export default function Reports() {
 
       {/* ── KATTA KARTALAR ────────────────────────────────────────────────── */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14, marginBottom: 20 }}>
-        <Big title="Davr savdosi (summa)" value={fmt(report.sales.totalSum)} unit="so'm" color="#1565c0" bg="#e3f2fd" />
-        <Big title="Davr savdosi (tonna)" value={fmtT(report.sales.totalTons)} unit="tn" color="#1b5e20" bg="#e8f5e9" />
-        <Big title="Davr sof pul oqimi" value={fmt(report.periodNetCash)} unit="so'm" color={report.periodNetCash >= 0 ? '#2e7d32' : '#c62828'} bg={report.periodNetCash >= 0 ? '#e8f5e9' : '#ffebee'} />
-        <Big title="Sof kapital (o'z pulimiz)" value={fmt(netCapital)} unit="so'm" color={netCapital >= 0 ? '#1a237e' : '#c62828'} bg="#e8eaf6" />
+        <Big title="Davr savdosi (summa)" value={fmt(report.sales.totalSum)} unit="so'm" color="#0b5cad" bg="#e3f2fd" />
+        <Big title="Davr savdosi (tonna)" value={fmtT(report.sales.totalTons)} unit="tn" color="#166534" bg="#e8f5e9" />
+        <Big title="Davr sof pul oqimi" value={fmt(report.periodNetCash)} unit="so'm" color={report.periodNetCash >= 0 ? '#15803d' : '#dc2626'} bg={report.periodNetCash >= 0 ? '#e8f5e9' : '#ffebee'} />
+        <Big title="Sof kapital (o'z pulimiz)" value={fmt(netCapital)} unit="so'm" color={netCapital >= 0 ? '#1a237e' : '#dc2626'} bg="#e8eaf6" />
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(330px, 1fr))', gap: 18 }}>
         {/* Davr savdosi */}
-        <Section title="🛒 Davr savdosi (to'lov turi bo'yicha)" color="#1565c0">
+        <Section title="🛒 Davr savdosi (to'lov turi bo'yicha)" color="#0b5cad">
           <Row label="💵 Naqd savdo" val={report.sales.byChannel.naqd} />
           <Row label="🏦 Bank savdo" val={report.sales.byChannel.bank} />
           <Row label="💜 Click savdo" val={report.sales.byChannel.click} />
-          <Row label="⚠️ Nasiya (qarzga)" val={report.sales.byChannel.nasiya} color="#c62828" />
+          <Row label="⚠️ Nasiya (qarzga)" val={report.sales.byChannel.nasiya} color="#dc2626" />
           <Divider />
-          <Row label="Jami savdo" val={report.sales.totalSum} color="#1565c0" bold />
+          <Row label="Jami savdo" val={report.sales.totalSum} color="#0b5cad" bold />
         </Section>
 
         {/* Sement harakati */}
         <Section title="🏗 Sement harakati (davr)" color="#ef6c00">
           <Row label="Olingan sement" val={report.recv.totalTons} unit="tn" />
-          <Row label="Olingan summa (xarid)" val={report.recv.totalCost} color="#c62828" />
+          <Row label="Olingan summa (xarid)" val={report.recv.totalCost} color="#dc2626" />
           <Row label="Sotilgan sement" val={report.sales.totalTons} unit="tn" />
           <Divider />
           <Row label="Hozirgi sement qoldig'i" val={report.snapshot.cement} unit="tn" color="#ef6c00" bold />
         </Section>
 
         {/* Pul harakati */}
-        <Section title="🔄 Pul harakati (davr, qo'lda yozuvlar)" color="#2e7d32">
-          <Row label="Naqd kirim" val={report.finance.naqdIn} color="#2e7d32" />
-          <Row label="Naqd chiqim" val={report.finance.naqdOut} color="#c62828" />
-          <Row label="Bank kirim" val={report.finance.bankIn} color="#2e7d32" />
-          <Row label="Bank chiqim" val={report.finance.bankOut} color="#c62828" />
-          <Row label="Click kirim" val={report.finance.clickIn} color="#2e7d32" />
-          <Row label="Click chiqim" val={report.finance.clickOut} color="#c62828" />
+        <Section title="🔄 Pul harakati (davr, qo'lda yozuvlar)" color="#15803d">
+          <Row label="Naqd kirim" val={report.finance.naqdIn} color="#15803d" />
+          <Row label="Naqd chiqim" val={report.finance.naqdOut} color="#dc2626" />
+          <Row label="Bank kirim" val={report.finance.bankIn} color="#15803d" />
+          <Row label="Bank chiqim" val={report.finance.bankOut} color="#dc2626" />
+          <Row label="Click kirim" val={report.finance.clickIn} color="#15803d" />
+          <Row label="Click chiqim" val={report.finance.clickOut} color="#dc2626" />
         </Section>
 
         {/* Hozirgi holat */}
-        <Section title="📌 Hozirgi holat (joriy qoldiqlar)" color="#003366">
+        <Section title="📌 Hozirgi holat (joriy qoldiqlar)" color="#0b5cad">
           <Row label="Naqd kassa" val={report.snapshot.cash} bold />
           <Row label="Bank" val={report.snapshot.bank} bold />
           <Row label="Click" val={report.snapshot.click} bold />
           <Divider />
-          <Row label="Mijozlar bizga qarzi" val={report.snapshot.debts} color="#2e7d32" bold />
-          <Row label="Biz olgan avanslar" val={report.snapshot.advances} color="#c62828" bold />
+          <Row label="Mijozlar bizga qarzi" val={report.snapshot.debts} color="#15803d" bold />
+          <Row label="Biz olgan avanslar" val={report.snapshot.advances} color="#dc2626" bold />
         </Section>
 
         {/* Sof kapital / balans — "Hammasidan hisobot"dan birlashtirildi */}
         <Section title="💼 Sof kapital (o'z pulimiz)" color="#1a237e">
-          <Row label="Jami aktivlar" val={totalAssets} color="#2e7d32" bold />
+          <Row label="Jami aktivlar" val={totalAssets} color="#15803d" bold />
           <div style={{ paddingLeft: 12, fontSize: 12, color: '#777' }}>
             <Row label="· Kassa + bank + click" val={Number(totalCashBalance) + Number(totalBankBalance) + Number(totalClickBalance)} />
             <Row label="· Mijozlar bizga qarzi (debitor)" val={Number(totalDebts)} />
           </div>
-          <Row label="Jami majburiyatlar" val={totalLiabilities} color="#c62828" bold />
+          <Row label="Jami majburiyatlar" val={totalLiabilities} color="#dc2626" bold />
           <div style={{ paddingLeft: 12, fontSize: 12, color: '#777' }}>
             <Row label="· Biz olgan avanslar" val={Number(totalAdvances)} />
             <Row label="· Ishchilarga qarzimiz (shu oy)" val={totalWDebt} />
             <Row label="· Haydovchilarga qarzimiz" val={totalDriverDebtSum} />
           </div>
           <Divider />
-          <Row label="SOF KAPITAL = Aktiv − Majburiyat" val={netCapital} color={netCapital >= 0 ? '#1a237e' : '#c62828'} bold />
+          <Row label="SOF KAPITAL = Aktiv − Majburiyat" val={netCapital} color={netCapital >= 0 ? '#1a237e' : '#dc2626'} bold />
         </Section>
       </div>
 
@@ -228,7 +228,7 @@ function Big({ title, value, unit, color, bg }) {
 }
 function Section({ title, color, children }) {
   return (
-    <div style={{ border: '1px solid #e0e0e0', borderRadius: 6, overflow: 'hidden', background: '#fff' }}>
+    <div style={{ border: '1px solid #e2e8f0', borderRadius: 6, overflow: 'hidden', background: '#fff' }}>
       <div style={{ background: color, color: '#fff', padding: '9px 14px', fontWeight: 'bold', fontSize: 13 }}>{title}</div>
       <div style={{ padding: '4px 14px 12px' }}>{children}</div>
     </div>

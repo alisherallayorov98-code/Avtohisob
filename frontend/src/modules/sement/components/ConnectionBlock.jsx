@@ -12,7 +12,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { useEffect, useState } from 'react';
 
-export default function ConnectionBlock({ themeColor = '#003366', onLogout }) {
+export default function ConnectionBlock({ themeColor = '#0b5cad', onLogout }) {
   const [secs, setSecs] = useState(0);
   useEffect(() => {
     const t = setInterval(() => setSecs(s => s + 1), 1000);
@@ -23,7 +23,7 @@ export default function ConnectionBlock({ themeColor = '#003366', onLogout }) {
     <div style={{
       position: 'fixed', inset: 0, background: '#f4f5f7',
       display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20,
-      fontFamily: 'Tahoma, sans-serif',
+      fontFamily: 'inherit',
     }}>
       <div style={{
         background: '#fff', borderRadius: 8, maxWidth: 480, width: '100%',

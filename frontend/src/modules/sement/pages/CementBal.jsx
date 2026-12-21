@@ -60,7 +60,7 @@ function CementBal({ lang }) {
             {cementByWarehouse.map(w => (
               <div key={w.id} style={{ minWidth: 200, padding: '12px 16px', background: '#efebe9', borderLeft: '5px solid #5d4037', borderRadius: 6 }}>
                 <div style={{ fontSize: 12, color: '#666', marginBottom: 3 }}>{w.name}</div>
-                <div style={{ fontSize: 24, fontWeight: 'bold', color: w.balance >= 0 ? '#1b5e20' : '#c62828', fontFamily: 'monospace' }}>
+                <div style={{ fontSize: 24, fontWeight: 'bold', color: w.balance >= 0 ? '#166534' : '#dc2626', fontFamily: 'monospace' }}>
                   {fmt(w.balance)} <span style={{ fontSize: 12, color: '#888' }}>tn</span>
                 </div>
                 <div style={{ fontSize: 10, color: '#999', marginTop: 3 }}>

@@ -214,17 +214,17 @@ export default function DailyWork({ lang }) {
 
   const btnStyle = (active) => ({
     padding: '3px 10px',
-    fontFamily: 'Tahoma, sans-serif',
+    fontFamily: 'inherit',
     fontSize: 12,
     cursor: 'pointer',
     border: active ? '2px inset #ffffff' : '2px outset #ffffff',
-    background: active ? '#003366' : '#f0f0f0',
+    background: active ? '#0b5cad' : '#f1f5f9',
     color: active ? '#fff' : '#000',
     fontWeight: active ? 'bold' : 'normal',
   });
 
   return (
-    <div style={{ fontFamily: 'Tahoma, Verdana, Arial, sans-serif', fontSize: 13 }}>
+    <div style={{ fontFamily: 'inherit', fontSize: 13 }}>
 
       {/* ── Filter paneli ── */}
       <table style={{ marginBottom: 10, borderCollapse: 'collapse' }}>
@@ -241,10 +241,10 @@ export default function DailyWork({ lang }) {
                 onChange={e => { setFilterDate(e.target.value); setShowAll(false); }}
                 disabled={showAll}
                 style={{
-                  padding: '3px 6px', fontFamily: 'Tahoma, sans-serif',
+                  padding: '3px 6px', fontFamily: 'inherit',
                   fontSize: 12, width: 100,
                   border: '2px inset #ffffff',
-                  background: showAll ? '#e0e0e0' : '#fff',
+                  background: showAll ? '#e2e8f0' : '#fff',
                 }}
               />
             </td>
@@ -266,7 +266,7 @@ export default function DailyWork({ lang }) {
             </td>
 
             {/* Kim kiritdi (faol xodim) */}
-            <td style={{ paddingLeft: 10, paddingRight: 4, fontWeight: 'bold', fontSize: 12, color: '#003366', whiteSpace: 'nowrap' }}>
+            <td style={{ paddingLeft: 10, paddingRight: 4, fontWeight: 'bold', fontSize: 12, color: '#0b5cad', whiteSpace: 'nowrap' }}>
               Kim:
             </td>
             <td style={{ paddingRight: 8 }}>
@@ -274,12 +274,12 @@ export default function DailyWork({ lang }) {
                 value={currentWorker}
                 onChange={e => setCurrentWorker(e.target.value)}
                 style={{
-                  padding: '3px 5px', fontFamily: 'Tahoma, sans-serif',
+                  padding: '3px 5px', fontFamily: 'inherit',
                   fontSize: 12, border: '2px inset #ffffff',
                   background: currentWorker ? '#e8f0ff' : '#fff',
                   cursor: 'pointer',
                   fontWeight: currentWorker ? 'bold' : 'normal',
-                  color: currentWorker ? '#003366' : '#666',
+                  color: currentWorker ? '#0b5cad' : '#666',
                 }}
               >
                 <option value="">— xodim —</option>
@@ -300,7 +300,7 @@ export default function DailyWork({ lang }) {
                     value={filterWorker}
                     onChange={e => setFilterWorker(e.target.value)}
                     style={{
-                      padding: '3px 5px', fontFamily: 'Tahoma, sans-serif',
+                      padding: '3px 5px', fontFamily: 'inherit',
                       fontSize: 12, border: '2px inset #ffffff',
                       background: '#fff', cursor: 'pointer',
                     }}
@@ -391,7 +391,7 @@ export default function DailyWork({ lang }) {
                   <td style={{ color: meta.color || '#333', fontWeight: 'bold', fontSize: 12 }}>
                     {meta[lang] || r.type}
                   </td>
-                  <td style={{ fontSize: 12, color: '#003366', fontWeight: r.worker ? 'bold' : 'normal' }}>
+                  <td style={{ fontSize: 12, color: '#0b5cad', fontWeight: r.worker ? 'bold' : 'normal' }}>
                     {r.worker || '—'}
                   </td>
                   <td>{r.izoh || '—'}</td>
@@ -441,6 +441,6 @@ const sumCell = {
 
 const sumSep = {
   width: 8,
-  background: '#e0e0e0',
+  background: '#e2e8f0',
   border: '1px solid #ccc',
 };

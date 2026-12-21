@@ -152,18 +152,18 @@ export default function Customers() {
     XLSX.writeFile(wb, `mijozlar-${new Date().toISOString().slice(0, 10)}.xlsx`);
   };
 
-  const inp = { padding: '4px 7px', fontSize: 13, border: '1px solid #ccc', borderRadius: 3, fontFamily: 'Tahoma, sans-serif' };
+  const inp = { padding: '4px 7px', fontSize: 13, border: '1px solid #ccc', borderRadius: 3, fontFamily: 'inherit' };
 
   return (
-    <div style={{ fontFamily: 'Tahoma, Verdana, Arial, sans-serif', fontSize: 13 }}>
+    <div style={{ fontFamily: 'inherit', fontSize: 13 }}>
 
       {/* ── STATISTIKA PANELI ─────────────────────────────────────────────── */}
       <div style={{ display: 'flex', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
         <StatBox label="Jami mijozlar" value={customers.length}      unit="ta"       color="#283593" bg="#e8eaf6" />
-        <StatBox label="Umumiy xarid"  value={fmt(totalXaridAll)}    unit="so'm"     color="#1b5e20" bg="#e8f5e9" />
-        <StatBox label="Jami tonna"    value={fmtT(totalTonAll)}     unit="tn"       color="#0d47a1" bg="#e3f2fd" />
-        <StatBox label="Qarzdorlar"    value={withDebt}              unit="ta mijoz" color="#c62828" bg="#ffebee" onClick={() => setOnlyDebt(v => !v)} active={onlyDebt} />
-        <StatBox label="Umumiy qarz"   value={fmt(totalDebtAll)}     unit="so'm"     color="#c62828" bg="#ffebee" bold />
+        <StatBox label="Umumiy xarid"  value={fmt(totalXaridAll)}    unit="so'm"     color="#166534" bg="#e8f5e9" />
+        <StatBox label="Jami tonna"    value={fmtT(totalTonAll)}     unit="tn"       color="#0a4a8c" bg="#e3f2fd" />
+        <StatBox label="Qarzdorlar"    value={withDebt}              unit="ta mijoz" color="#dc2626" bg="#ffebee" onClick={() => setOnlyDebt(v => !v)} active={onlyDebt} />
+        <StatBox label="Umumiy qarz"   value={fmt(totalDebtAll)}     unit="so'm"     color="#dc2626" bg="#ffebee" bold />
         {totalAvansAll > 0 && <StatBox label="Qoldiq avans" value={fmt(totalAvansAll)} unit="so'm" color="#6a1b9a" bg="#f3e5f5" />}
       </div>
 
@@ -185,19 +185,19 @@ export default function Customers() {
         </select>
         <button onClick={() => setOnlyDebt(v => !v)} style={{
           padding: '5px 12px', cursor: 'pointer', borderRadius: 4, fontSize: 12, fontWeight: 'bold',
-          background: onlyDebt ? '#c62828' : '#fff', color: onlyDebt ? '#fff' : '#c62828', border: '1px solid #c62828',
+          background: onlyDebt ? '#dc2626' : '#fff', color: onlyDebt ? '#fff' : '#dc2626', border: '1px solid #dc2626',
         }}>
           {onlyDebt ? '✓ Faqat qarzdorlar' : 'Faqat qarzdorlar'}
         </button>
         <button onClick={() => setShowForm(v => !v)} style={{
           padding: '5px 18px', cursor: 'pointer',
-          background: showForm ? '#c62828' : '#283593',
+          background: showForm ? '#dc2626' : '#283593',
           color: '#fff', border: 'none', borderRadius: 4, fontWeight: 'bold', fontSize: 13,
         }}>
           {showForm ? '✕ Yopish' : '+ Yangi mijoz'}
         </button>
         <button onClick={exportExcel} style={{
-          padding: '5px 14px', cursor: 'pointer', background: '#1b5e20', color: '#fff',
+          padding: '5px 14px', cursor: 'pointer', background: '#166534', color: '#fff',
           border: 'none', borderRadius: 4, fontWeight: 'bold', fontSize: 12,
         }}>
           ⬇️ Excel
@@ -292,23 +292,23 @@ export default function Customers() {
                       </td>
                       <td>
                         {c.phone
-                          ? <a href={`tel:${c.phone}`} style={{ color: '#1565c0', textDecoration: 'none', fontWeight: 'bold', fontSize: 12 }}>📞 {c.phone}</a>
+                          ? <a href={`tel:${c.phone}`} style={{ color: '#0b5cad', textDecoration: 'none', fontWeight: 'bold', fontSize: 12 }}>📞 {c.phone}</a>
                           : <span style={{ color: '#bbb' }}>—</span>}
                       </td>
                       <td style={{ fontSize: 11, color: '#444' }}>{c.address || <span style={{ color: '#bbb' }}>—</span>}</td>
-                      <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold', color: '#1565c0', fontSize: 12 }}>
+                      <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold', color: '#0b5cad', fontSize: 12 }}>
                         {st.totalXarid > 0 ? fmt(st.totalXarid) : <span style={{ color: '#bbb' }}>—</span>}
                       </td>
-                      <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#1565c0', fontSize: 12 }}>
+                      <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#0b5cad', fontSize: 12 }}>
                         {st.totalTon > 0 ? `${fmtT(st.totalTon)}` : <span style={{ color: '#bbb' }}>—</span>}
                       </td>
                       <td style={{ textAlign: 'right' }}>
                         {st.qolganQarz > 0 ? (
-                          <span style={{ background: '#c62828', color: '#fff', padding: '2px 8px', borderRadius: 10, fontSize: 12, fontWeight: 'bold', fontFamily: 'monospace' }}>
+                          <span style={{ background: '#dc2626', color: '#fff', padding: '2px 8px', borderRadius: 10, fontSize: 12, fontWeight: 'bold', fontFamily: 'monospace' }}>
                             {fmt(st.qolganQarz)}
                           </span>
                         ) : st.totalQarz > 0 ? (
-                          <span style={{ color: '#2e7d32', fontSize: 12 }}>✓ To'landi</span>
+                          <span style={{ color: '#15803d', fontSize: 12 }}>✓ To'landi</span>
                         ) : (
                           <span style={{ color: '#bbb', fontSize: 11 }}>—</span>
                         )}
@@ -318,15 +318,15 @@ export default function Customers() {
                       </td>
                       {/* Sof balans: manfiy = qarzdor (qizil), musbat = oldindan to'lagan (yashil) */}
                       <td style={{ textAlign: 'right', fontFamily: 'monospace', fontSize: 12, fontWeight: 'bold',
-                                   color: st.balans < 0 ? '#c62828' : st.balans > 0 ? '#2e7d32' : '#bbb' }}>
+                                   color: st.balans < 0 ? '#dc2626' : st.balans > 0 ? '#15803d' : '#bbb' }}>
                         {st.balans === 0 ? '—' : `${st.balans > 0 ? '+' : '−'}${fmt(Math.abs(st.balans))}`}
                       </td>
                       <td style={{ fontSize: 11, color: '#777' }}>{dateOf(st.lastSaleAt)}</td>
                       <td style={{ textAlign: 'center' }}>
                         {c.telegramChatId
-                          ? <span title="Telegram ulangan" style={{ color: '#2e7d32', fontSize: 15 }}>✅</span>
+                          ? <span title="Telegram ulangan" style={{ color: '#15803d', fontSize: 15 }}>✅</span>
                           : <button onClick={() => copyLink(c)} title="Bot ssilkasini nusxalash"
-                              style={{ padding: '2px 6px', fontSize: 11, cursor: 'pointer', border: '1px solid #1565c0', borderRadius: 3, background: copiedId === c.id ? '#e8f5e9' : '#e3f2fd', color: copiedId === c.id ? '#2e7d32' : '#1565c0', fontWeight: 'bold' }}>
+                              style={{ padding: '2px 6px', fontSize: 11, cursor: 'pointer', border: '1px solid #0b5cad', borderRadius: 3, background: copiedId === c.id ? '#e8f5e9' : '#e3f2fd', color: copiedId === c.id ? '#15803d' : '#0b5cad', fontWeight: 'bold' }}>
                               {copiedId === c.id ? '✓' : '🔗'}
                             </button>
                         }
@@ -345,7 +345,7 @@ export default function Customers() {
                             <button
                               onClick={() => setMenuId(menuId === c.id ? null : c.id)}
                               title="Yana"
-                              style={{ ...moreBtn, background: menuId === c.id ? '#e0e0e0' : '#f5f5f5' }}
+                              style={{ ...moreBtn, background: menuId === c.id ? '#e2e8f0' : '#f5f5f5' }}
                             >⋮</button>
                             {menuId === c.id && (
                               <>
@@ -362,7 +362,7 @@ export default function Customers() {
                                     style={{
                                       display: 'block', width: '100%', textAlign: 'left', cursor: 'pointer',
                                       padding: '8px 12px', fontSize: 12.5, border: 'none',
-                                      background: '#fff', color: '#c62828', fontFamily: 'Tahoma, sans-serif',
+                                      background: '#fff', color: '#dc2626', fontFamily: 'inherit',
                                     }}
                                     onMouseEnter={e => { e.currentTarget.style.background = '#ffebee'; }}
                                     onMouseLeave={e => { e.currentTarget.style.background = '#fff'; }}
@@ -409,11 +409,11 @@ function StatBox({ label, value, unit, color, bg, bold, onClick, active }) {
 
 // ─── Stil konstantlari ──────────────────────────────────────────────────────
 const infoBtn  = { padding: '2px 7px', cursor: 'pointer', background: '#e8eaf6', border: '1px solid #3949ab', borderRadius: 3, color: '#283593', fontSize: 12 };
-const editBtn  = { padding: '2px 7px', cursor: 'pointer', background: '#e3f2fd', border: '1px solid #1976d2', borderRadius: 3, color: '#1565c0', fontSize: 12 };
-const greenBtn = { padding: '2px 7px', cursor: 'pointer', background: '#e8f5e9', border: '1px solid #4caf50', borderRadius: 3, color: '#2e7d32', fontSize: 12, fontWeight: 'bold' };
-const redBtn   = { padding: '2px 7px', cursor: 'pointer', background: '#ffebee', border: '1px solid #e53935', borderRadius: 3, color: '#c62828', fontSize: 12 };
+const editBtn  = { padding: '2px 7px', cursor: 'pointer', background: '#e3f2fd', border: '1px solid #1976d2', borderRadius: 3, color: '#0b5cad', fontSize: 12 };
+const greenBtn = { padding: '2px 7px', cursor: 'pointer', background: '#e8f5e9', border: '1px solid #4caf50', borderRadius: 3, color: '#15803d', fontSize: 12, fontWeight: 'bold' };
+const redBtn   = { padding: '2px 7px', cursor: 'pointer', background: '#ffebee', border: '1px solid #e53935', borderRadius: 3, color: '#dc2626', fontSize: 12 };
 // "⋮" — neytral ko'rinish: bu tugma o'zi hech narsa o'chirmaydi, faqat
 // menyu ochadi. Qizil rang bermaymiz, aks holda yana "xavfli" tuyulardi.
 const moreBtn  = { padding: '2px 7px', cursor: 'pointer', background: '#f5f5f5', border: '1px solid #bbb', borderRadius: 3, color: '#555', fontSize: 14, lineHeight: 1, fontWeight: 'bold' };
 const monBtnOn  = { padding: '2px 7px', cursor: 'pointer', background: '#fff3e0', border: '1px solid #ef6c00', borderRadius: 3, fontSize: 12 };
-const monBtnOff = { padding: '2px 7px', cursor: 'pointer', background: '#f0f0f0', border: '1px solid #ccc', borderRadius: 3, fontSize: 12, filter: 'grayscale(1)', opacity: 0.6 };
+const monBtnOff = { padding: '2px 7px', cursor: 'pointer', background: '#f1f5f9', border: '1px solid #ccc', borderRadius: 3, fontSize: 12, filter: 'grayscale(1)', opacity: 0.6 };

@@ -22,7 +22,7 @@ export default function WorkerSalary({ lang }) {
   const [activeTab, setActiveTab] = useState('workers'); // 'workers' | 'drivers'
 
   return (
-    <div style={{ fontFamily: 'Tahoma, Verdana, Arial, sans-serif', fontSize: 13 }}>
+    <div style={{ fontFamily: 'inherit', fontSize: 13 }}>
       {/* ── TAB TUGMALARI ─────────────────────────────────────────────────── */}
       <div style={{ display: 'flex', borderBottom: '2px solid #ccc', marginBottom: 16 }}>
         <button
@@ -150,7 +150,7 @@ Davom etamizmi?`
   useEffect(() => { setPage(1); }, [search, filterStatus]);
   const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  const inp = { padding: '4px 7px', fontSize: 12, border: '1px solid #ccc', borderRadius: 3, fontFamily: 'Tahoma, sans-serif' };
+  const inp = { padding: '4px 7px', fontSize: 12, border: '1px solid #ccc', borderRadius: 3, fontFamily: 'inherit' };
 
   return (
     <div>
@@ -158,9 +158,9 @@ Davom etamizmi?`
       <div style={{ display: 'flex', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
         <StatBox label="Xodimlar soni"     value={workers.length}         unit="ta"    color={ACC_W}     bg={BG_W} />
         <StatBox label="Jami oylik"        value={fmt(totalSalary)}       unit="so'm"  color="#333"      bg="#f5f5f5" />
-        <StatBox label="Bu oy to'landi"    value={fmt(totalPaidMonth)}    unit="so'm"  color="#2e7d32"   bg="#e8f5e9" />
-        <StatBox label="Bu oy qolgan"      value={fmt(totalQoldiMonth)}   unit="so'm"  color="#c62828"   bg="#ffebee" bold />
-        <StatBox label="Bugun to'landi"    value={fmt(todayPaid)}         unit="so'm"  color="#e65100"   bg="#fff3e0" />
+        <StatBox label="Bu oy to'landi"    value={fmt(totalPaidMonth)}    unit="so'm"  color="#15803d"   bg="#e8f5e9" />
+        <StatBox label="Bu oy qolgan"      value={fmt(totalQoldiMonth)}   unit="so'm"  color="#dc2626"   bg="#ffebee" bold />
+        <StatBox label="Bugun to'landi"    value={fmt(todayPaid)}         unit="so'm"  color="#d97706"   bg="#fff3e0" />
       </div>
 
       {/* Oy tanlash */}
@@ -196,7 +196,7 @@ Davom etamizmi?`
           rows={filtered}
         />
         <button onClick={() => setShowForm(v => !v)} style={{
-          padding: '5px 16px', cursor: 'pointer', background: showForm ? '#c62828' : ACC_W, color: '#fff', border: 'none', borderRadius: 4, fontWeight: 'bold', marginLeft: 'auto',
+          padding: '5px 16px', cursor: 'pointer', background: showForm ? '#dc2626' : ACC_W, color: '#fff', border: 'none', borderRadius: 4, fontWeight: 'bold', marginLeft: 'auto',
         }}>{showForm ? '✕ Yopish' : '+ Yangi xodim'}</button>
       </div>
 
@@ -222,8 +222,8 @@ Davom etamizmi?`
           <thead>
             <tr>
               <th style={{ width: 32 }}>#</th><th style={{ minWidth: 140 }}>Ism</th><th style={{ width: 120 }}>Lavozim</th><th style={{ width: 125 }}>Telefon</th>
-              <th style={{ textAlign: 'right', width: 120 }}>Oylik</th><th style={{ textAlign: 'right', width: 130, color: '#2e7d32' }}>Bu oy to'landi</th>
-              <th style={{ textAlign: 'right', width: 115, color: '#c62828' }}>Qolgan</th><th style={{ width: 185 }}>Amal</th>
+              <th style={{ textAlign: 'right', width: 120 }}>Oylik</th><th style={{ textAlign: 'right', width: 130, color: '#15803d' }}>Bu oy to'landi</th>
+              <th style={{ textAlign: 'right', width: 115, color: '#dc2626' }}>Qolgan</th><th style={{ width: 185 }}>Amal</th>
             </tr>
           </thead>
           <tbody>
@@ -250,19 +250,19 @@ Davom etamizmi?`
                     </>
                   ) : (
                     <>
-                      <td><button onClick={() => setModalWorker(w.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: ACC_W, fontWeight: 'bold', fontSize: 13, textDecoration: 'underline' }}>👷 {w.name}</button>{isPaid && <span style={{ marginLeft: 6, fontSize: 10, color: '#2e7d32', fontWeight: 'bold' }}>✓</span>}</td>
+                      <td><button onClick={() => setModalWorker(w.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: ACC_W, fontWeight: 'bold', fontSize: 13, textDecoration: 'underline' }}>👷 {w.name}</button>{isPaid && <span style={{ marginLeft: 6, fontSize: 10, color: '#15803d', fontWeight: 'bold' }}>✓</span>}</td>
                       <td style={{ fontSize: 12 }}>{w.position || '—'}</td>
-                      <td style={{ fontSize: 12 }}>{w.phone ? <a href={`tel:${w.phone}`} style={{ color: '#1565c0', textDecoration: 'none' }}>📞 {w.phone}</a> : '—'}</td>
+                      <td style={{ fontSize: 12 }}>{w.phone ? <a href={`tel:${w.phone}`} style={{ color: '#0b5cad', textDecoration: 'none' }}>📞 {w.phone}</a> : '—'}</td>
                       <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold' }}>{fmt(w.salary)}</td>
-                      <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#2e7d32', fontWeight: 'bold' }}>{fmt(monthPaid)}</td>
-                      <td style={{ textAlign: 'right' }}>{remaining > 0 ? <span style={{ background: '#c62828', color: '#fff', padding: '2px 8px', borderRadius: 10, fontFamily: 'monospace', fontSize: 12, fontWeight: 'bold' }}>{fmt(remaining)}</span> : <span style={{ color: '#2e7d32', fontSize: 12 }}>✓ To'liq</span>}</td>
+                      <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#15803d', fontWeight: 'bold' }}>{fmt(monthPaid)}</td>
+                      <td style={{ textAlign: 'right' }}>{remaining > 0 ? <span style={{ background: '#dc2626', color: '#fff', padding: '2px 8px', borderRadius: 10, fontFamily: 'monospace', fontSize: 12, fontWeight: 'bold' }}>{fmt(remaining)}</span> : <span style={{ color: '#15803d', fontSize: 12 }}>✓ To'liq</span>}</td>
                       <td>
                         {payForm.id === w.id ? (
                           <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
                             <input type="number" placeholder="Summa" value={payForm.amount} onChange={e => setPayForm({ ...payForm, amount: e.target.value })} style={{ ...inp, width: 80 }} autoFocus />
                             <input placeholder="Izoh" value={payForm.note} onChange={e => setPayForm({ ...payForm, note: e.target.value })} style={{ ...inp, width: 70 }} />
                             {[{v:'naqd',l:'💵'},{v:'bank',l:'🏦'},{v:'click',l:'📱'}].map(ch => (
-                              <button key={ch.v} type="button" onClick={() => setPayForm({...payForm, channel: ch.v})} title={ch.v} style={{ padding:'3px 7px', cursor:'pointer', border:`2px solid ${payForm.channel===ch.v?'#1565c0':'#ddd'}`, background:payForm.channel===ch.v?'#1565c0':'#f9f9f9', color:payForm.channel===ch.v?'#fff':'#333', borderRadius:3 }}>{ch.l}</button>
+                              <button key={ch.v} type="button" onClick={() => setPayForm({...payForm, channel: ch.v})} title={ch.v} style={{ padding:'3px 7px', cursor:'pointer', border:`2px solid ${payForm.channel===ch.v?'#0b5cad':'#ddd'}`, background:payForm.channel===ch.v?'#0b5cad':'#f9f9f9', color:payForm.channel===ch.v?'#fff':'#333', borderRadius:3 }}>{ch.l}</button>
                             ))}
                             <button onClick={() => handlePay(w.id)} style={greenBtn}>✓</button>
                             <button onClick={() => setPayForm({ id: null, amount: '', note: '', channel: 'naqd' })} style={redBtn}>✕</button>
@@ -283,8 +283,8 @@ Davom etamizmi?`
             <tr style={{ background: '#ffff00', fontWeight: 'bold' }}>
               <td colSpan={4} style={{ textAlign: 'right', paddingRight: 8 }}>JAMI</td>
               <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>{fmt(totalSalary)}</td>
-              <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#2e7d32' }}>{fmt(totalPaidMonth)}</td>
-              <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#c62828' }}>{fmt(totalQoldiMonth)}</td>
+              <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#15803d' }}>{fmt(totalPaidMonth)}</td>
+              <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#dc2626' }}>{fmt(totalQoldiMonth)}</td>
               <td></td>
             </tr>
           </tbody>
@@ -308,14 +308,14 @@ Davom etamizmi?`
               <div style={{ padding: '12px 16px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                   <p style={{ fontWeight: 'bold', fontSize: 13, color: ACC_W, margin: 0 }}>💳 To'lovlar tarixi ({pays.length} ta)</p>
-                  <span style={{ fontSize: 12, color: '#555' }}>{monthLabel}: <b style={{ color: '#2e7d32' }}>{fmt(monthPaidTotal)} so'm</b> / <span style={{ color: '#c62828' }}>Qoldi: {fmt(Math.max(0, Number(w?.salary||0) - monthPaidTotal))} so'm</span></span>
+                  <span style={{ fontSize: 12, color: '#555' }}>{monthLabel}: <b style={{ color: '#15803d' }}>{fmt(monthPaidTotal)} so'm</b> / <span style={{ color: '#dc2626' }}>Qoldi: {fmt(Math.max(0, Number(w?.salary||0) - monthPaidTotal))} so'm</span></span>
                 </div>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                   <thead><tr style={{ background: BG_W }}><th style={thS}>Sana</th><th style={{ ...thS, textAlign: 'right' }}>Miqdor</th><th style={thS}>Izoh</th><th style={{ ...thS, width: 34 }}></th></tr></thead>
                   <tbody>{pays.map(p => (
                     <tr key={p.id}>
                       <td style={tdS}>{p.date}</td>
-                      <td style={{ ...tdS, textAlign: 'right', fontWeight: 'bold', color: '#2e7d32' }}>{fmt(p.amount)}</td>
+                      <td style={{ ...tdS, textAlign: 'right', fontWeight: 'bold', color: '#15803d' }}>{fmt(p.amount)}</td>
                       <td style={tdS}>{p.note||'—'}</td>
                       <td style={{ ...tdS, textAlign: 'center' }}>
                         <button
@@ -323,7 +323,7 @@ Davom etamizmi?`
                           onClick={() => {
                             if (window.confirm(`${fmt(p.amount)} so'm to'lov bekor qilinsinmi?\nKassaga qaytariladi.`)) deleteSalaryPayment(p.id);
                           }}
-                          style={{ background: 'none', border: 'none', color: '#c62828', cursor: 'pointer', fontSize: 13, padding: 0 }}
+                          style={{ background: 'none', border: 'none', color: '#dc2626', cursor: 'pointer', fontSize: 13, padding: 0 }}
                         >✕</button>
                       </td>
                     </tr>
@@ -400,15 +400,15 @@ function DriversTab() {
   const filtered = drivers.filter(d => !search || d.name.toLowerCase().includes(search.toLowerCase()) || (d.carNumber||'').toLowerCase().includes(search.toLowerCase()));
   useEffect(() => { setPage2(1); }, [search]);
   const paged2 = filtered.slice((page2 - 1) * PAGE_SIZE2, page2 * PAGE_SIZE2);
-  const inp = { padding: '4px 7px', fontSize: 13, border: '1px solid #ccc', borderRadius: 3, fontFamily: 'Tahoma, sans-serif' };
+  const inp = { padding: '4px 7px', fontSize: 13, border: '1px solid #ccc', borderRadius: 3, fontFamily: 'inherit' };
 
   return (
     <div>
       {/* Statistika */}
       <div style={{ display: 'flex', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
         <StatBox label="Jami haydovchilar" value={drivers.length} unit="ta" color={ACC_D} bg={BG_D} />
-        <StatBox label="Jami qatnovlar"    value={totalQatnov}    unit="ta" color="#1565c0" bg="#e3f2fd" />
-        <StatBox label="Haydovchilardan qarzimiz" value={fmt(totalBalance)} unit="so'm" color="#c62828" bg="#ffebee" bold />
+        <StatBox label="Jami qatnovlar"    value={totalQatnov}    unit="ta" color="#0b5cad" bg="#e3f2fd" />
+        <StatBox label="Haydovchilardan qarzimiz" value={fmt(totalBalance)} unit="so'm" color="#dc2626" bg="#ffebee" bold />
       </div>
 
       {/* Filter */}
@@ -429,7 +429,7 @@ function DriversTab() {
           ]}
           rows={filtered}
         />
-        <button onClick={() => setShowForm(v => !v)} style={{ padding: '5px 16px', cursor: 'pointer', background: showForm ? '#c62828' : ACC_D, color: '#fff', border: 'none', borderRadius: 4, fontWeight: 'bold', marginLeft: 'auto' }}>
+        <button onClick={() => setShowForm(v => !v)} style={{ padding: '5px 16px', cursor: 'pointer', background: showForm ? '#dc2626' : ACC_D, color: '#fff', border: 'none', borderRadius: 4, fontWeight: 'bold', marginLeft: 'auto' }}>
           {showForm ? '✕ Yopish' : '+ Yangi haydovchi'}
         </button>
       </div>
@@ -451,7 +451,7 @@ function DriversTab() {
           <thead>
             <tr>
               <th style={{ width: 35 }}>#</th><th>Ism</th><th style={{ width: 130 }}>Mashina raqami</th><th style={{ width: 130 }}>Telefon</th>
-              <th style={{ textAlign: 'center', width: 100 }}>Qatnovlar</th><th style={{ textAlign: 'right', width: 140, color: '#c62828' }}>Qarzimiz</th><th style={{ width: 80 }}>Bot</th><th style={{ width: 130 }}>Amal</th>
+              <th style={{ textAlign: 'center', width: 100 }}>Qatnovlar</th><th style={{ textAlign: 'right', width: 140, color: '#dc2626' }}>Qarzimiz</th><th style={{ width: 80 }}>Bot</th><th style={{ width: 130 }}>Amal</th>
             </tr>
           </thead>
           <tbody>
@@ -474,17 +474,17 @@ function DriversTab() {
                     <>
                       <td><button onClick={() => setModalDriver(d.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: ACC_D, fontWeight: 'bold', fontSize: 14, textDecoration: 'underline' }}>🚚 {d.name}</button></td>
                       <td style={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 'bold' }}>{d.carNumber || '—'}</td>
-                      <td style={{ fontSize: 12 }}>{d.phone ? <a href={`tel:${d.phone}`} style={{ color: '#1565c0', textDecoration: 'none' }}>📞 {d.phone}</a> : '—'}</td>
+                      <td style={{ fontSize: 12 }}>{d.phone ? <a href={`tel:${d.phone}`} style={{ color: '#0b5cad', textDecoration: 'none' }}>📞 {d.phone}</a> : '—'}</td>
                       <td style={{ textAlign: 'center', fontWeight: 'bold' }}>{st.count} ta</td>
-                      <td style={{ textAlign: 'right', fontWeight: 'bold', color: st.balance > 0 ? '#c62828' : '#2e7d32', fontSize: 14, fontFamily: 'monospace' }}>{st.balance > 0 ? fmt(st.balance) : '✓ Yo\'q'}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 'bold', color: st.balance > 0 ? '#dc2626' : '#15803d', fontSize: 14, fontFamily: 'monospace' }}>{st.balance > 0 ? fmt(st.balance) : '✓ Yo\'q'}</td>
                       <td style={{ textAlign: 'center' }}>
                         {d.telegramChatId ? (
-                          <span title="Telegram ulangan" style={{ color: '#2e7d32', fontWeight: 'bold', fontSize: 13 }}>✓ Ulangan</span>
+                          <span title="Telegram ulangan" style={{ color: '#15803d', fontWeight: 'bold', fontSize: 13 }}>✓ Ulangan</span>
                         ) : botUsername ? (
                           <div style={{ display: 'flex', flexDirection: 'column', gap: 2, alignItems: 'center' }}>
                             <button onClick={() => copyLink(d.id)}
                               title={`Ssilkani nusxalash: t.me/${botUsername}?start=driver_${d.id}`}
-                              style={{ padding: '3px 8px', background: copiedId === d.id ? '#2e7d32' : '#0288d1', color: '#fff', border: 'none', borderRadius: 3, cursor: 'pointer', fontSize: 11, fontWeight: 'bold' }}>
+                              style={{ padding: '3px 8px', background: copiedId === d.id ? '#15803d' : '#0288d1', color: '#fff', border: 'none', borderRadius: 3, cursor: 'pointer', fontSize: 11, fontWeight: 'bold' }}>
                               {copiedId === d.id ? '✓ Nusxalandi' : '🔗 Ssilka'}
                             </button>
                           </div>
@@ -526,18 +526,18 @@ function DriversTab() {
                   <div style={{ fontWeight: 'bold', fontSize: 15 }}>{fmt(st.earnings)}</div>
                 </div>
                 <div style={{ flex: 1, padding: '12px', textAlign: 'center', borderRight: '1px solid #d7ccc8' }}>
-                  <div style={{ fontSize: 11, color: '#2e7d32' }}>To'landi</div>
-                  <div style={{ fontWeight: 'bold', fontSize: 15, color: '#2e7d32' }}>{fmt(st.paid)}</div>
+                  <div style={{ fontSize: 11, color: '#15803d' }}>To'landi</div>
+                  <div style={{ fontWeight: 'bold', fontSize: 15, color: '#15803d' }}>{fmt(st.paid)}</div>
                 </div>
                 <div style={{ flex: 1, padding: '12px', textAlign: 'center' }}>
-                  <div style={{ fontSize: 11, color: st.balance > 0 ? '#c62828' : '#2e7d32' }}>Qarzimiz</div>
-                  <div style={{ fontWeight: 'bold', fontSize: 15, color: st.balance > 0 ? '#c62828' : '#2e7d32' }}>{st.balance > 0 ? fmt(st.balance) : '✓ Yo\'q'}</div>
+                  <div style={{ fontSize: 11, color: st.balance > 0 ? '#dc2626' : '#15803d' }}>Qarzimiz</div>
+                  <div style={{ fontWeight: 'bold', fontSize: 15, color: st.balance > 0 ? '#dc2626' : '#15803d' }}>{st.balance > 0 ? fmt(st.balance) : '✓ Yo\'q'}</div>
                 </div>
               </div>
               <div style={{ padding: '16px 20px' }}>
                 <div style={{ display: 'flex', gap: 10, marginBottom: 12 }}>
                   <button onClick={() => setTripForm({ ...tripForm, isPayment: false })} style={{ flex: 1, padding: 8, cursor: 'pointer', border: tripForm.isPayment ? '1px solid #ccc' : `2px solid ${ACC_D}`, background: tripForm.isPayment ? '#fff' : ACC_D, color: tripForm.isPayment ? '#555' : '#fff', fontWeight: 'bold', borderRadius: 4 }}>🚛 Yangi qatnov (ish)</button>
-                  <button onClick={() => setTripForm({ ...tripForm, isPayment: true, destination: 'To\'lov' })} style={{ flex: 1, padding: 8, cursor: 'pointer', border: !tripForm.isPayment ? '1px solid #ccc' : `2px solid #2e7d32`, background: !tripForm.isPayment ? '#fff' : '#2e7d32', color: !tripForm.isPayment ? '#555' : '#fff', fontWeight: 'bold', borderRadius: 4 }}>💸 Pul berish</button>
+                  <button onClick={() => setTripForm({ ...tripForm, isPayment: true, destination: 'To\'lov' })} style={{ flex: 1, padding: 8, cursor: 'pointer', border: !tripForm.isPayment ? '1px solid #ccc' : `2px solid #15803d`, background: !tripForm.isPayment ? '#fff' : '#15803d', color: !tripForm.isPayment ? '#555' : '#fff', fontWeight: 'bold', borderRadius: 4 }}>💸 Pul berish</button>
                 </div>
                 <form onSubmit={handleAddTrip} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 16, alignItems: 'center' }}>
                   {!tripForm.isPayment && <input placeholder="Qayerga" value={tripForm.destination} onChange={e => setTripForm({...tripForm, destination: e.target.value})} style={{ ...inp, flex: 1, minWidth: 120 }} required />}
@@ -548,9 +548,9 @@ function DriversTab() {
                     { v: 'naqd', l: '💵' }, { v: 'bank', l: '🏦' }, { v: 'click', l: '📱' },
                   ].map(ch => (
                     <button key={ch.v} type="button" title={ch.v} onClick={() => setTripForm({ ...tripForm, channel: ch.v })}
-                      style={{ padding: '5px 9px', cursor: 'pointer', borderRadius: 3, border: `2px solid ${tripForm.channel === ch.v ? '#2e7d32' : '#ddd'}`, background: tripForm.channel === ch.v ? '#2e7d32' : '#f9f9f9', color: tripForm.channel === ch.v ? '#fff' : '#333' }}>{ch.l}</button>
+                      style={{ padding: '5px 9px', cursor: 'pointer', borderRadius: 3, border: `2px solid ${tripForm.channel === ch.v ? '#15803d' : '#ddd'}`, background: tripForm.channel === ch.v ? '#15803d' : '#f9f9f9', color: tripForm.channel === ch.v ? '#fff' : '#333' }}>{ch.l}</button>
                   ))}
-                  <button type="submit" style={{ padding: '0 16px', background: tripForm.isPayment ? '#2e7d32' : ACC_D, color: '#fff', border: 'none', borderRadius: 3, cursor: 'pointer', fontWeight: 'bold' }}>✓ Saqlash</button>
+                  <button type="submit" style={{ padding: '0 16px', background: tripForm.isPayment ? '#15803d' : ACC_D, color: '#fff', border: 'none', borderRadius: 3, cursor: 'pointer', fontWeight: 'bold' }}>✓ Saqlash</button>
                 </form>
                 <p style={{ fontWeight: 'bold', fontSize: 13, marginBottom: 8 }}>Tarix</p>
                 {trips.length === 0 ? <p style={{ color: '#aaa', fontStyle: 'italic', fontSize: 12 }}>Tarix bo'sh.</p> : (
@@ -562,8 +562,8 @@ function DriversTab() {
                           <td style={tdS}>{t.date}</td>
                           <td style={{ ...tdS, fontWeight: t.isPayment ? 'normal' : 'bold' }}>{t.isPayment ? `💸 To'lov${t.channel ? ' (' + ({naqd:'Naqd',bank:'Bank',click:'Click'}[t.channel] || t.channel) + ')' : ''}` : `🚛 ${t.destination}`}</td>
                           <td style={tdS}>{t.note || '—'}</td>
-                          <td style={{ ...tdS, textAlign: 'right', fontWeight: 'bold', color: t.isPayment ? '#2e7d32' : '#333' }}>{t.isPayment ? '-' : '+'}{fmt(t.price)}</td>
-                          <td style={{ textAlign: 'center' }}><button onClick={() => { if(window.confirm("O'chirasizmi?")) deleteDriverTrip(t.id); }} style={{ cursor: 'pointer', background: 'none', border: 'none', color: '#c62828' }}>✕</button></td>
+                          <td style={{ ...tdS, textAlign: 'right', fontWeight: 'bold', color: t.isPayment ? '#15803d' : '#333' }}>{t.isPayment ? '-' : '+'}{fmt(t.price)}</td>
+                          <td style={{ textAlign: 'center' }}><button onClick={() => { if(window.confirm("O'chirasizmi?")) deleteDriverTrip(t.id); }} style={{ cursor: 'pointer', background: 'none', border: 'none', color: '#dc2626' }}>✕</button></td>
                         </tr>
                       ))}
                     </tbody>
@@ -592,7 +592,7 @@ function StatBox({ label, value, unit, color, bg, bold }) {
 const thS = { border: '1px solid #ccc', padding: '6px 8px', fontWeight: 'bold', fontSize: 11, textAlign: 'left' };
 const tdS = { border: '1px solid #eee', padding: '6px 8px', fontSize: 12 };
 const infoBtn = { padding: '3px 8px', cursor: 'pointer', background: '#fff', borderRadius: 3, fontSize: 12, border: '1px solid #ccc' };
-const editBtn = { padding: '3px 8px', cursor: 'pointer', background: '#e3f2fd', border: '1px solid #1976d2', borderRadius: 3, color: '#1565c0', fontSize: 12 };
-const greenBtn= { padding: '3px 8px', cursor: 'pointer', background: '#e8f5e9', border: '1px solid #4caf50', borderRadius: 3, color: '#2e7d32', fontSize: 12, fontWeight: 'bold' };
-const redBtn  = { padding: '3px 8px', cursor: 'pointer', background: '#ffebee', border: '1px solid #e53935', borderRadius: 3, color: '#c62828', fontSize: 12 };
+const editBtn = { padding: '3px 8px', cursor: 'pointer', background: '#e3f2fd', border: '1px solid #1976d2', borderRadius: 3, color: '#0b5cad', fontSize: 12 };
+const greenBtn= { padding: '3px 8px', cursor: 'pointer', background: '#e8f5e9', border: '1px solid #4caf50', borderRadius: 3, color: '#15803d', fontSize: 12, fontWeight: 'bold' };
+const redBtn  = { padding: '3px 8px', cursor: 'pointer', background: '#ffebee', border: '1px solid #e53935', borderRadius: 3, color: '#dc2626', fontSize: 12 };
 const payBtn  = { padding: '3px 8px', cursor: 'pointer', background: '#fff8e1', border: '1px solid #f9a825', borderRadius: 3, color: '#f57f17', fontSize: 12, fontWeight: 'bold' };

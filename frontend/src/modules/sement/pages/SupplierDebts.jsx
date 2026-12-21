@@ -74,13 +74,13 @@ export default function SupplierDebts() {
   const paged = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
-    <div style={{ fontFamily: 'Tahoma, Verdana, Arial, sans-serif', fontSize: 13, paddingBottom: 30 }}>
+    <div style={{ fontFamily: 'inherit', fontSize: 13, paddingBottom: 30 }}>
 
       {/* ── STATISTIKA ──────────────────────────────────────────────────────── */}
       <div style={{ display: 'flex', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
         <StatCard label="Jami olingan (summa)" value={fmt(totalSupplierReceived)} color="#00695c" bg="#e0f2f1" />
-        <StatCard label="Jami to'langan"        value={fmt(totalSupplierPaid)}    color="#2e7d32" bg="#e8f5e9" />
-        <StatCard label="Qoldiq qarzimiz"       value={fmt(totalSupplierDebt)}     color="#c62828" bg="#ffebee" />
+        <StatCard label="Jami to'langan"        value={fmt(totalSupplierPaid)}    color="#15803d" bg="#e8f5e9" />
+        <StatCard label="Qoldiq qarzimiz"       value={fmt(totalSupplierDebt)}     color="#dc2626" bg="#ffebee" />
       </div>
 
       {/* ── ZAVODGA TO'LOV QILISH ───────────────────────────────────────────── */}
@@ -98,7 +98,7 @@ export default function SupplierDebts() {
           required
         />
         {pay.supplier && (
-          <span style={{ fontSize: 12, color: remOf > 0 ? '#c62828' : '#2e7d32', fontWeight: 'bold' }}>
+          <span style={{ fontSize: 12, color: remOf > 0 ? '#dc2626' : '#15803d', fontWeight: 'bold' }}>
             Qarzimiz: {fmt(remOf)} so'm
           </span>
         )}
@@ -109,8 +109,8 @@ export default function SupplierDebts() {
           style={{ ...inp, width: 160, border: `1px solid ${ACCENT}` }}
         />
         {[
-          { v: 'naqd', label: '💵 Naqd', color: '#1565c0' },
-          { v: 'bank', label: '🏦 Bank', color: '#2e7d32' },
+          { v: 'naqd', label: '💵 Naqd', color: '#0b5cad' },
+          { v: 'bank', label: '🏦 Bank', color: '#15803d' },
           { v: 'click', label: '📱 Click', color: '#6a1b9a' },
         ].map(ch => (
           <button key={ch.v} type="button" onClick={() => setPay({ ...pay, channel: ch.v })} style={{
@@ -148,7 +148,7 @@ export default function SupplierDebts() {
               <th>Yetkazib beruvchi</th>
               <th style={{ textAlign: 'right', width: 150 }}>Olingan (summa)</th>
               <th style={{ textAlign: 'right', width: 140 }}>To'langan</th>
-              <th style={{ textAlign: 'right', width: 140, color: '#c62828' }}>Qoldiq qarz</th>
+              <th style={{ textAlign: 'right', width: 140, color: '#dc2626' }}>Qoldiq qarz</th>
               <th style={{ width: 90 }}>Amal</th>
             </tr>
           </thead>
@@ -158,8 +158,8 @@ export default function SupplierDebts() {
                 <td style={{ textAlign: 'center', color: '#888', fontSize: 11 }}>{(page - 1) * PAGE_SIZE + i + 1}</td>
                 <td style={{ fontWeight: 'bold', color: '#004d40' }}>🏭 {r.name}</td>
                 <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>{fmt(r.received)}</td>
-                <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#2e7d32', fontWeight: 'bold' }}>{fmt(r.paid)}</td>
-                <td style={{ textAlign: 'right', fontFamily: 'monospace', color: r.debt > 0 ? '#c62828' : '#2e7d32', fontWeight: 'bold' }}>{fmt(r.debt)}</td>
+                <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#15803d', fontWeight: 'bold' }}>{fmt(r.paid)}</td>
+                <td style={{ textAlign: 'right', fontFamily: 'monospace', color: r.debt > 0 ? '#dc2626' : '#15803d', fontWeight: 'bold' }}>{fmt(r.debt)}</td>
                 <td>
                   <div style={{ display: 'flex', gap: 4 }}>
                     {r.debt > 0 && (
@@ -170,7 +170,7 @@ export default function SupplierDebts() {
                     )}
                     {r.paid > 0 && (
                       <button onClick={() => setHistory(r.name)}
-                        style={{ fontSize: 11, cursor: 'pointer', padding: '2px 7px', background: '#e3f2fd', border: '1px solid #1976d2', borderRadius: 3, color: '#1565c0' }}>
+                        style={{ fontSize: 11, cursor: 'pointer', padding: '2px 7px', background: '#e3f2fd', border: '1px solid #1976d2', borderRadius: 3, color: '#0b5cad' }}>
                         📋 Tarix
                       </button>
                     )}
@@ -181,8 +181,8 @@ export default function SupplierDebts() {
             <tr style={{ background: '#ffff00', fontWeight: 'bold' }}>
               <td colSpan={2} style={{ paddingLeft: 8 }}>JAMI</td>
               <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>{fmt(rows.reduce((s, r) => s + r.received, 0))}</td>
-              <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#2e7d32' }}>{fmt(rows.reduce((s, r) => s + r.paid, 0))}</td>
-              <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#c62828' }}>{fmt(rows.reduce((s, r) => s + r.debt, 0))}</td>
+              <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#15803d' }}>{fmt(rows.reduce((s, r) => s + r.paid, 0))}</td>
+              <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#dc2626' }}>{fmt(rows.reduce((s, r) => s + r.debt, 0))}</td>
               <td></td>
             </tr>
           </tbody>
@@ -232,10 +232,10 @@ export default function SupplierDebts() {
                 <td style={{ textAlign: 'center', color: '#888', fontSize: 11 }}>{i + 1}</td>
                 <td style={{ fontSize: 12 }}>{p.date}</td>
                 <td style={{ fontWeight: 'bold', color: '#004d40' }}>{p.supplier}</td>
-                <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#c62828', fontWeight: 'bold' }}>-{fmt(p.amount)}</td>
+                <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#dc2626', fontWeight: 'bold' }}>-{fmt(p.amount)}</td>
                 <td style={{ fontSize: 12 }}>{CH_LBL[p.channel] || p.channel}</td>
                 <td style={{ fontSize: 12, color: '#555' }}>{p.note || '—'}</td>
-                <td style={{ fontSize: 11, color: '#003366' }}>{p.worker || '—'}</td>
+                <td style={{ fontSize: 11, color: '#0b5cad' }}>{p.worker || '—'}</td>
                 <td>
                   <button onClick={() => { if (window.confirm("To'lovni o'chirasizmi? (Kassaga pul qaytadi)")) deleteSupplierPayment(p.id); }}
                     style={{ fontSize: 10, cursor: 'pointer', background: '#ffcccc', border: '1px solid #c00', padding: '2px 5px' }}>✕</button>
@@ -272,14 +272,14 @@ export default function SupplierDebts() {
                       <tr key={p.id} style={{ background: i % 2 === 0 ? '#f9f9f9' : '#fff' }}>
                         <td style={td}>{i + 1}</td>
                         <td style={td}>{p.date}</td>
-                        <td style={{ ...td, textAlign: 'right', color: '#2e7d32', fontWeight: 'bold' }}>{fmt(p.amount)}</td>
+                        <td style={{ ...td, textAlign: 'right', color: '#15803d', fontWeight: 'bold' }}>{fmt(p.amount)}</td>
                         <td style={td}>{CH_LBL[p.channel] || p.channel}</td>
                         <td style={td}>{p.note || '—'}</td>
                       </tr>
                     ))}
                     <tr style={{ background: '#e8f5e9', fontWeight: 'bold' }}>
                       <td colSpan={2} style={td}>Jami to'langan:</td>
-                      <td style={{ ...td, textAlign: 'right', color: '#2e7d32' }}>{fmt(list.reduce((s, p) => s + Number(p.amount || 0), 0))}</td>
+                      <td style={{ ...td, textAlign: 'right', color: '#15803d' }}>{fmt(list.reduce((s, p) => s + Number(p.amount || 0), 0))}</td>
                       <td colSpan={2} style={td}></td>
                     </tr>
                   </tbody>
@@ -305,6 +305,6 @@ function StatCard({ label, value, color, bg }) {
   );
 }
 
-const inp = { padding: '6px 10px', fontSize: 13, border: '1px solid #ccc', borderRadius: 4, fontFamily: 'Tahoma, sans-serif' };
+const inp = { padding: '6px 10px', fontSize: 13, border: '1px solid #ccc', borderRadius: 4, fontFamily: 'inherit' };
 const th = { padding: '5px 8px', textAlign: 'left', border: '1px solid #00564d', fontWeight: 'bold' };
 const td = { padding: '5px 8px', border: '1px solid #ddd' };

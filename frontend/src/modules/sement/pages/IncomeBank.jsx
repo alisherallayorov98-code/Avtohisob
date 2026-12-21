@@ -179,18 +179,18 @@ export default function IncomeBank() {
       <div style={{ display:'flex', gap:10, marginBottom:12, flexWrap:'wrap' }}>
         <StatCard label="Ochilish qoldig'i" value={fmt(bankOpening.amount)} color="#555" bg="#f5f5f5"
           sub={bankOpening.date} onEdit={() => setEditOpening(v => !v)} />
-        <StatCard label="Jami kirim" value={fmt(totalBankIncome)} color="#0d47a1" bg="#e3f2fd"
+        <StatCard label="Jami kirim" value={fmt(totalBankIncome)} color="#0a4a8c" bg="#e3f2fd"
           arrow="↑" sub={`Bugun: ${fmt(todayInc)}`} />
-        <StatCard label="Jami chiqim" value={fmt(totalBankExpense)} color="#b71c1c" bg="#ffebee"
+        <StatCard label="Jami chiqim" value={fmt(totalBankExpense)} color="#b91c1c" bg="#ffebee"
           arrow="↓" sub={`Bugun: ${fmt(todayExp)}`} />
         <StatCard label="Bank qoldig'i" value={fmt(computedBal)}
-          color={computedBal >= 0 ? '#1b5e20' : '#b71c1c'}
+          color={computedBal >= 0 ? '#166534' : '#b91c1c'}
           bg={computedBal >= 0 ? '#e8f5e9' : '#ffebee'}
           sub="Ochilish + kirim − chiqim" bold />
         {bankPendingRows.length > 0 && (
           <StatCard label={`Tasdiqlanmagan (${bankPendingRows.length} ta)`}
             value={`+${fmt(pendKirim)} / −${fmt(pendChiqim)}`}
-            color="#e65100" bg="#fff3e0" sub="Tasdiqlash kutmoqda" />
+            color="#d97706" bg="#fff3e0" sub="Tasdiqlash kutmoqda" />
         )}
       </div>
 
@@ -215,7 +215,7 @@ export default function IncomeBank() {
             setBankOpening({ date: d, amount: n });
             setEditOpening(false);
           }}
-            style={{ ...inp, background:'#003366', color:'#fff', border:'none', cursor:'pointer', padding:'4px 14px', fontWeight:'bold' }}>
+            style={{ ...inp, background:'#0b5cad', color:'#fff', border:'none', cursor:'pointer', padding:'4px 14px', fontWeight:'bold' }}>
             ✓ Saqlash
           </button>
           <button onClick={() => setEditOpening(false)}
@@ -226,14 +226,14 @@ export default function IncomeBank() {
       {/* ── OBOROTKA BALANS TEKSHIRUVI ────────────────────────────────────── */}
       {oborotBal && (
         <div style={{ marginBottom:12, padding:'10px 14px', background: balDiff === 0 ? '#e8f5e9' : '#fff3e0', border:`1px solid ${balDiff === 0 ? '#4caf50' : '#ff9800'}`, borderRadius:4 }}>
-          <div style={{ fontWeight:'bold', marginBottom:4, color: balDiff === 0 ? '#2e7d32' : '#e65100' }}>
+          <div style={{ fontWeight:'bold', marginBottom:4, color: balDiff === 0 ? '#15803d' : '#d97706' }}>
             {balDiff === 0 ? '✓ Balans to\'g\'ri' : '⚠ Balans farqi bor'}
           </div>
           <div style={{ fontSize:12, color:'#555', display:'flex', gap:24, flexWrap:'wrap' }}>
             <span>Oborotka boshi: <b>{fmt(oborotBal.opening)}</b></span>
             <span>Oborotka oxiri: <b>{fmt(oborotBal.closing)}</b></span>
             <span>Hisoblangan: <b>{fmt(computedBal)}</b></span>
-            {balDiff !== 0 && <span style={{ color:'#c62828' }}>Farq: <b>{fmt(Math.abs(balDiff))}</b></span>}
+            {balDiff !== 0 && <span style={{ color:'#dc2626' }}>Farq: <b>{fmt(Math.abs(balDiff))}</b></span>}
           </div>
           <button onClick={() => setOborotBal(null)} style={{ marginTop:6, fontSize:11, cursor:'pointer', background:'none', border:'none', color:'#888', textDecoration:'underline' }}>Yopish</button>
         </div>
@@ -249,15 +249,15 @@ export default function IncomeBank() {
       </div>
 
       {/* ── SANA FILTRI ───────────────────────────────────────────────────── */}
-      <DateRangeFilter value={range} onChange={setRange} color="#0d47a1" />
+      <DateRangeFilter value={range} onChange={setRange} color="#0a4a8c" />
 
       {/* ── TAB TUGMALARI ─────────────────────────────────────────────────── */}
       <div style={{ display:'flex', gap:0, borderBottom:'2px solid #ccc', marginBottom:0 }}>
-        <TabBtn active={activeTab==='pending'} onClick={() => setActiveTab('pending')} color="#e65100"
+        <TabBtn active={activeTab==='pending'} onClick={() => setActiveTab('pending')} color="#d97706"
           label={`⏳ Tasdiqlash navbati (${bankPendingRows.length})`} />
-        <TabBtn active={activeTab==='kirim'}  onClick={() => setActiveTab('kirim')}  color="#0d47a1"
+        <TabBtn active={activeTab==='kirim'}  onClick={() => setActiveTab('kirim')}  color="#0a4a8c"
           label={`↑ Kirim bank (${fmt(totalBankIncome)})`} />
-        <TabBtn active={activeTab==='chiqim'} onClick={() => setActiveTab('chiqim')} color="#b71c1c"
+        <TabBtn active={activeTab==='chiqim'} onClick={() => setActiveTab('chiqim')} color="#b91c1c"
           label={`↓ Chiqim bank (${fmt(totalBankExpense)})`} />
       </div>
 
@@ -284,15 +284,15 @@ export default function IncomeBank() {
               {/* Bulk amallar */}
               <div style={{ display:'flex', gap:8, marginBottom:12, alignItems:'center', flexWrap:'wrap' }}>
                 <span style={{ fontSize:12, color:'#555' }}>
-                  Jami: <b style={{ color:'#0d47a1' }}>↑ {fmt(pendKirim)}</b> kirim ·
-                  <b style={{ color:'#b71c1c' }}> ↓ {fmt(pendChiqim)}</b> chiqim
+                  Jami: <b style={{ color:'#0a4a8c' }}>↑ {fmt(pendKirim)}</b> kirim ·
+                  <b style={{ color:'#b91c1c' }}> ↓ {fmt(pendChiqim)}</b> chiqim
                 </span>
                 <button onClick={confirmAll}
-                  style={{ padding:'4px 14px', background:'#2e7d32', color:'#fff', border:'none', borderRadius:3, cursor:'pointer', fontSize:12, fontWeight:'bold' }}>
+                  style={{ padding:'4px 14px', background:'#15803d', color:'#fff', border:'none', borderRadius:3, cursor:'pointer', fontSize:12, fontWeight:'bold' }}>
                   ✓ Hammasini tasdiqlash
                 </button>
                 <button onClick={() => { if(window.confirm('Barcha kutayotgan yozuvlarni o\'chirasizmi?')) { bankPendingRows.forEach(r => deleteBankPendingRow(r.id)); setPendingEdits({}); }}}
-                  style={{ padding:'4px 14px', background:'#ffebee', color:'#c62828', border:'1px solid #ef9a9a', borderRadius:3, cursor:'pointer', fontSize:12 }}>
+                  style={{ padding:'4px 14px', background:'#ffebee', color:'#dc2626', border:'1px solid #ef9a9a', borderRadius:3, cursor:'pointer', fontSize:12 }}>
                   ✕ Hammasini bekor qilish
                 </button>
               </div>
@@ -321,7 +321,7 @@ export default function IncomeBank() {
                         <td style={{ fontSize:12 }}>{r.date || '—'}</td>
                         <td>
                           <span style={{ display:'inline-block', padding:'2px 7px', borderRadius:10, fontSize:11, fontWeight:'bold',
-                            background: isKirim ? '#0d47a1' : '#b71c1c', color:'#fff' }}>
+                            background: isKirim ? '#0a4a8c' : '#b91c1c', color:'#fff' }}>
                             {isKirim ? '↑ Kirim' : '↓ Chiqim'}
                           </span>
                         </td>
@@ -330,7 +330,7 @@ export default function IncomeBank() {
                           {r.naznachenie && <div style={{ fontSize:11, color:'#888', marginTop:2 }}>{r.naznachenie.slice(0,80)}{r.naznachenie.length>80?'…':''}</div>}
                         </td>
                         <td style={{ textAlign:'right', fontFamily:'monospace', fontWeight:'bold',
-                          color: isKirim ? '#0d47a1' : '#b71c1c', fontSize:13 }}>
+                          color: isKirim ? '#0a4a8c' : '#b91c1c', fontSize:13 }}>
                           {fmt(r.amount)}
                         </td>
                         <td>
@@ -338,7 +338,7 @@ export default function IncomeBank() {
                             value={ed.customer}
                             onChange={v => setEdit(r.id, { customer: v })}
                             placeholder="Mijoz (ixtiyoriy)"
-                            accentColor={isKirim ? '#0d47a1' : '#b71c1c'}
+                            accentColor={isKirim ? '#0a4a8c' : '#b91c1c'}
                           />
                         </td>
                         <td>
@@ -353,11 +353,11 @@ export default function IncomeBank() {
                               else if (res?.advance) flash(`${fmt(res.advance)} so'm avansga yozildi`);
                               setPendingEdits(p => { const n={...p}; delete n[r.id]; return n; });
                             }}
-                            style={{ padding:'3px 10px', background:'#2e7d32', color:'#fff', border:'none', borderRadius:3, cursor:'pointer', fontSize:12, fontWeight:'bold', marginRight:4 }}>
+                            style={{ padding:'3px 10px', background:'#15803d', color:'#fff', border:'none', borderRadius:3, cursor:'pointer', fontSize:12, fontWeight:'bold', marginRight:4 }}>
                             ✓
                           </button>
                           <button onClick={() => deleteBankPendingRow(r.id)}
-                            style={{ padding:'3px 8px', background:'#ffebee', color:'#c62828', border:'1px solid #ef9a9a', borderRadius:3, cursor:'pointer', fontSize:12 }}>
+                            style={{ padding:'3px 8px', background:'#ffebee', color:'#dc2626', border:'1px solid #ef9a9a', borderRadius:3, cursor:'pointer', fontSize:12 }}>
                             ✕
                           </button>
                         </td>
@@ -376,7 +376,7 @@ export default function IncomeBank() {
         <div style={{ border:'1px solid #ccc', borderTop:'none', padding:14 }}>
 
           {msg && (
-            <div style={{ background:'#e8f5e9', color:'#1b5e20', border:'1px solid #a5d6a7', borderRadius:4, padding:'8px 12px', marginBottom:12, fontSize:13, fontWeight:'bold' }}>
+            <div style={{ background:'#e8f5e9', color:'#166534', border:'1px solid #a5d6a7', borderRadius:4, padding:'8px 12px', marginBottom:12, fontSize:13, fontWeight:'bold' }}>
               {msg}
             </div>
           )}
@@ -385,7 +385,7 @@ export default function IncomeBank() {
               Kassirdan kiradi (u yerda "bank" kanali bor va mijoz
               tanlanganda qarz/avans mantiqи aynan shu). Ikki xil joydan
               kiritish hisobni ikkiga bo'lib, izlashni qiyinlashtirardi. */}
-          <div style={{ background:'#e3f2fd', border:'1px solid #90caf9', borderRadius:4, padding:'8px 12px', marginBottom:12, fontSize:12.5, color:'#0d47a1', lineHeight:1.6 }}>
+          <div style={{ background:'#e3f2fd', border:'1px solid #90caf9', borderRadius:4, padding:'8px 12px', marginBottom:12, fontSize:12.5, color:'#0a4a8c', lineHeight:1.6 }}>
             ℹ️ Bank kirimi <b>Kassir → Kirim</b> bo'limidan kiritiladi — u yerda
             <b> 🏦 Bank</b> kanalini tanlang. Mijoz tanlansa, pul avval qarzini
             yopadi, ortig'i avansga yoziladi. Bu bo'lim <b>ko'rish va oborotka
@@ -395,17 +395,17 @@ export default function IncomeBank() {
           {/* Excel hisobot */}
           <div style={{ marginBottom:10 }}>
             <button onClick={() => exportExcel(filtInc, filtExp, 'kirim')}
-              style={{ padding:'4px 12px', background:'#1b5e20', color:'#fff', border:'none', borderRadius:3, cursor:'pointer', fontSize:12, fontWeight:'bold' }}>
+              style={{ padding:'4px 12px', background:'#166534', color:'#fff', border:'none', borderRadius:3, cursor:'pointer', fontSize:12, fontWeight:'bold' }}>
               ⬇ Excel hisobot
             </button>
             <span style={{ marginLeft:8, fontSize:11, color:'#888' }}>
-              {filtInc.length} ta · <b style={{ color:'#0d47a1' }}>{fmt(filtIncTotal)}</b> so'm
+              {filtInc.length} ta · <b style={{ color:'#0a4a8c' }}>{fmt(filtIncTotal)}</b> so'm
             </span>
           </div>
 
           <RowsTable rows={filtInc} page={incPage} setPage={setIncPage}
             onDelete={id => { if(window.confirm("O'chirasizmi?")) deleteBankIncomeRow(id); }}
-            amountColor="#0d47a1" total={filtIncTotal} />
+            amountColor="#0a4a8c" total={filtIncTotal} />
         </div>
       )}
 
@@ -415,7 +415,7 @@ export default function IncomeBank() {
 
           {/* Qo'lda kiritish formasi OLIB TASHLANDI — Kassir → Chiqim,
               🏦 Bank kanali orqali kiritiladi. */}
-          <div style={{ background:'#ffebee', border:'1px solid #ef9a9a', borderRadius:4, padding:'8px 12px', marginBottom:12, fontSize:12.5, color:'#b71c1c', lineHeight:1.6 }}>
+          <div style={{ background:'#ffebee', border:'1px solid #ef9a9a', borderRadius:4, padding:'8px 12px', marginBottom:12, fontSize:12.5, color:'#b91c1c', lineHeight:1.6 }}>
             ℹ️ Bank chiqimi <b>Kassir → Chiqim</b> bo'limidan kiritiladi — u yerda
             <b> 🏦 Bank</b> kanalini tanlang. Bu bo'lim <b>ko'rish</b> uchun.
           </div>
@@ -423,17 +423,17 @@ export default function IncomeBank() {
           {/* Excel hisobot */}
           <div style={{ marginBottom:10 }}>
             <button onClick={() => exportExcel(filtInc, filtExp, 'chiqim')}
-              style={{ padding:'4px 12px', background:'#1b5e20', color:'#fff', border:'none', borderRadius:3, cursor:'pointer', fontSize:12, fontWeight:'bold' }}>
+              style={{ padding:'4px 12px', background:'#166534', color:'#fff', border:'none', borderRadius:3, cursor:'pointer', fontSize:12, fontWeight:'bold' }}>
               ⬇ Excel hisobot
             </button>
             <span style={{ marginLeft:8, fontSize:11, color:'#888' }}>
-              {filtExp.length} ta · <b style={{ color:'#b71c1c' }}>{fmt(filtExpTotal)}</b> so'm
+              {filtExp.length} ta · <b style={{ color:'#b91c1c' }}>{fmt(filtExpTotal)}</b> so'm
             </span>
           </div>
 
           <RowsTable rows={filtExp} page={expPage} setPage={setExpPage}
             onDelete={id => { if(window.confirm("O'chirasizmi?")) deleteBankExpenseRow(id); }}
-            amountColor="#b71c1c" total={filtExpTotal} />
+            amountColor="#b91c1c" total={filtExpTotal} />
         </div>
       )}
     </div>
@@ -488,13 +488,13 @@ function RowsTable({ rows, page, setPage, onDelete, amountColor, total }) {
           const isToday = r.date === today;
           const absIdx  = (page-1)*PAGE + i;
           return (
-            <tr key={r.id} style={{ background: isToday ? (amountColor==='#0d47a1'?'#e8f0ff':'#fff0f0') : (i%2===0?'#fff':'#f9f9f9') }}>
+            <tr key={r.id} style={{ background: isToday ? (amountColor==='#0a4a8c'?'#e8f0ff':'#fff0f0') : (i%2===0?'#fff':'#f9f9f9') }}>
               <td style={{ textAlign:'center', color:'#888', fontSize:11 }}>{absIdx+1}</td>
               <td style={{ fontSize:12 }}>
                 {r.date || '—'}
                 {isToday && <span style={{ marginLeft:3, fontSize:9, padding:'1px 4px', background:amountColor, color:'#fff', borderRadius:8 }}>bugun</span>}
               </td>
-              <td style={{ fontSize:12, color:'#1565c0', fontWeight: r.customer ? 'bold' : 'normal' }}>
+              <td style={{ fontSize:12, color:'#0b5cad', fontWeight: r.customer ? 'bold' : 'normal' }}>
                 {r.customer || <span style={{ color:'#bbb' }}>—</span>}
               </td>
               <td style={{ fontSize:12, color:'#555' }}>{r.desc || '—'}</td>
@@ -503,7 +503,7 @@ function RowsTable({ rows, page, setPage, onDelete, amountColor, total }) {
               </td>
               <td style={{ textAlign:'center' }}>
                 <button onClick={() => onDelete(r.id)}
-                  style={{ fontSize:10, cursor:'pointer', background:'#ffebee', border:'1px solid #e53935', padding:'2px 6px', borderRadius:3, color:'#c62828' }}>
+                  style={{ fontSize:10, cursor:'pointer', background:'#ffebee', border:'1px solid #e53935', padding:'2px 6px', borderRadius:3, color:'#dc2626' }}>
                   ✕
                 </button>
               </td>

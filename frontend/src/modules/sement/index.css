@@ -1,151 +1,67 @@
-/* Sement moduli: barcha selektorlar .sement-root ichida (AutoHisob stillariga ta'sir qilmaydi) */
+/* Sementchi moduli: barcha selektorlar .sement-root ichida (AutoHisob stillariga ta'sir qilmaydi) */
 .sement-root {
   margin: 0;
   padding: 0;
-  font-family: Tahoma, Verdana, Arial, sans-serif;
-  background-color: #f5f6f8; 
-  color: #333;
-}
-.sement-root .header {
-  background-color: #003366; 
-  color: #ffffff;
-  padding: 10px 20px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border-bottom: 1px solid #002347;
-}
-.sement-root .header h1 {
-  margin: 0;
-  font-size: 20px;
-  font-weight: bold;
-}
-.sement-root .lang-switch button {
-  background-color: #ffffff;
-  border: 1px solid #cfd3da;
-  border-radius: 4px;
-  padding: 4px 10px;
-  font-family: Tahoma, sans-serif;
-  font-size: 12px;
-  color: #333;
-  cursor: pointer;
-  margin-left: 5px;
-}
-.sement-root .lang-switch button.active {
-  background-color: #e8eef6;
-  border-color: #003366;
-  color: #003366;
-  font-weight: bold;
-}
-.sement-root .container {
-  display: flex;
-  padding: 12px;
-  gap: 12px;
-  height: calc(100vh - 65px);
-  box-sizing: border-box;
-}
-.sement-root .sidebar {
-  width: 250px;
-  background-color: #ffffff;
-  border: 1px solid #e3e6ea;
-  border-radius: 6px;
-  display: flex;
-  flex-direction: column;
-  overflow-y: auto;
-}
-.sement-root .menu-header {
-  background: #f7f8fa;
-  border-bottom: 1px solid #e3e6ea;
-  padding: 10px 12px;
-  font-weight: bold;
+  font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  background-color: #f8fafc;
+  color: #1e293b;
   font-size: 14px;
-  color: #555;
+  -webkit-font-smoothing: antialiased;
 }
-.sement-root .menu-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+.sement-root button,
+.sement-root input,
+.sement-root select,
+.sement-root textarea { font-family: inherit; }
+
+/* Tugmalar: yumshoq hover, bosilganda biroz siqiladi */
+.sement-root button { transition: filter .12s, background-color .12s, box-shadow .12s, transform .06s; }
+.sement-root button:not(:disabled):hover { filter: brightness(0.96); }
+.sement-root button:not(:disabled):active { transform: translateY(1px); }
+.sement-root button:disabled { opacity: .55; cursor: not-allowed; }
+
+/* Maydonlar: aniq fokus halqasi */
+.sement-root input:not([type=checkbox]):not([type=radio]),
+.sement-root select,
+.sement-root textarea { border-radius: 8px; }
+.sement-root input:focus,
+.sement-root select:focus,
+.sement-root textarea:focus {
+  outline: 2px solid rgba(11, 92, 173, .35);
+  outline-offset: 0;
+  border-color: #0b5cad;
 }
-.sement-root .menu-list li {
-  padding: 0;
-  margin: 0;
-  border-bottom: 1px solid #f0f1f3;
-}
-.sement-root .menu-list button,
-.sement-root .menu-list a {
-  display: block;
-  width: 100%;
-  text-align: left;
-  background: none;
-  border: none;
-  border-left: 3px solid transparent;
-  padding: 9px 12px;
-  font-family: Tahoma, sans-serif;
-  font-size: 13px;
-  color: #333;
-  cursor: pointer;
-  text-decoration: none;
-  box-sizing: border-box;
-}
-.sement-root .menu-list button:hover,
-.sement-root .menu-list a:hover {
-  background-color: #f2f5f9;
-  color: #003366;
-}
-.sement-root .menu-list li.active a {
-  background-color: #e8eef6;
-  border-left-color: #003366;
-  color: #003366;
-  font-weight: bold;
-}
-.sement-root .main-content {
-  flex-grow: 1;
-  background-color: #ffffff;
-  border: 1px solid #e3e6ea;
-  border-radius: 6px;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-.sement-root .content-header {
-  background-color: #ffffff;
-  border-bottom: 1px solid #e3e6ea;
-  padding: 12px 16px;
-}
-.sement-root .content-header h2 {
-  margin: 0;
-  font-size: 18px;
-  color: #333;
-  font-weight: bold;
-}
-.sement-root .content-body {
-  padding: 20px;
-  flex-grow: 1;
-  overflow-y: auto;
-  font-size: 14px;
-}
+
+/* Jadvallar */
 .sement-root .data-table {
   width: 100%;
-  border-collapse: collapse;
-  margin-top: 15px;
+  border-collapse: separate;
+  border-spacing: 0;
+  margin-top: 12px;
+  font-size: 13px;
 }
 .sement-root .data-table th,
 .sement-root .data-table td {
-  border-bottom: 1px solid #eceef1;
-  padding: 9px 10px;
+  border-bottom: 1px solid #eef2f6;
+  padding: 9px 12px;
   text-align: left;
+  vertical-align: middle;
 }
 .sement-root .data-table th {
-  background-color: #f7f8fa;
-  color: #555;
-  font-weight: bold;
-  border-bottom: 1px solid #e3e6ea;
+  background-color: #f8fafc;
+  color: #64748b;
+  font-weight: 600;
+  font-size: 12px;
+  text-transform: none;
+  border-bottom: 1px solid #e2e8f0;
+  white-space: nowrap;
 }
-.sement-root .data-table tbody tr:hover {
-  background-color: #f6f9fc;
-}
+.sement-root .data-table thead th:first-child { border-top-left-radius: 8px; }
+.sement-root .data-table thead th:last-child { border-top-right-radius: 8px; }
+.sement-root .data-table tbody tr { transition: background-color .1s; }
+.sement-root .data-table tbody tr:hover { background-color: #f1f7fd; }
+.sement-root .data-table tbody tr:last-child td { border-bottom: none; }
 
-/* Yangi qobiq: qidiruv maydoni oq panelda chiroyli ko'rinsin */
+/* Qidiruv maydoni oq panelda */
 .sement-root .sm-search input {
   width: 100% !important;
   background: #f1f5f9;
@@ -154,3 +70,8 @@
   box-sizing: border-box;
 }
 .sement-root .sm-search > div { width: 100%; }
+
+/* Yupqa scrollbar */
+.sement-root ::-webkit-scrollbar { width: 10px; height: 10px; }
+.sement-root ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; border: 2px solid #f8fafc; }
+.sement-root ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }

@@ -186,12 +186,12 @@ export default function BalanceBreakdown({ type, onClose }) {
     >
       <div style={{
         background: '#fff', borderRadius: 10, width: 620, maxWidth: '100%',
-        maxHeight: '88vh', overflowY: 'auto', fontFamily: 'Tahoma, Verdana, Arial, sans-serif',
+        maxHeight: '88vh', overflowY: 'auto', fontFamily: 'inherit',
         boxShadow: '0 18px 50px rgba(0,0,0,0.3)',
       }}>
         {/* Sarlavha */}
         <div style={{
-          background: '#003366', color: '#fff', padding: '14px 18px',
+          background: '#0b5cad', color: '#fff', padding: '14px 18px',
           display: 'flex', justifyContent: 'space-between', alignItems: 'center',
         }}>
           <div>
@@ -222,7 +222,7 @@ export default function BalanceBreakdown({ type, onClose }) {
                     {/* Boshlang'ich qoldiq — yashirin raqamning eng ko'p uchraydigan manbai */}
                     {p.opening && Math.abs(p.value) > 0 && (
                       <div style={{
-                        fontSize: 11, color: '#e65100', marginTop: 5, background: '#fff3e0',
+                        fontSize: 11, color: '#d97706', marginTop: 5, background: '#fff3e0',
                         padding: '5px 8px', borderRadius: 4, lineHeight: 1.5,
                       }}>
                         ⚠️ Bu qo'lda kiritilgan boshlang'ich qoldiq. Hech qanday yozuvga
@@ -234,7 +234,7 @@ export default function BalanceBreakdown({ type, onClose }) {
                   <td style={{
                     padding: '11px 10px', textAlign: 'right', fontFamily: 'monospace',
                     fontWeight: 'bold', whiteSpace: 'nowrap',
-                    color: p.value < 0 ? '#c62828' : p.value > 0 ? '#2e7d32' : '#999',
+                    color: p.value < 0 ? '#dc2626' : p.value > 0 ? '#15803d' : '#999',
                   }}>
                     {p.value > 0 ? '+' : ''}{f(p.value)}
                   </td>
@@ -253,7 +253,7 @@ export default function BalanceBreakdown({ type, onClose }) {
                 <td style={{ padding: '13px 6px 13px 0', fontWeight: 'bold', fontSize: 14 }}>JAMI</td>
                 <td style={{
                   padding: '13px 10px', textAlign: 'right', fontFamily: 'monospace',
-                  fontWeight: 'bold', fontSize: 16, color: '#003366', whiteSpace: 'nowrap',
+                  fontWeight: 'bold', fontSize: 16, color: '#0b5cad', whiteSpace: 'nowrap',
                 }}>
                   {f(total)} <span style={{ fontSize: 11, color: '#888' }}>{unit}</span>
                 </td>
@@ -266,7 +266,7 @@ export default function BalanceBreakdown({ type, onClose }) {
           {mismatch && (
             <div style={{
               marginTop: 14, background: '#ffebee', border: '1px solid #ef9a9a',
-              borderRadius: 6, padding: '10px 12px', fontSize: 12, color: '#c62828', lineHeight: 1.6,
+              borderRadius: 6, padding: '10px 12px', fontSize: 12, color: '#dc2626', lineHeight: 1.6,
             }}>
               <b>⚠️ Nomuvofiqlik aniqlandi:</b> qismlar yig'indisi ({f(partsSum)}) yakuniy
               raqamdan ({f(total)}) <b>{f(Math.abs(diff))} {unit}</b> farq qilmoqda.
@@ -283,9 +283,9 @@ export default function BalanceBreakdown({ type, onClose }) {
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                 <tbody>
                   {customList.slice(0, 12).map(([name, val]) => (
-                    <tr key={name} style={{ borderBottom: '1px solid #f0f0f0' }}>
+                    <tr key={name} style={{ borderBottom: '1px solid #f1f5f9' }}>
                       <td style={{ padding: '6px 0' }}>{name}</td>
-                      <td style={{ padding: '6px 0', textAlign: 'right', fontFamily: 'monospace', color: '#c62828', fontWeight: 'bold' }}>
+                      <td style={{ padding: '6px 0', textAlign: 'right', fontFamily: 'monospace', color: '#dc2626', fontWeight: 'bold' }}>
                         {fmt(val)}
                       </td>
                     </tr>
@@ -311,7 +311,7 @@ export default function BalanceBreakdown({ type, onClose }) {
 }
 
 const linkBtn = {
-  background: '#e8eef6', border: '1px solid #b3c6de', color: '#1565c0',
+  background: '#e8eef6', border: '1px solid #b3c6de', color: '#0b5cad',
   borderRadius: 4, padding: '4px 8px', fontSize: 11, cursor: 'pointer',
-  whiteSpace: 'nowrap', fontFamily: 'Tahoma, sans-serif',
+  whiteSpace: 'nowrap', fontFamily: 'inherit',
 };

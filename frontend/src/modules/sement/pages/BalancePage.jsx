@@ -114,7 +114,7 @@ function SourceDetail({ row, data, navigate, onCustomer }) {
   };
 
   return (
-    <div style={{ padding: '10px 16px', background: '#e8f4fd', fontSize: 12.5, color: '#333', borderLeft: '4px solid #1565c0', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, justifyContent: 'space-between' }}>
+    <div style={{ padding: '10px 16px', background: '#e8f4fd', fontSize: 12.5, color: '#333', borderLeft: '4px solid #0b5cad', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, justifyContent: 'space-between' }}>
       <span>{detail}</span>
       <span style={{ display: 'flex', gap: 8 }}>
         {customer && onCustomer && (
@@ -123,7 +123,7 @@ function SourceDetail({ row, data, navigate, onCustomer }) {
           </button>
         )}
         {nav && navigate && (
-          <button onClick={() => navigate(nav.path)} style={{ ...linkBtn, background: '#1565c0' }}>
+          <button onClick={() => navigate(nav.path)} style={{ ...linkBtn, background: '#0b5cad' }}>
             → {nav.label}
           </button>
         )}
@@ -240,10 +240,10 @@ export default function BalancePage({ lang, type, title, color }) {
   // Yozuvlar bir necha kundan bo'lganda sana ustuni ko'rsatiladi
   const multiDate = showAll || rangeActive;
 
-  const inp = { padding: '6px 10px', fontSize: 13, border: '1px solid #ccc', borderRadius: 4, fontFamily: 'Tahoma, sans-serif' };
+  const inp = { padding: '6px 10px', fontSize: 13, border: '1px solid #ccc', borderRadius: 4, fontFamily: 'inherit' };
 
   return (
-    <div style={{ fontFamily: 'Tahoma, Verdana, Arial, sans-serif', fontSize: 13, paddingBottom: 30 }}>
+    <div style={{ fontFamily: 'inherit', fontSize: 13, paddingBottom: 30 }}>
       
       {/* ── SANA TANLASH ─────────────────────────────────────────────────── */}
       <div style={{ display: 'flex', gap: 16, marginBottom: 20, alignItems: 'flex-end', flexWrap: 'wrap' }}>
@@ -282,16 +282,16 @@ export default function BalancePage({ lang, type, title, color }) {
           </div>
         </div>
 
-        <div style={{ background: '#e8f5e9', borderLeft: `6px solid #2e7d32`, padding: '16px 20px', borderRadius: 8, boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>
-          <div style={{ fontSize: 12, color: '#2e7d32', marginBottom: 4, fontWeight: 'bold' }}>Kunlik kirim</div>
-          <div style={{ fontSize: 20, fontWeight: 'bold', color: '#1b5e20', fontFamily: 'monospace' }}>
+        <div style={{ background: '#e8f5e9', borderLeft: `6px solid #15803d`, padding: '16px 20px', borderRadius: 8, boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>
+          <div style={{ fontSize: 12, color: '#15803d', marginBottom: 4, fontWeight: 'bold' }}>Kunlik kirim</div>
+          <div style={{ fontSize: 20, fontWeight: 'bold', color: '#166534', fontFamily: 'monospace' }}>
             +{fmt(dayIn)} <span style={{ fontSize: 12, color: '#888' }}>so'm</span>
           </div>
         </div>
 
-        <div style={{ background: '#ffebee', borderLeft: `6px solid #c62828`, padding: '16px 20px', borderRadius: 8, boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>
-          <div style={{ fontSize: 12, color: '#c62828', marginBottom: 4, fontWeight: 'bold' }}>Kunlik chiqim</div>
-          <div style={{ fontSize: 20, fontWeight: 'bold', color: '#b71c1c', fontFamily: 'monospace' }}>
+        <div style={{ background: '#ffebee', borderLeft: `6px solid #dc2626`, padding: '16px 20px', borderRadius: 8, boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>
+          <div style={{ fontSize: 12, color: '#dc2626', marginBottom: 4, fontWeight: 'bold' }}>Kunlik chiqim</div>
+          <div style={{ fontSize: 20, fontWeight: 'bold', color: '#b91c1c', fontFamily: 'monospace' }}>
             -{fmt(dayOut)} <span style={{ fontSize: 12, color: '#888' }}>so'm</span>
           </div>
         </div>
@@ -299,7 +299,7 @@ export default function BalancePage({ lang, type, title, color }) {
       </div>
 
       {/* ── JADVAL ───────────────────────────────────────────────────────── */}
-      <div style={{ background: '#fff', border: '1px solid #e0e0e0', borderRadius: 6, overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+      <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6, overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
         <div style={{ background: color, color: '#fff', padding: '10px 14px', fontWeight: 'bold', fontSize: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
           <span>📋 {showAll ? 'Butun tarix —' : rangeActive ? `${periodLabel} oralig'idagi` : `${selectedDate} kunidagi`} barcha harakatlar ({dayTx.length} ta) · <span style={{ fontWeight: 'normal', opacity: 0.85 }}>har qatorni bosib manbasini oching</span></span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -356,14 +356,14 @@ export default function BalancePage({ lang, type, title, color }) {
                     </td>
                     {multiDate && <td style={{ ...tdS, width: 80, color: '#555' }}>{row.date}</td>}
                     <td style={{ ...tdS, width: 60, fontWeight: 'bold', color: '#555' }}>{fmtT(row.createdAt)}</td>
-                    <td style={{ ...tdS, width: 140, fontWeight: 'bold', color: row.sign > 0 ? '#2e7d32' : '#c62828' }}>{row.cat}</td>
+                    <td style={{ ...tdS, width: 140, fontWeight: 'bold', color: row.sign > 0 ? '#15803d' : '#dc2626' }}>{row.cat}</td>
                     <td style={{ ...tdS, width: 120 }}>{row.worker || '—'}</td>
                     <td style={tdS}>{typeof row.desc === 'object' ? row.desc[lang] : (row.desc || '—')}</td>
-                    <td style={{ ...tdS, textAlign: 'right', fontWeight: 'bold', fontFamily: 'monospace', fontSize: 14, color: row.sign > 0 ? '#2e7d32' : '#c62828' }}>
+                    <td style={{ ...tdS, textAlign: 'right', fontWeight: 'bold', fontFamily: 'monospace', fontSize: 14, color: row.sign > 0 ? '#15803d' : '#dc2626' }}>
                       {row.sign > 0 ? '+' : '-'}{fmt(Math.abs(row.amount))}
                     </td>
                     <td style={{ ...tdS, textAlign: 'center', width: 70 }}>
-                      <span style={{ fontSize: 11, color: '#1565c0', border: '1px solid #90caf9', borderRadius: 4, padding: '2px 6px', whiteSpace: 'nowrap', background: isOpen ? '#bbdefb' : '#e3f2fd' }}>
+                      <span style={{ fontSize: 11, color: '#0b5cad', border: '1px solid #90caf9', borderRadius: 4, padding: '2px 6px', whiteSpace: 'nowrap', background: isOpen ? '#bbdefb' : '#e3f2fd' }}>
                         {isOpen ? '▲ yopish' : '🔍 ko\'rish'}
                       </span>
                     </td>

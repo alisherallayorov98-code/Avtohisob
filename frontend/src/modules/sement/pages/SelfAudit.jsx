@@ -20,7 +20,7 @@ export default function SelfAudit() {
 
   return (
     <div style={{ maxWidth: 900 }}>
-      <h2 style={{ marginTop: 0, color: '#003366' }}>🔍 Tekshiruv</h2>
+      <h2 style={{ marginTop: 0, color: '#0b5cad' }}>🔍 Tekshiruv</h2>
       <p style={{ fontSize: 13, color: '#555', lineHeight: 1.7, marginTop: 0 }}>
         Dastur pulni bir necha bo'lim orqali yuritadi (sotuv → kassa → qarz → avans)
         va ular orasida muvozanat bo'lishi kerak. Bu sahifa o'sha muvozanatni
@@ -30,13 +30,13 @@ export default function SelfAudit() {
 
       {/* Umumiy holat */}
       {toza ? (
-        <div style={{ ...card('#e8f5e9', '#a5d6a7', '#2e7d32'), fontSize: 15, fontWeight: 'bold', color: '#1b5e20' }}>
+        <div style={{ ...card('#e8f5e9', '#a5d6a7', '#15803d'), fontSize: 15, fontWeight: 'bold', color: '#166534' }}>
           ✓ Hammasi joyida — hisob-kitobda nomuvofiqlik topilmadi.
         </div>
       ) : (
-        <div style={{ ...card(xato ? '#ffebee' : '#fff8e1', xato ? '#ef9a9a' : '#ffe082', xato ? '#c62828' : '#f9a825'), fontSize: 14 }}>
+        <div style={{ ...card(xato ? '#ffebee' : '#fff8e1', xato ? '#ef9a9a' : '#ffe082', xato ? '#dc2626' : '#f9a825'), fontSize: 14 }}>
           <strong style={{ fontSize: 15 }}>
-            {xato > 0 && <span style={{ color: '#c62828' }}>{xato} ta xato</span>}
+            {xato > 0 && <span style={{ color: '#dc2626' }}>{xato} ta xato</span>}
             {xato > 0 && ogoh > 0 && ' · '}
             {ogoh > 0 && <span style={{ color: '#ef6c00' }}>{ogoh} ta ogohlantirish</span>}
           </strong>
@@ -51,8 +51,8 @@ export default function SelfAudit() {
       {findings.map((f, i) => {
         const isErr = f.level === 'xato';
         return (
-          <div key={f.code + i} style={card(isErr ? '#fff5f5' : '#fffdf5', '#eee', isErr ? '#c62828' : '#f9a825')}>
-            <div style={{ fontWeight: 'bold', fontSize: 13.5, color: isErr ? '#b71c1c' : '#e65100' }}>
+          <div key={f.code + i} style={card(isErr ? '#fff5f5' : '#fffdf5', '#eee', isErr ? '#dc2626' : '#f9a825')}>
+            <div style={{ fontWeight: 'bold', fontSize: 13.5, color: isErr ? '#b91c1c' : '#d97706' }}>
               {isErr ? '✕' : '⚠'} {f.title}
             </div>
             {Array.isArray(f.detail) && f.detail.length > 0 && (
@@ -67,7 +67,7 @@ export default function SelfAudit() {
 
       {/* Nima tekshiriladi */}
       <details style={{ marginTop: 20, fontSize: 12.5, color: '#555' }}>
-        <summary style={{ cursor: 'pointer', fontWeight: 'bold', color: '#003366' }}>
+        <summary style={{ cursor: 'pointer', fontWeight: 'bold', color: '#0b5cad' }}>
           Nimalar tekshiriladi?
         </summary>
         <ol style={{ lineHeight: 1.9, paddingLeft: 22, marginTop: 10 }}>

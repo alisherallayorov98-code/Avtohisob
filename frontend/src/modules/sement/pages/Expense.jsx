@@ -149,22 +149,22 @@ export default function Expense({ lang }) {
   useEffect(() => { setPage(1); }, [filterType, filterWorker, range.from, range.to]);
   const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  const inp = { padding: '3px 6px', fontFamily: 'Tahoma, sans-serif', fontSize: 12, border: '2px inset #ffffff' };
+  const inp = { padding: '3px 6px', fontFamily: 'inherit', fontSize: 12, border: '2px inset #ffffff' };
   const btnStyle = (active) => ({
-    padding: '3px 10px', fontFamily: 'Tahoma, sans-serif', fontSize: 12,
+    padding: '3px 10px', fontFamily: 'inherit', fontSize: 12,
     cursor: 'pointer',
     border: active ? '2px inset #ffffff' : '2px outset #ffffff',
-    background: active ? '#003366' : '#f0f0f0',
+    background: active ? '#0b5cad' : '#f1f5f9',
     color: active ? '#fff' : '#000',
     fontWeight: active ? 'bold' : 'normal',
   });
 
   return (
-    <div style={{ fontFamily: 'Tahoma, Verdana, Arial, sans-serif', fontSize: 13 }}>
+    <div style={{ fontFamily: 'inherit', fontSize: 13 }}>
 
       {/* Qo'lda chiqim formasi OLIB TASHLANDI: pul faqat Kassir → Chiqim
           bo'limidan chiqadi. Bu sahifa eski yozuvlarni ko'rish uchun. */}
-      <div style={{ background:'#ffebee', border:'1px solid #ef9a9a', borderRadius:4, padding:'8px 12px', marginBottom:12, fontSize:12.5, color:'#b71c1c', lineHeight:1.6 }}>
+      <div style={{ background:'#ffebee', border:'1px solid #ef9a9a', borderRadius:4, padding:'8px 12px', marginBottom:12, fontSize:12.5, color:'#b91c1c', lineHeight:1.6 }}>
         ℹ️ Chiqim <b>Kassir → Chiqim</b> bo'limidan kiritiladi. Bu sahifa <b>ko'rish</b> uchun.
       </div>
 
@@ -215,7 +215,7 @@ export default function Expense({ lang }) {
                   onClick={() => setFilterType(filterType === t.value ? '' : t.value)}
                   style={{
                     ...btnStyle(filterType === t.value),
-                    background: filterType === t.value ? t.color : '#f0f0f0',
+                    background: filterType === t.value ? t.color : '#f1f5f9',
                     color: filterType === t.value ? '#fff' : t.color,
                     fontWeight: 'bold',
                   }}
@@ -293,7 +293,7 @@ export default function Expense({ lang }) {
                   <td style={{ fontWeight: 'bold', color: ti.color, fontSize: 12 }}>
                     {ti[lang === 'cyrl' ? 'cyrl' : 'latn']}
                   </td>
-                  <td style={{ fontSize: 12, color: '#003366', fontWeight: r.worker ? 'bold' : 'normal' }}>
+                  <td style={{ fontSize: 12, color: '#0b5cad', fontWeight: r.worker ? 'bold' : 'normal' }}>
                     {r.worker || '—'}
                   </td>
                   <td style={{ fontSize: 13 }}>

@@ -4,7 +4,7 @@
  * Props:
  *   value    : { from: 'yyyy-oo-kk', to: 'yyyy-oo-kk' }   — joriy oraliq
  *   onChange : (range) => void
- *   color    : highlight rangi (default '#003366')
+ *   color    : highlight rangi (default '#0b5cad')
  *   label    : chap tomondagi yozuv (default "Sana oralig'i:")
  */
 
@@ -13,7 +13,7 @@ import { todayISO, daysAgoISO, isEmptyRange } from '../lib/dateRange';
 export default function DateRangeFilter({
   value = { from: '', to: '' },
   onChange,
-  color = '#003366',
+  color = '#0b5cad',
   label = "📅 Sana oralig'i:",
 }) {
   const set = (patch) => onChange({ ...value, ...patch });
@@ -21,7 +21,7 @@ export default function DateRangeFilter({
   const clear = () => onChange({ from: '', to: '' });
 
   const inp = {
-    padding: '4px 6px', fontSize: 12, fontFamily: 'Tahoma, sans-serif',
+    padding: '4px 6px', fontSize: 12, fontFamily: 'inherit',
     border: `1px solid ${color}`, borderRadius: 4,
   };
   const qbtn = (active) => ({
@@ -44,7 +44,7 @@ export default function DateRangeFilter({
   return (
     <div style={{
       display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap',
-      padding: '8px 10px', background: '#f9f9f9', border: '1px solid #e0e0e0',
+      padding: '8px 10px', background: '#f9f9f9', border: '1px solid #e2e8f0',
       borderRadius: 6, marginBottom: 10,
     }}>
       <span style={{ fontWeight: 'bold', fontSize: 12, color }}>{label}</span>

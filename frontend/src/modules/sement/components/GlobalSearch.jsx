@@ -81,7 +81,7 @@ export default function GlobalSearch() {
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 200)}
         placeholder="🔍 Qidiruv: mijoz, telefon, mashina, summa..."
-        style={{ width: 320, padding: '7px 12px', fontSize: 13, border: 'none', borderRadius: 16, outline: 'none', fontFamily: 'Tahoma, sans-serif' }}
+        style={{ width: 320, padding: '7px 12px', fontSize: 13, border: 'none', borderRadius: 16, outline: 'none', fontFamily: 'inherit' }}
       />
 
       {open && query.length >= 2 && (
@@ -90,7 +90,7 @@ export default function GlobalSearch() {
           background: '#fff', borderRadius: 6, boxShadow: '0 6px 24px rgba(0,0,0,0.25)', zIndex: 900, color: '#000',
         }}>
           {!hasResults && (
-            <div style={{ padding: 14, color: '#888', fontSize: 13, fontFamily: 'Tahoma, sans-serif' }}>Hech narsa topilmadi.</div>
+            <div style={{ padding: 14, color: '#888', fontSize: 13, fontFamily: 'inherit' }}>Hech narsa topilmadi.</div>
           )}
 
           {results.custResults?.length > 0 && (
@@ -107,7 +107,7 @@ export default function GlobalSearch() {
                     {!c.registered && <span style={{ fontSize: 10, color: '#999', border: '1px solid #ddd', borderRadius: 3, padding: '0 4px' }}>bazada yo'q</span>}
                     {c.phone && <span style={{ fontSize: 11, color: '#888' }}>📞 {c.phone}</span>}
                   </span>
-                  {c.qoldiqQarz > 0 && <span style={{ fontSize: 12, color: '#c62828', fontWeight: 'bold', fontFamily: 'monospace' }}>{fmt(c.qoldiqQarz)} so'm qarz</span>}
+                  {c.qoldiqQarz > 0 && <span style={{ fontSize: 12, color: '#dc2626', fontWeight: 'bold', fontFamily: 'monospace' }}>{fmt(c.qoldiqQarz)} so'm qarz</span>}
                 </button>
               ))}
             </div>
@@ -138,8 +138,8 @@ export default function GlobalSearch() {
 
 const rowStyle = {
   display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10,
-  width: '100%', textAlign: 'left', padding: '8px 12px', border: 'none', borderBottom: '1px solid #f0f0f0',
-  background: '#fff', cursor: 'pointer', fontSize: 13, fontFamily: 'Tahoma, sans-serif',
+  width: '100%', textAlign: 'left', padding: '8px 12px', border: 'none', borderBottom: '1px solid #f1f5f9',
+  background: '#fff', cursor: 'pointer', fontSize: 13, fontFamily: 'inherit',
 };
 
 function Group({ children }) {

@@ -43,7 +43,7 @@ export default function CustomerSelect({
     // bilmaydi va avansi bor mijozga jimgina naqd/nasiya yozib yuborardi.
     ).slice(0, 8).map(c => ({
       key: 'c' + c.id, name: c.name, sub: c.phone || '',
-      badge: '👤', badgeColor: '#1565c0',
+      badge: '👤', badgeColor: '#0b5cad',
       advance: advanceBalanceOf ? advanceBalanceOf(c.name) : 0,
     })),
 
@@ -56,7 +56,7 @@ export default function CustomerSelect({
     ...workers.filter(w =>
       w.name.toLowerCase().includes(query.toLowerCase()) ||
       (w.phone || '').includes(query)
-    ).slice(0, 4).map(w => ({ key: 'w' + w.id, name: w.name, sub: w.role || w.phone || '', badge: '👷', badgeColor: '#e65100' })),
+    ).slice(0, 4).map(w => ({ key: 'w' + w.id, name: w.name, sub: w.role || w.phone || '', badge: '👷', badgeColor: '#d97706' })),
   ] : [];
 
   const suggestions = allEntries;
@@ -112,7 +112,7 @@ export default function CustomerSelect({
 
   const inputStyle = {
     padding: '3px 6px',
-    fontFamily: 'Tahoma, sans-serif',
+    fontFamily: 'inherit',
     fontSize: 12,
     border: '2px inset #ffffff',
     width,
@@ -153,7 +153,7 @@ export default function CustomerSelect({
                     onMouseDown={() => select(entry.name)}
                     style={{
                       padding: '5px 10px', cursor: 'pointer',
-                      borderBottom: '1px solid #f0f0f0',
+                      borderBottom: '1px solid #f1f5f9',
                       display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                     }}
                     onMouseEnter={e => e.currentTarget.style.background = '#f5f5f5'}
@@ -210,7 +210,7 @@ export default function CustomerSelect({
               style={{
                 position: 'absolute', top: '100%', left: 0, marginTop: 2, zIndex: 400,
                 padding: '4px 10px', fontSize: 12, fontWeight: 'bold', cursor: 'pointer',
-                background: '#e8f5e9', color: '#1b5e20', border: '1px solid #2e7d32',
+                background: '#e8f5e9', color: '#166534', border: '1px solid #15803d',
                 borderRadius: 4, whiteSpace: 'nowrap',
               }}
             >
@@ -306,7 +306,7 @@ export default function CustomerSelect({
                   style={{
                     flex: 1, padding: '7px 0', fontSize: 13,
                     background: '#ffebee', border: '1px solid #e53935',
-                    borderRadius: 4, cursor: 'pointer', color: '#c62828',
+                    borderRadius: 4, cursor: 'pointer', color: '#dc2626',
                   }}
                 >
                   ✕ Bekor

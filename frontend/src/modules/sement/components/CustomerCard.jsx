@@ -37,7 +37,7 @@ const DateCell = ({ row, sales = [] }) => {
       <div>{row.date || '—'}</div>
       {t && (
         <div title={t.title}
-          style={{ fontSize: 10, fontWeight: t.factory ? 'bold' : 'normal', color: t.factory ? '#e65100' : '#888' }}>
+          style={{ fontSize: 10, fontWeight: t.factory ? 'bold' : 'normal', color: t.factory ? '#d97706' : '#888' }}>
           🕒 {t.time}
         </div>
       )}
@@ -82,7 +82,7 @@ export default function CustomerCard({ name, onClose }) {
     <tr>
       <td colSpan={cols} style={{ textAlign: 'center', padding: '8px', background: '#fff8e1' }}>
         <button onClick={() => setOpenAll(p => ({ ...p, [key]: true }))}
-          style={{ background: 'none', border: '1px solid #e65100', color: '#e65100', borderRadius: 4, padding: '3px 12px', cursor: 'pointer', fontSize: 12 }}>
+          style={{ background: 'none', border: '1px solid #d97706', color: '#d97706', borderRadius: 4, padding: '3px 12px', cursor: 'pointer', fontSize: 12 }}>
           … yana {list.length - CAP} ta — hammasini ko'rsatish
         </button>
       </td>
@@ -118,10 +118,10 @@ export default function CustomerCard({ name, onClose }) {
     >
       <div
         onClick={e => e.stopPropagation()}
-        style={{ background: '#fff', borderRadius: 8, width: '100%', maxWidth: 760, boxShadow: '0 8px 30px rgba(0,0,0,0.3)', fontFamily: 'Tahoma, Arial, sans-serif' }}
+        style={{ background: '#fff', borderRadius: 8, width: '100%', maxWidth: 760, boxShadow: '0 8px 30px rgba(0,0,0,0.3)', fontFamily: 'inherit' }}
       >
         {/* ── Sarlavha (ixcham) ── */}
-        <div style={{ background: '#003366', color: '#fff', padding: '10px 14px', borderRadius: '8px 8px 0 0' }}>
+        <div style={{ background: '#0b5cad', color: '#fff', padding: '10px 14px', borderRadius: '8px 8px 0 0' }}>
           {/* 1-qator: Ism + badge + tugmalar */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 16, fontWeight: 'bold' }}>👤 {name}</span>
@@ -132,7 +132,7 @@ export default function CustomerCard({ name, onClose }) {
               </button>
             )}
             {tgLinked
-              ? <span style={{ background: '#2e7d32', padding: '1px 7px', borderRadius: 8, fontSize: 10 }}>📱 Telegram ulangan</span>
+              ? <span style={{ background: '#15803d', padding: '1px 7px', borderRadius: 8, fontSize: 10 }}>📱 Telegram ulangan</span>
               : deepLink && <span style={{ background: 'rgba(255,136,0,0.85)', padding: '1px 7px', borderRadius: 8, fontSize: 10 }}>⚠️ Ulanmagan</span>
             }
             {/* Tugmalar — o'ngga surish */}
@@ -145,7 +145,7 @@ export default function CustomerCard({ name, onClose }) {
               </button>
               {cust?.phone && (
                 <button onClick={() => setNotify(true)}
-                  style={{ background: '#2e7d32', border: 'none', color: '#fff', fontSize: 12, padding: '4px 10px', borderRadius: 6, cursor: 'pointer', fontWeight: 'bold' }}>
+                  style={{ background: '#15803d', border: 'none', color: '#fff', fontSize: 12, padding: '4px 10px', borderRadius: 6, cursor: 'pointer', fontWeight: 'bold' }}>
                   ✉️ Xabar
                 </button>
               )}
@@ -188,13 +188,13 @@ export default function CustomerCard({ name, onClose }) {
         {/* Telegram havola — ulashish (faqat ulanmagan bo'lsa) */}
         {!tgLinked && deepLink && (
           <div style={{ background:'#e3f2fd', borderBottom:'1px solid #90caf9', padding:'10px 18px', display:'flex', alignItems:'center', gap:12, flexWrap:'wrap' }}>
-            <span style={{ fontSize:13, color:'#0d47a1', fontWeight:'bold' }}>📲 Mijozni botga ulash:</span>
+            <span style={{ fontSize:13, color:'#0a4a8c', fontWeight:'bold' }}>📲 Mijozni botga ulash:</span>
             <code style={{ fontSize:12, background:'#fff', padding:'3px 8px', borderRadius:4, border:'1px solid #90caf9', color:'#333', userSelect:'all' }}>
               {deepLink}
             </code>
             <button
               onClick={() => { navigator.clipboard.writeText(deepLink); alert('✅ Havola nusxalandi!'); }}
-              style={{ padding:'5px 14px', background:'#1565c0', color:'#fff', border:'none', borderRadius:4, cursor:'pointer', fontWeight:'bold', fontSize:12 }}>
+              style={{ padding:'5px 14px', background:'#0b5cad', color:'#fff', border:'none', borderRadius:4, cursor:'pointer', fontWeight:'bold', fontSize:12 }}>
               📋 Nusxa olish
             </button>
             <a
@@ -223,17 +223,17 @@ export default function CustomerCard({ name, onClose }) {
             {box(
               s.balans < 0 ? "Balans (qarzdor)" : s.balans > 0 ? "Balans (puli bizda)" : "Balans",
               (s.balans === 0 ? '0' : `${s.balans > 0 ? '+' : '−'}${fmt(Math.abs(s.balans))}`) + " so'm",
-              s.balans < 0 ? '#c62828' : s.balans > 0 ? '#2e7d32' : '#757575',
+              s.balans < 0 ? '#dc2626' : s.balans > 0 ? '#15803d' : '#757575',
               s.balans < 0 ? '#ffebee' : s.balans > 0 ? '#e8f5e9' : '#f5f5f5',
             )}
-            {box("Qoldiq qarz (bizga)", fmt(s.qolganQarz) + " so'm", '#c62828', '#ffebee')}
-            {box("Qoldiq avans",        fmt(s.qolganAvans) + " so'm", '#1565c0', '#e3f2fd')}
+            {box("Qoldiq qarz (bizga)", fmt(s.qolganQarz) + " so'm", '#dc2626', '#ffebee')}
+            {box("Qoldiq avans",        fmt(s.qolganAvans) + " so'm", '#0b5cad', '#e3f2fd')}
             {/* Ortiqcha to'lov: payDebt qarzdan ko'p to'lashga tasdiq bilan
                 ruxsat beradi. Bu summa qarz qoldig'ida ko'rinmaydi, avans ham
                 emas — ko'rsatilmasa mijoz "pulim qayerda?" deb so'raydi. */}
             {s.ortiqchaTolov > 0 &&
-              box("⚠️ Ortiqcha to'lov", fmt(s.ortiqchaTolov) + " so'm", '#e65100', '#fff3e0')}
-            {box("Jami xarid",          fmt(s.totalXarid) + " so'm", '#2e7d32', '#e8f5e9')}
+              box("⚠️ Ortiqcha to'lov", fmt(s.ortiqchaTolov) + " so'm", '#d97706', '#fff3e0')}
+            {box("Jami xarid",          fmt(s.totalXarid) + " so'm", '#15803d', '#e8f5e9')}
             {box("Jami tonna",          fmtT(s.totalTon) + " tn",    '#5d4037', '#efebe9')}
           </div>
 
@@ -273,8 +273,8 @@ export default function CustomerCard({ name, onClose }) {
                         <DateCell row={r} sales={s.sales} />
                         <TicketCell row={r} sales={s.sales} recvRows={recvRows} />
                         <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>{fmt(r.amount)}</td>
-                        <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#2e7d32' }}>{fmt(r.paid)}</td>
-                        <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold', color: qoldiq > 0 ? '#c62828' : '#888' }}>{fmt(qoldiq)}</td>
+                        <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#15803d' }}>{fmt(r.paid)}</td>
+                        <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold', color: qoldiq > 0 ? '#dc2626' : '#888' }}>{fmt(qoldiq)}</td>
                         <td style={{ fontSize: 12, color: '#555' }}>{r.note || '—'}</td>
                         <td><SrcBtn onClick={() => setSource({ kind: 'debt', row: r })} /></td>
                       </tr>
@@ -299,7 +299,7 @@ export default function CustomerCard({ name, onClose }) {
                         <td style={{ fontSize: 12 }}>{r.date}</td>
                         <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>{fmt(r.amount)}</td>
                         <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#ef6c00' }}>{fmt(r.used)}</td>
-                        <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold', color: '#1565c0' }}>{fmt(qoldiq)}</td>
+                        <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold', color: '#0b5cad' }}>{fmt(qoldiq)}</td>
                         <td style={{ fontSize: 12, color: '#555' }}>{r.note || '—'}</td>
                         <td><SrcBtn onClick={() => setSource({ kind: 'advance', row: r })} /></td>
                       </tr>
@@ -316,7 +316,7 @@ export default function CustomerCard({ name, onClose }) {
               "qayerdan kelgani noaniq" bo'lib ko'rinardi. */}
           {s.unlinked && s.unlinked.length > 0 && (
             <Section title={`⚠️ Bog'lanmagan pul harakatlari (${s.unlinked.length})`}>
-              <div style={{ fontSize: 11, color: '#e65100', background: '#fff3e0', padding: '6px 10px', borderRadius: 4, marginBottom: 8, lineHeight: 1.5 }}>
+              <div style={{ fontSize: 11, color: '#d97706', background: '#fff3e0', padding: '6px 10px', borderRadius: 4, marginBottom: 8, lineHeight: 1.5 }}>
                 Bu yozuvlar mijozga biriktirilgan, lekin hech qanday sotuv, qarz yoki
                 avansga ulanmagan (masalan Bank kirim yoki tahrirda qo'lda biriktirilgan).
                 Jami: kirim <b>{fmt(s.unlinkedIn)}</b> · chiqim <b>{fmt(s.unlinkedOut)}</b> so'm.
@@ -332,7 +332,7 @@ export default function CustomerCard({ name, onClose }) {
                         <td style={{ fontSize: 12 }}>{r.date}</td>
                         <td style={{ fontSize: 12 }}>{chLbl}</td>
                         <td style={{ fontSize: 12, color: '#555' }}>{typeof r.desc === 'object' ? r.desc.latn : (r.desc || '—')}</td>
-                        <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold', color: pos ? '#2e7d32' : '#c62828' }}>
+                        <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold', color: pos ? '#15803d' : '#dc2626' }}>
                           {pos ? '+' : '-'}{fmt(Math.abs(Number(r.amount)))}
                         </td>
                         <td><SrcBtn onClick={() => setSource({ kind: r._ch === 'bank' ? 'bank' : r._ch === 'click' ? 'click' : 'cash', row: r })} /></td>
@@ -411,7 +411,7 @@ function AktSverkaModal({ name, s, aktRef, recvRows = [], onClose, onExcel }) {
         .sub { text-align: center; font-size: 12px; margin-bottom: 10px; }
         table { width: 100%; border-collapse: collapse; margin: 8px 0; }
         th, td { border: 1px solid #000; padding: 4px 6px; font-size: 11px; }
-        th { background: #f0f0f0; font-weight: bold; }
+        th { background: #f1f5f9; font-weight: bold; }
         .total-row { background: #ffff00; font-weight: bold; }
         .sign { display: flex; justify-content: space-between; margin-top: 50px; }
         @media print { button { display: none; } }
@@ -422,14 +422,14 @@ function AktSverkaModal({ name, s, aktRef, recvRows = [], onClose, onExcel }) {
 
   return (
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 2000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: 16, overflowY: 'auto' }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: '#fff', border: '2px solid #003366', width: '95%', maxWidth: 900, marginTop: 10, boxShadow: '4px 4px 20px rgba(0,0,0,0.4)' }}>
+      <div onClick={e => e.stopPropagation()} style={{ background: '#fff', border: '2px solid #0b5cad', width: '95%', maxWidth: 900, marginTop: 10, boxShadow: '4px 4px 20px rgba(0,0,0,0.4)' }}>
         {/* Header */}
-        <div style={{ background: '#003366', color: '#fff', padding: '10px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ background: '#0b5cad', color: '#fff', padding: '10px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <b style={{ fontSize: 14 }}>📋 Akt Sverka: {name}</b>
           <div style={{ display: 'flex', gap: 8 }}>
             <button onClick={handlePrint} style={aktBtn('#006600')}>🖨 Chop etish</button>
             <button onClick={onExcel}    style={aktBtn('#1d6f42')}>📥 Excel yuklab olish</button>
-            <button onClick={onClose}   style={aktBtn('#c62828')}>✕ Yopish</button>
+            <button onClick={onClose}   style={aktBtn('#dc2626')}>✕ Yopish</button>
           </div>
         </div>
 
@@ -453,7 +453,7 @@ function AktSverkaModal({ name, s, aktRef, recvRows = [], onClose, onExcel }) {
           {/* Umumiy raqamlar */}
           <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 16, border: '1px solid #000' }}>
             <thead>
-              <tr style={{ background: '#f0f0f0' }}>
+              <tr style={{ background: '#f1f5f9' }}>
                 <th style={aTh}>Jami xarid (so'm)</th>
                 <th style={aTh}>Jami tonna</th>
                 <th style={{ ...aTh, color: '#006600' }}>Jami to'landi</th>
@@ -479,7 +479,7 @@ function AktSverkaModal({ name, s, aktRef, recvRows = [], onClose, onExcel }) {
           <div style={{ fontWeight: 'bold', fontSize: 12, marginBottom: 4, borderBottom: '1px solid #000', paddingBottom: 2 }}>Xaridlar / Sotuvlar ({salesSorted.length} ta)</div>
           <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 16 }}>
             <thead>
-              <tr style={{ background: '#f0f0f0' }}>
+              <tr style={{ background: '#f1f5f9' }}>
                 <th style={aTh}>#</th>
                 <th style={aTh}>Sana / vaqt</th>
                 {/* Bir kunda bir necha tiketdan yuk kelishi mumkin */}
@@ -531,7 +531,7 @@ function AktSverkaModal({ name, s, aktRef, recvRows = [], onClose, onExcel }) {
               </div>
               <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 16 }}>
                 <thead>
-                  <tr style={{ background: '#f0f0f0' }}>
+                  <tr style={{ background: '#f1f5f9' }}>
                     <th style={aTh}>#</th>
                     <th style={aTh}>Sana</th>
                     <th style={aTh}>Tiket №</th>
@@ -581,7 +581,7 @@ function AktSverkaModal({ name, s, aktRef, recvRows = [], onClose, onExcel }) {
               </div>
               <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 16 }}>
                 <thead>
-                  <tr style={{ background: '#f0f0f0' }}>
+                  <tr style={{ background: '#f1f5f9' }}>
                     <th style={aTh}>#</th>
                     <th style={aTh}>Sana</th>
                     <th style={{ ...aTh, textAlign: 'right' }}>Avans summasi</th>
@@ -620,7 +620,7 @@ function AktSverkaModal({ name, s, aktRef, recvRows = [], onClose, onExcel }) {
               <div style={{ fontWeight: 'bold', fontSize: 12, marginBottom: 4, borderBottom: '1px solid #000', paddingBottom: 2 }}>Mijoz to'lovlari ({allPayments.length} ta)</div>
               <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 16 }}>
                 <thead>
-                  <tr style={{ background: '#f0f0f0' }}>
+                  <tr style={{ background: '#f1f5f9' }}>
                     <th style={aTh}>#</th>
                     <th style={aTh}>Sana</th>
                     <th style={{ ...aTh, textAlign: 'right', color: '#006600' }}>To'lov summasi</th>
@@ -662,7 +662,7 @@ function AktSverkaModal({ name, s, aktRef, recvRows = [], onClose, onExcel }) {
 }
 
 const aktBtn = (bg) => ({ padding: '5px 14px', background: bg, color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer', fontWeight: 'bold', fontSize: 12 });
-const aTh = { border: '1px solid #000', padding: '4px 6px', fontSize: 11, fontWeight: 'bold', background: '#f0f0f0' };
+const aTh = { border: '1px solid #000', padding: '4px 6px', fontSize: 11, fontWeight: 'bold', background: '#f1f5f9' };
 const aTd = { border: '1px solid #ccc', padding: '3px 6px', fontSize: 11 };
 
 // "Bu yozuv qayerdan keldi?" tugmasi — har bir qatorning oxirida.

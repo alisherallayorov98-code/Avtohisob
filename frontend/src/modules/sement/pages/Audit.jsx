@@ -7,12 +7,12 @@ const fmt = (n) => Number(n || 0).toLocaleString('ru-RU').replace(/,/g, ' ');
 const fmtDateTime = (ts) => new Date(ts).toLocaleString('ru-RU');
 
 const ACTION = {
-  create: { label: 'Qo\'shildi', color: '#2e7d32', icon: '➕' },
+  create: { label: 'Qo\'shildi', color: '#15803d', icon: '➕' },
   update: { label: 'O\'zgartirildi', color: '#ef6c00', icon: '✎' },
-  delete: { label: 'O\'chirildi', color: '#c62828', icon: '🗑' },
+  delete: { label: 'O\'chirildi', color: '#dc2626', icon: '🗑' },
 };
-const SEV = { critical: { bg: '#b71c1c', border: '#7f0000', color: '#fff', label: 'ENG XAVFLI' },
-              high: { bg: '#ffebee', border: '#c62828', color: '#c62828', label: 'Yuqori' },
+const SEV = { critical: { bg: '#b91c1c', border: '#7f0000', color: '#fff', label: 'ENG XAVFLI' },
+              high: { bg: '#ffebee', border: '#dc2626', color: '#dc2626', label: 'Yuqori' },
               medium: { bg: '#fff8e1', border: '#ef6c00', color: '#ef6c00', label: 'O\'rta' } };
 // Eng yuqori toifa: yopilgan kunga qaytib yozilgan tonna yoki pul chiqimi.
 const isCritical = (e) => (e.flags || []).some(f => f.severity === 'critical');
@@ -54,10 +54,10 @@ export default function Audit() {
   const highCount = suspicious.filter(e => e.flags.some(f => f.severity === 'high')).length;
 
   return (
-    <div style={{ fontFamily: 'Tahoma, Verdana, Arial, sans-serif', fontSize: 13, paddingBottom: 40 }}>
+    <div style={{ fontFamily: 'inherit', fontSize: 13, paddingBottom: 40 }}>
 
       {/* Izoh */}
-      <div style={{ background: '#e3f2fd', border: '1px solid #bbdefb', borderRadius: 6, padding: '10px 14px', marginBottom: 14, fontSize: 12, color: '#1565c0', lineHeight: 1.6 }}>
+      <div style={{ background: '#e3f2fd', border: '1px solid #bbdefb', borderRadius: 6, padding: '10px 14px', marginBottom: 14, fontSize: 12, color: '#0b5cad', lineHeight: 1.6 }}>
         🔒 <strong>Nazorat jurnali</strong> — har bir o'zgarish <strong>server vaqti</strong> bilan yoziladi.
         Xodim qaysi "sana"ni qo'ymasin, server haqiqiy vaqtni biladi — shu sababli
         <strong> orqaga sana</strong> bilan yozilgan xarajatlar, eski yozuvlarni tahrirlash/o'chirish darrov bilinadi.
@@ -67,7 +67,7 @@ export default function Audit() {
       {/* "Eng xavfli" toifaning izohi. Ayblov emas — nazoratning MA'NOSI
           tushuntiriladi: hamma bitta hisobdan ishlagani uchun jurnal yagona
           ishonchli guvoh bo'lib qoladi. */}
-      <div style={{ background: '#fff5f5', border: '1px solid #ef9a9a', borderLeft: '5px solid #b71c1c', borderRadius: 6, padding: '10px 14px', marginBottom: 14, fontSize: 12, color: '#7f0000', lineHeight: 1.7 }}>
+      <div style={{ background: '#fff5f5', border: '1px solid #ef9a9a', borderLeft: '5px solid #b91c1c', borderRadius: 6, padding: '10px 14px', marginBottom: 14, fontSize: 12, color: '#7f0000', lineHeight: 1.7 }}>
         🚨 <strong>"Eng xavfli" nima uchun alohida ajratilgan?</strong><br />
         Yopilgan kunga qaytib <strong>tonna</strong> yoki <strong>pul chiqimi</strong> yozilsa, u yozuv
         bugungi kassa va qoldiqda ko'rinmaydi — o'sha kunning hisoboti esa allaqachon tekshirilib bo'lingan bo'ladi.
@@ -85,19 +85,19 @@ export default function Audit() {
       <div style={{ display: 'flex', gap: 12, marginBottom: 14, flexWrap: 'wrap' }}>
         <Stat label="Jami o'zgarishlar" value={entries.length} color="#283593" bg="#e8eaf6" />
         <Stat label="Shubhali harakatlar" value={suspicious.length} color="#ef6c00" bg="#fff3e0" />
-        <Stat label="Yuqori xavf" value={highCount} color="#c62828" bg="#ffebee" />
-        <Stat label="🚨 Eng xavfli" value={critical.length} color="#b71c1c" bg="#ffcdd2" />
-        <button onClick={refresh} style={{ marginLeft: 'auto', alignSelf: 'center', padding: '8px 16px', cursor: 'pointer', background: '#1565c0', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 'bold' }}>
+        <Stat label="Yuqori xavf" value={highCount} color="#dc2626" bg="#ffebee" />
+        <Stat label="🚨 Eng xavfli" value={critical.length} color="#b91c1c" bg="#ffcdd2" />
+        <button onClick={refresh} style={{ marginLeft: 'auto', alignSelf: 'center', padding: '8px 16px', cursor: 'pointer', background: '#0b5cad', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 'bold' }}>
           🔄 Yangilash
         </button>
       </div>
 
       {/* Tabs + qidiruv */}
       <div style={{ display: 'flex', gap: 8, marginBottom: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-        <button onClick={() => setTab('critical')} style={tabBtn(tab === 'critical', '#b71c1c')}>
+        <button onClick={() => setTab('critical')} style={tabBtn(tab === 'critical', '#b91c1c')}>
           🚨 Eng xavfli ({critical.length})
         </button>
-        <button onClick={() => setTab('suspicious')} style={tabBtn(tab === 'suspicious', '#c62828')}>
+        <button onClick={() => setTab('suspicious')} style={tabBtn(tab === 'suspicious', '#dc2626')}>
           ⚠️ Shubhali harakatlar ({suspicious.length})
         </button>
         <button onClick={() => setTab('all')} style={tabBtn(tab === 'all', '#283593')}>
@@ -128,7 +128,7 @@ export default function Audit() {
       </div>
 
       {loading ? <p style={{ color: '#888' }}>Yuklanmoqda...</p>
-       : err ? <p style={{ color: '#c62828' }}>Xato: {err}</p>
+       : err ? <p style={{ color: '#dc2626' }}>Xato: {err}</p>
        : list.length === 0 ? (
         <p style={{ color: '#888', fontStyle: 'italic', marginTop: 20 }}>
           {tab === 'critical' ? '✅ Yopilgan kunga qaytib yozilgan tonna yoki chiqim yo\'q — hammasi o\'z kunida kiritilgan.'
@@ -157,7 +157,7 @@ export default function Audit() {
               const topSev = crit ? 'critical' : e.flags?.some(f => f.severity === 'high') ? 'high' : e.flags?.length ? 'medium' : null;
               const rowBg = topSev === 'critical' ? '#ffebee' : topSev === 'high' ? '#fff5f5' : topSev === 'medium' ? '#fffdf5' : (i % 2 ? '#fafafa' : '#fff');
               return (
-                <tr key={i} style={{ background: rowBg, borderLeft: crit ? '5px solid #b71c1c' : undefined }}>
+                <tr key={i} style={{ background: rowBg, borderLeft: crit ? '5px solid #b91c1c' : undefined }}>
                   <td style={{ fontFamily: 'monospace', fontSize: 12 }}>{fmtDateTime(e.ts)}</td>
                   <td style={{ fontWeight: 'bold' }}>{e.userName} <span style={{ fontSize: 10, color: '#999' }}>({e.role})</span></td>
                   <td style={{ color: act.color, fontWeight: 'bold' }}>{act.icon} {act.label}</td>

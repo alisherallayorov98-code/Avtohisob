@@ -86,13 +86,13 @@ export default function Monitoring() {
   };
 
   return (
-    <div style={{ fontFamily: 'Tahoma, Verdana, Arial, sans-serif', fontSize: 13 }}>
+    <div style={{ fontFamily: 'inherit', fontSize: 13 }}>
 
       {/* ── TUSHUNTIRISH ──────────────────────────────────────────────────── */}
-      <div style={{ background: '#e3f2fd', border: '1px solid #90caf9', borderRadius: 6, padding: '10px 14px', marginBottom: 14, fontSize: 12.5, color: '#0d47a1', lineHeight: 1.6 }}>
+      <div style={{ background: '#e3f2fd', border: '1px solid #90caf9', borderRadius: 6, padding: '10px 14px', marginBottom: 14, fontSize: 12.5, color: '#0a4a8c', lineHeight: 1.6 }}>
         <strong>🔔 Mijoz nazorati nima?</strong> Doimiy mijozlaringizni "Nazoratga" qo'shing.
         Agar mijoz belgilangan muddat ichida (hozir: <b>{globalDays} kun</b>) yangi yuk olmasa —
-        u <b style={{ color: '#c62828' }}>"JIM QOLDI"</b> deb belgilanadi. Demak u boshqa joydan olmoqda
+        u <b style={{ color: '#dc2626' }}>"JIM QOLDI"</b> deb belgilanadi. Demak u boshqa joydan olmoqda
         yoki to'lovni cho'zmoqda — darhol bog'laning.
       </div>
 
@@ -102,8 +102,8 @@ export default function Monitoring() {
         {PRESETS.map(p => (
           <button key={p.d} onClick={() => updateAppSettings({ monitorDays: p.d })} style={{
             padding: '5px 14px', cursor: 'pointer', borderRadius: 4, fontSize: 12, fontWeight: 'bold',
-            border: `2px solid ${globalDays === p.d ? '#1565c0' : '#ccc'}`,
-            background: globalDays === p.d ? '#1565c0' : '#fff',
+            border: `2px solid ${globalDays === p.d ? '#0b5cad' : '#ccc'}`,
+            background: globalDays === p.d ? '#0b5cad' : '#fff',
             color: globalDays === p.d ? '#fff' : '#555',
           }}>{p.label}</button>
         ))}
@@ -118,11 +118,11 @@ export default function Monitoring() {
       <div style={{ display: 'flex', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
         <StatBox label="Nazoratda" value={monitored.length} unit="mijoz" color="#283593" bg="#e8eaf6"
           onClick={() => setFilter('all')} active={filter === 'all'} />
-        <StatBox label="⚠️ Jim qolgan" value={alertCount} unit="mijoz" color="#c62828" bg="#ffebee" bold
+        <StatBox label="⚠️ Jim qolgan" value={alertCount} unit="mijoz" color="#dc2626" bg="#ffebee" bold
           onClick={() => setFilter('alert')} active={filter === 'alert'} />
         <StatBox label="⏳ Yaqinlashmoqda" value={counts.warning || 0} unit="mijoz" color="#ef6c00" bg="#fff3e0"
           onClick={() => setFilter('warning')} active={filter === 'warning'} />
-        <StatBox label="✓ Faol" value={counts.ok || 0} unit="mijoz" color="#2e7d32" bg="#e8f5e9"
+        <StatBox label="✓ Faol" value={counts.ok || 0} unit="mijoz" color="#15803d" bg="#e8f5e9"
           onClick={() => setFilter('ok')} active={filter === 'ok'} />
       </div>
 
@@ -161,7 +161,7 @@ export default function Monitoring() {
                   </td>
                   <td>
                     {c.phone
-                      ? <a href={`tel:${c.phone}`} style={{ color: '#1565c0', textDecoration: 'none', fontWeight: 'bold', fontSize: 12 }}>📞 {c.phone}</a>
+                      ? <a href={`tel:${c.phone}`} style={{ color: '#0b5cad', textDecoration: 'none', fontWeight: 'bold', fontSize: 12 }}>📞 {c.phone}</a>
                       : <span style={{ color: '#bbb' }}>—</span>}
                   </td>
                   <td>
@@ -185,14 +185,14 @@ export default function Monitoring() {
                       </div>
                     ) : (
                       <button onClick={() => { setEditDaysId(c.id); setDaysVal(c.monitorDays || ''); }}
-                        title="Bu mijoz uchun alohida muddat" style={{ cursor: 'pointer', background: c.monitorDays ? '#fff3e0' : '#f0f0f0', border: '1px solid #ccc', borderRadius: 10, padding: '2px 9px', fontSize: 11.5, color: '#555' }}>
+                        title="Bu mijoz uchun alohida muddat" style={{ cursor: 'pointer', background: c.monitorDays ? '#fff3e0' : '#f1f5f9', border: '1px solid #ccc', borderRadius: 10, padding: '2px 9px', fontSize: 11.5, color: '#555' }}>
                         {effectiveDays(c, globalDays)} kun{c.monitorDays ? ' ✎' : ''}
                       </button>
                     )}
                   </td>
                   <td style={{ textAlign: 'right' }}>
                     {s.qolganQarz > 0
-                      ? <span style={{ background: '#c62828', color: '#fff', padding: '2px 8px', borderRadius: 10, fontSize: 12, fontWeight: 'bold', fontFamily: 'monospace' }}>{fmt(s.qolganQarz)}</span>
+                      ? <span style={{ background: '#dc2626', color: '#fff', padding: '2px 8px', borderRadius: 10, fontSize: 12, fontWeight: 'bold', fontFamily: 'monospace' }}>{fmt(s.qolganQarz)}</span>
                       : <span style={{ color: '#bbb', fontSize: 11 }}>—</span>}
                   </td>
                   <td>
@@ -230,5 +230,5 @@ function StatBox({ label, value, unit, color, bg, bold, onClick, active }) {
 }
 
 const infoBtn   = { padding: '2px 7px', cursor: 'pointer', background: '#e8eaf6', border: '1px solid #3949ab', borderRadius: 3, color: '#283593', fontSize: 12 };
-const miniGreen = { padding: '2px 6px', cursor: 'pointer', background: '#e8f5e9', border: '1px solid #4caf50', borderRadius: 3, color: '#2e7d32', fontSize: 11 };
-const miniRed   = { padding: '2px 6px', cursor: 'pointer', background: '#ffebee', border: '1px solid #e53935', borderRadius: 3, color: '#c62828', fontSize: 12 };
+const miniGreen = { padding: '2px 6px', cursor: 'pointer', background: '#e8f5e9', border: '1px solid #4caf50', borderRadius: 3, color: '#15803d', fontSize: 11 };
+const miniRed   = { padding: '2px 6px', cursor: 'pointer', background: '#ffebee', border: '1px solid #e53935', borderRadius: 3, color: '#dc2626', fontSize: 12 };

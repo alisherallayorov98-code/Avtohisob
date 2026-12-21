@@ -91,16 +91,16 @@ export default function TelegramOrder({ lang }) {
   useEffect(() => { setPage(1); }, [search, filterDate]);
   const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  const inp = { padding: '5px 8px', fontSize: 13, border: '1px solid #ccc', borderRadius: 3, fontFamily: 'Tahoma, sans-serif' };
+  const inp = { padding: '5px 8px', fontSize: 13, border: '1px solid #ccc', borderRadius: 3, fontFamily: 'inherit' };
 
   return (
-    <div style={{ fontFamily: 'Tahoma, Verdana, Arial, sans-serif', fontSize: 13 }}>
+    <div style={{ fontFamily: 'inherit', fontSize: 13 }}>
 
       {/* ── STATISTIKA PANELI ─────────────────────────────────────────────── */}
       <div style={{ display: 'flex', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
         <StatBox label="Kutilayotgan zakazlar" value={pendingCount}    unit="ta" sub={`${fmtTons(pendingTons)} tn`} color="#f57f17" bg="#fffde7" bold />
-        <StatBox label="Bajarilgan zakazlar"   value={completedCount}  unit="ta" sub={`${fmtTons(completedTons)} tn`} color="#2e7d32" bg="#e8f5e9" />
-        <StatBox label="Bekor qilingan"        value={fmtTons(canceledTons)} unit="tn" color="#c62828" bg="#ffebee" />
+        <StatBox label="Bajarilgan zakazlar"   value={completedCount}  unit="ta" sub={`${fmtTons(completedTons)} tn`} color="#15803d" bg="#e8f5e9" />
+        <StatBox label="Bekor qilingan"        value={fmtTons(canceledTons)} unit="tn" color="#dc2626" bg="#ffebee" />
         <StatBox label="Jami tushgan zakazlar" value={fmtTons(totalTons)} unit="tn" color={ACCENT}  bg={BG} />
       </div>
 
@@ -209,13 +209,13 @@ export default function TelegramOrder({ lang }) {
           <tbody>
             {paged.map((o, i) => {
               const bg = o.status === 'kutilmoqda' ? '#fffde7' : o.status === 'bajarildi' ? '#f1f8e9' : '#ffebee';
-              const sColor = o.status === 'kutilmoqda' ? '#f57f17' : o.status === 'bajarildi' ? '#2e7d32' : '#c62828';
+              const sColor = o.status === 'kutilmoqda' ? '#f57f17' : o.status === 'bajarildi' ? '#15803d' : '#dc2626';
               return (
                 <tr key={o.id} style={{ background: bg }}>
                   <td style={{ textAlign: 'center', color: '#888', fontSize: 11 }}>{i + 1}</td>
                   <td style={{ fontSize: 12 }}>{o.date}</td>
                   <td style={{ fontFamily: 'monospace', fontSize: 12, fontWeight: 'bold', color: '#555' }}>{fmtT(o.createdAt)}</td>
-                  <td style={{ fontWeight: 'bold', color: '#1565c0' }}>{o.customer}</td>
+                  <td style={{ fontWeight: 'bold', color: '#0b5cad' }}>{o.customer}</td>
                   <td style={{ fontSize: 12, color: '#006699', fontWeight: 'bold' }}>{o.brand || '—'}</td>
                   <td style={{ fontSize: 12 }}>
                     {o.tur
@@ -249,7 +249,7 @@ export default function TelegramOrder({ lang }) {
                   </td>
                   <td style={{ textAlign: 'center' }}>
                     <button onClick={() => { if(window.confirm("O'chirasizmi?")) deleteTgOrder(o.id); }}
-                      style={{ cursor: 'pointer', background: 'none', border: 'none', color: '#c62828' }}>✕</button>
+                      style={{ cursor: 'pointer', background: 'none', border: 'none', color: '#dc2626' }}>✕</button>
                   </td>
                 </tr>
               );

@@ -156,24 +156,24 @@ export default function Birja() {
     );
   };
 
-  const inp = { padding: '6px 9px', fontSize: 13, border: '1px solid #ccc', borderRadius: 4, fontFamily: 'Tahoma, sans-serif' };
-  const btn = { padding: '7px 16px', fontSize: 13, cursor: 'pointer', borderRadius: 6, border: '1px solid #ccc', background: '#f5f5f5', fontFamily: 'Tahoma, sans-serif' };
+  const inp = { padding: '6px 9px', fontSize: 13, border: '1px solid #ccc', borderRadius: 4, fontFamily: 'inherit' };
+  const btn = { padding: '7px 16px', fontSize: 13, cursor: 'pointer', borderRadius: 6, border: '1px solid #ccc', background: '#f5f5f5', fontFamily: 'inherit' };
 
   return (
-    <div style={{ fontFamily: 'Tahoma, Verdana, Arial, sans-serif', fontSize: 13, paddingBottom: 30 }}>
+    <div style={{ fontFamily: 'inherit', fontSize: 13, paddingBottom: 30 }}>
 
       {/* ── STATISTIKA ─────────────────────────────────────────────────────── */}
       <div style={{ display: 'flex', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
         <Stat label="Tiketlar" value={`${totals.tickets} ta`} color="#333" bg="#f5f5f5" />
         <Stat label="Birjadan olingan" value={`${fmtT(totals.birjaTons)} tn`} color="#00695c" bg="#e0f2f1" />
-        <Stat label="Zavoddan kelgan"  value={`${fmtT(totals.zavodTons)} tn`} color="#1565c0" bg="#e3f2fd" />
+        <Stat label="Zavoddan kelgan"  value={`${fmtT(totals.zavodTons)} tn`} color="#0b5cad" bg="#e3f2fd" />
         <Stat label="Farq (zavod − birja)"
           value={`${totals.diff > 0 ? '+' : ''}${fmtT(totals.diff)} tn`}
-          color={Math.abs(totals.diff) < 0.01 ? '#2e7d32' : '#c62828'}
+          color={Math.abs(totals.diff) < 0.01 ? '#15803d' : '#dc2626'}
           bg={Math.abs(totals.diff) < 0.01 ? '#e8f5e9' : '#ffebee'} big />
-        <Stat label="Farqli tiket" value={`${totals.farqli} ta`} color="#c62828" bg="#ffebee"
+        <Stat label="Farqli tiket" value={`${totals.farqli} ta`} color="#dc2626" bg="#ffebee"
           onClick={() => setOnly('farqli')} />
-        <Stat label="Yopilgan" value={`${totals.yopilgan} ta`} color="#2e7d32" bg="#e8f5e9"
+        <Stat label="Yopilgan" value={`${totals.yopilgan} ta`} color="#15803d" bg="#e8f5e9"
           onClick={() => setOnly('yopilgan')} />
       </div>
 
@@ -213,7 +213,7 @@ export default function Birja() {
                 <label key={k} style={{ display: 'block' }}>
                   <span style={{ display: 'block', fontSize: 11, fontWeight: 'bold', color: '#555', marginBottom: 3 }}>{label}</span>
                   <select value={mapCols[k]} onChange={e => setMapCols({ ...mapCols, [k]: Number(e.target.value) })}
-                    style={{ ...inp, width: 170, borderColor: (k === 'ticket' || k === 'tons') && mapCols[k] < 0 ? '#c62828' : '#ccc' }}>
+                    style={{ ...inp, width: 170, borderColor: (k === 'ticket' || k === 'tons') && mapCols[k] < 0 ? '#dc2626' : '#ccc' }}>
                     <option value={-1}>— yo'q —</option>
                     {sheet.headers.map((h, i) => (
                       <option key={i} value={i}>{String.fromCharCode(65 + i)}: {h || '(nomsiz)'}</option>
@@ -237,10 +237,10 @@ export default function Birja() {
                     return (
                       <tr key={i} style={{ background: bad ? '#ffebee' : (i % 2 ? '#fafafa' : '#fff') }}>
                         <td style={{ color: '#888', textAlign: 'center' }}>{i + 1}</td>
-                        <td style={{ fontWeight: 'bold', color: r.ticket ? '#00695c' : '#c62828' }}>{r.ticket || '⚠ yo‘q'}</td>
+                        <td style={{ fontWeight: 'bold', color: r.ticket ? '#00695c' : '#dc2626' }}>{r.ticket || '⚠ yo‘q'}</td>
                         <td style={{ fontSize: 11 }}>{r.date || '—'}</td>
                         <td style={{ fontSize: 11 }}>{r.marka || '—'}</td>
-                        <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold', color: r.tons > 0 ? '#333' : '#c62828' }}>{fmtT(r.tons)}</td>
+                        <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold', color: r.tons > 0 ? '#333' : '#dc2626' }}>{fmtT(r.tons)}</td>
                         <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>{r.price ? fmt(r.price) : '—'}</td>
                         <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>{r.summa ? fmt(r.summa) : '—'}</td>
                       </tr>
@@ -252,12 +252,12 @@ export default function Birja() {
             {parsed.length > 60 && <div style={{ fontSize: 11, color: '#888', marginTop: 4 }}>…yana {parsed.length - 60} ta qator</div>}
 
             <div style={{ display: 'flex', gap: 8, marginTop: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-              <button onClick={doImport} style={{ ...btn, background: '#2e7d32', color: '#fff', border: 'none', fontWeight: 'bold' }}>
+              <button onClick={doImport} style={{ ...btn, background: '#15803d', color: '#fff', border: 'none', fontWeight: 'bold' }}>
                 ✅ {parsed.filter(r => r.ticket && r.tons > 0).length} ta qatorni import qilish
               </button>
               <button onClick={() => setSheet(null)} style={btn}>Bekor</button>
               {badRows.length > 0 && (
-                <span style={{ fontSize: 12, color: '#c62828' }}>
+                <span style={{ fontSize: 12, color: '#dc2626' }}>
                   ⚠️ {badRows.length} ta qatorda tiket yoki tonna yo'q — ular o'tkazib yuboriladi
                 </span>
               )}
@@ -335,12 +335,12 @@ export default function Birja() {
                       </button>
                       <div style={{ fontSize: 10, color: '#888' }}>
                         birja: {r.birja.length} qator · zavod: {r.recv.length} mashina
-                        {r.pendingTons > 0 && <span style={{ color: '#e65100' }}> · ⚠ tasdiqlanmagan {fmtT(r.pendingTons)} tn</span>}
+                        {r.pendingTons > 0 && <span style={{ color: '#d97706' }}> · ⚠ tasdiqlanmagan {fmtT(r.pendingTons)} tn</span>}
                       </div>
                     </td>
                     <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold', color: '#00695c' }}>{fmtT(r.birjaTons)}</td>
-                    <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold', color: '#1565c0' }}>{fmtT(r.zavodTons)}</td>
-                    <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold', fontSize: 14, color: Math.abs(r.diff) < 0.01 ? '#2e7d32' : '#c62828' }}>
+                    <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold', color: '#0b5cad' }}>{fmtT(r.zavodTons)}</td>
+                    <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold', fontSize: 14, color: Math.abs(r.diff) < 0.01 ? '#15803d' : '#dc2626' }}>
                       {r.diff > 0 ? '+' : ''}{fmtT(r.diff)}
                     </td>
                     <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>{r.birjaSumma ? fmt(r.birjaSumma) : '—'}</td>
@@ -348,7 +348,7 @@ export default function Birja() {
                       <span style={{ display: 'inline-block', padding: '2px 9px', borderRadius: 10, fontSize: 11, fontWeight: 'bold', color: st.color, border: `1px solid ${st.color}55` }}>
                         {st.text}
                       </span>
-                      {r.closed && <div style={{ fontSize: 10, color: '#2e7d32', fontWeight: 'bold', marginTop: 2 }}>🔒 yopilgan</div>}
+                      {r.closed && <div style={{ fontSize: 10, color: '#15803d', fontWeight: 'bold', marginTop: 2 }}>🔒 yopilgan</div>}
                     </td>
                     <td style={{ whiteSpace: 'nowrap' }}>
                       {r.closed ? (
@@ -359,7 +359,7 @@ export default function Birja() {
                         <button onClick={() => {
                           if (window.confirm(`"${r.ticket}" tiketi yopilsinmi?\n\nBirjadan: ${fmtT(r.birjaTons)} tn\nZavoddan: ${fmtT(r.zavodTons)} tn\nFarq: 0 — hisob-kitob to'g'ri.`))
                             closeBirjaTicket(r.ticket);
-                        }} style={{ ...btn, padding: '3px 10px', fontSize: 11, background: '#2e7d32', color: '#fff', border: 'none', fontWeight: 'bold' }}>
+                        }} style={{ ...btn, padding: '3px 10px', fontSize: 11, background: '#15803d', color: '#fff', border: 'none', fontWeight: 'bold' }}>
                           🔒 Tiketni yopish
                         </button>
                       ) : (
@@ -386,7 +386,7 @@ export default function Birja() {
                                     <td>
                                       <button onClick={() => { if (window.confirm("Bu birja qatori o'chirilsinmi?")) deleteBirjaRow(b.id); }}
                                         title="O'chirish"
-                                        style={{ cursor: 'pointer', background: 'none', border: 'none', color: '#c62828' }}>✕</button>
+                                        style={{ cursor: 'pointer', background: 'none', border: 'none', color: '#dc2626' }}>✕</button>
                                     </td>
                                   </tr>
                                 ))}
@@ -395,7 +395,7 @@ export default function Birja() {
                             </table>
                           </Side>
 
-                          <Side title={`🚚 Zavoddan kelgan (${fmtT(r.zavodTons)} tn)`} color="#1565c0">
+                          <Side title={`🚚 Zavoddan kelgan (${fmtT(r.zavodTons)} tn)`} color="#0b5cad">
                             <table className="data-table" style={{ width: '100%', fontSize: 11 }}>
                               <thead><tr><th>Sana</th><th>Mashina</th><th>Marka</th><th style={{ textAlign: 'right' }}>Tonna</th></tr></thead>
                               <tbody>
@@ -419,7 +419,7 @@ export default function Birja() {
                             Zavoddan kelgan yuklar "Olingan tonna" bo'limida <b>Shartnoma №</b> ustuni orqali bog'lanadi.
                           </span>
                           <button onClick={() => { if (window.confirm(`"${r.ticket}" tiketining BARCHA birja qatorlari o'chirilsinmi? (Zavod yozuvlariga tegilmaydi)`)) deleteBirjaTicket(r.key); }}
-                            style={{ ...btn, marginLeft: 'auto', padding: '3px 10px', fontSize: 11, color: '#c62828', borderColor: '#e57373' }}>
+                            style={{ ...btn, marginLeft: 'auto', padding: '3px 10px', fontSize: 11, color: '#dc2626', borderColor: '#e57373' }}>
                             🗑 Birja qatorlarini o'chirish
                           </button>
                         </div>

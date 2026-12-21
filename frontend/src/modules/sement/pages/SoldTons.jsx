@@ -186,7 +186,7 @@ Davom etamizmi?`
         h2 { text-align:center; text-transform:uppercase; }
         table { width:100%; border-collapse:collapse; margin:10px 0; }
         th,td { border:1px solid #000; padding:5px 8px; font-size:12px; }
-        th { background:#f0f0f0; font-weight:bold; }
+        th { background:#f1f5f9; font-weight:bold; }
         .total-row { background:#ffff00; font-weight:bold; font-size:14px; }
         .debt-big { font-size:18px; font-weight:bold; color:#c00; }
         .sign { display:flex; justify-content:space-between; margin-top:40px; }
@@ -213,7 +213,7 @@ Davom etamizmi?`
 
 
   const inp = { padding:'3px 6px', fontFamily:'Tahoma, sans-serif', fontSize:12, border:'2px inset #ffffff' };
-  const btnS = { padding:'3px 12px', fontFamily:'Tahoma, sans-serif', fontSize:12, cursor:'pointer', border:'2px outset #ffffff', background:'#f0f0f0' };
+  const btnS = { padding:'3px 12px', fontFamily:'Tahoma, sans-serif', fontSize:12, cursor:'pointer', border:'2px outset #ffffff', background:'#f1f5f9' };
 
   // ── Modal: Mijoz qarz tarixi + Akt Sverka ─────────────────────────────────
   const renderModal = () => {
@@ -232,12 +232,12 @@ Davom etamizmi?`
         paddingTop: 30, boxSizing:'border-box', overflowY:'auto',
       }} onClick={e => { if(e.target===e.currentTarget) setModalCustomer(null); }}>
         <div style={{
-          background:'#fff', border:'2px solid #003366',
+          background:'#fff', border:'2px solid #0b5cad',
           width:'90%', maxWidth:860, maxHeight:'90vh', overflowY:'auto',
           boxShadow:'4px 4px 16px rgba(0,0,0,0.4)',
         }}>
           {/* Modal header */}
-          <div style={{ background:'#003366', color:'#fff', padding:'8px 14px', display:'flex', justifyContent:'space-between', alignItems:'center' }}>
+          <div style={{ background:'#0b5cad', color:'#fff', padding:'8px 14px', display:'flex', justifyContent:'space-between', alignItems:'center' }}>
             <b style={{ fontSize:14 }}>{L.tarixi[lang]}: {modalCustomer}</b>
             <div style={{ display:'flex', gap:6 }}>
               <button onClick={handlePrint} style={{ ...btnS, background:'#006600', color:'#fff', fontWeight:'bold' }}>
@@ -266,7 +266,7 @@ Davom etamizmi?`
             <p style={{ fontWeight:'bold', marginBottom:4 }}>{L.xaridlar[lang]}:</p>
             <table style={{ width:'100%', borderCollapse:'collapse', marginBottom:12 }}>
               <thead>
-                <tr style={{ background:'#f0f0f0' }}>
+                <tr style={{ background:'#f1f5f9' }}>
                   <th style={thS}>#</th>
                   <th style={thS}>{L.sana[lang]}</th>
                   <th style={thS}>{L.tonna[lang]}</th>
@@ -316,7 +316,7 @@ Davom etamizmi?`
                 <p style={{ fontWeight:'bold', marginBottom:4 }}>{L.tolovlar[lang]}:</p>
                 <table style={{ width:'100%', borderCollapse:'collapse', marginBottom:12 }}>
                   <thead>
-                    <tr style={{ background:'#f0f0f0' }}>
+                    <tr style={{ background:'#f1f5f9' }}>
                       <th style={thS}>#</th>
                       <th style={thS}>{L.sana[lang]}</th>
                       <th style={thS}>{L.izoh[lang]}</th>
@@ -417,7 +417,7 @@ Davom etamizmi?`
           value={form.mijoz}
           onChange={name => setForm({...form, mijoz: name})}
           placeholder={L.mijoz[lang]}
-          accentColor="#003366"
+          accentColor="#0b5cad"
           required
         />
         <input
@@ -445,12 +445,12 @@ Davom etamizmi?`
         <select
           value={currentWorker}
           onChange={e => setCurrentWorker(e.target.value)}
-          style={{ ...inp, color:currentWorker?'#003366':'#999', fontWeight:currentWorker?'bold':'normal' }}
+          style={{ ...inp, color:currentWorker?'#0b5cad':'#999', fontWeight:currentWorker?'bold':'normal' }}
         >
           <option value="">— xodim —</option>
           {XODIMLAR.map(x => <option key={x} value={x}>{x}</option>)}
         </select>
-        <button type="submit" style={{ ...inp, border:'2px outset #ffffff', cursor:'pointer', background:'#003366', color:'#fff', fontWeight:'bold', padding:'3px 16px' }}>
+        <button type="submit" style={{ ...inp, border:'2px outset #ffffff', cursor:'pointer', background:'#0b5cad', color:'#fff', fontWeight:'bold', padding:'3px 16px' }}>
           {L.qoshish[lang]}
         </button>
       </form>
@@ -460,8 +460,8 @@ Davom etamizmi?`
         <tbody>
           <tr>
             <td style={{ border:'1px solid #999', padding:'5px 14px', background:'#f0f8ff', textAlign:'center', minWidth:160 }}>
-              <div style={{ fontSize:11, fontWeight:'bold', color:'#003366' }}>{L.jami_ton[lang]}</div>
-              <div style={{ fontSize:15, fontWeight:'bold', color:'#003366', fontFamily:'monospace' }}>{fmtT(totalTons)} tn</div>
+              <div style={{ fontSize:11, fontWeight:'bold', color:'#0b5cad' }}>{L.jami_ton[lang]}</div>
+              <div style={{ fontSize:15, fontWeight:'bold', color:'#0b5cad', fontFamily:'monospace' }}>{fmtT(totalTons)} tn</div>
             </td>
             <td style={{ border:'1px solid #999', padding:'5px 14px', background:'#f0fff0', textAlign:'center', minWidth:180 }}>
               <div style={{ fontSize:11, fontWeight:'bold', color:'#006600' }}>{L.jami_summa[lang]}</div>
@@ -476,7 +476,7 @@ Davom etamizmi?`
       </table>
 
       {/* ── Sana oralig'i filtri ── */}
-      <DateRangeFilter value={range} onChange={setRange} color="#003366" />
+      <DateRangeFilter value={range} onChange={setRange} color="#0b5cad" />
 
       {/* ── Excel eksport ── */}
       <div style={{ marginBottom: 10 }}>
@@ -531,11 +531,11 @@ Davom etamizmi?`
                   style={isFocused(r.id) ? FOCUS_STYLE : { background:rowBg }}>
                   <td style={{ textAlign:'center', color:'#888', fontSize:11 }}>{viewRows.length - ((page - 1) * PAGE_SIZE + i)}</td>
                   <td style={{ fontSize:12 }}>{r.date}</td>
-                  <td style={{ fontWeight:'bold', color:'#003366' }}>
+                  <td style={{ fontWeight:'bold', color:'#0b5cad' }}>
                     {isNasiya ? (
                       <button
                         onClick={() => setModalCustomer(r.customer)}
-                        style={{ background:'none', border:'none', cursor:'pointer', color:'#003366', fontWeight:'bold', fontSize:13, padding:0, textDecoration:'underline' }}
+                        style={{ background:'none', border:'none', cursor:'pointer', color:'#0b5cad', fontWeight:'bold', fontSize:13, padding:0, textDecoration:'underline' }}
                       >
                         {r.customer}
                       </button>
@@ -567,13 +567,13 @@ Davom etamizmi?`
                       <span style={{ color:'#006600', fontWeight:'bold', fontSize:12 }}>✓ To'landi</span>
                     ) : <span style={{ color:'#999' }}>—</span>}
                   </td>
-                  <td style={{ fontSize:11, color:'#003366', fontWeight:r.worker?'bold':'normal' }}>
+                  <td style={{ fontSize:11, color:'#0b5cad', fontWeight:r.worker?'bold':'normal' }}>
                     {r.worker || '—'}
                   </td>
                   <td style={{ whiteSpace:'nowrap' }}>
                     <button
                       onClick={() => printChek(r)} title="Chek chiqarish"
-                      style={{ fontSize:13, cursor:'pointer', background:'#e3f2fd', border:'1px solid #1976d2', color:'#1565c0', borderRadius:3, padding:'2px 6px', marginRight:4 }}
+                      style={{ fontSize:13, cursor:'pointer', background:'#e3f2fd', border:'1px solid #1976d2', color:'#0b5cad', borderRadius:3, padding:'2px 6px', marginRight:4 }}
                     >🧾</button>
                     <button
                       onClick={() => { if(window.confirm('O\'chirilsinmi?')) deleteSoldRow(r.id); }}
@@ -602,5 +602,5 @@ Davom etamizmi?`
   );
 }
 
-const thS = { border:'1px solid #999', padding:'5px 8px', background:'#f0f0f0', fontWeight:'bold', fontSize:12, textAlign:'left' };
+const thS = { border:'1px solid #999', padding:'5px 8px', background:'#f1f5f9', fontWeight:'bold', fontSize:12, textAlign:'left' };
 const tdS = { border:'1px solid #ccc', padding:'5px 8px', fontSize:12 };
