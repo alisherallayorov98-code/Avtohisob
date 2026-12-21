@@ -144,3 +144,13 @@
 .sement-root .data-table tbody tr:hover {
   background-color: #f6f9fc;
 }
+
+/* Yangi qobiq: qidiruv maydoni oq panelda chiroyli ko'rinsin */
+.sement-root .sm-search input {
+  width: 100% !important;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 10px !important;
+  box-sizing: border-box;
+}
+.sement-root .sm-search > div { width: 100%; }
