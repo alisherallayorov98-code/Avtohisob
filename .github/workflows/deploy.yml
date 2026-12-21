@@ -186,7 +186,21 @@ jobs:
               npm ci --no-audit --no-fund
             fi
 
-            npm run build
+            # Xavfsiz build: AVVAL alohida papkaga quramiz (xotira cheklangan), faqat muvaffaqiyatli bo'lsa
+            # `dist` ni almashtiramiz. Build yiqilsa ham jonli sayt (eski dist) tegilmay qoladi.
+            # Tip tekshiruvi (tsc) CI'da allaqachon o'tgan — serverda takrorlanmaydi (xotira tejaladi).
+            echo "🧱 Frontend build (alohida papkaga)..."
+            rm -rf dist.new
+            NODE_OPTIONS=--max-old-space-size=1536 npx vite build --outDir dist.new --emptyOutDir
+            if [ ! -f dist.new/index.html ]; then
+              echo "❌ Frontend build muvaffaqiyatsiz — eski sayt saqlandi"
+              rm -rf dist.new
+              exit 1
+            fi
+            rm -rf dist.old
+            [ -d dist ] && mv dist dist.old
+            mv dist.new dist
+            rm -rf dist.old
             cd ..
 
             # ── LANDING ────────────────────────────────────────────────────────

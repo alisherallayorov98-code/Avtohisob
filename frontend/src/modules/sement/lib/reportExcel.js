@@ -2,7 +2,7 @@
 // Chiroyli Excel hisobot generatori (exceljs).
 // Ranglar, ramkalar, raqam formati, bir nechta varaq, jami qatorlar, muzlatilgan sarlavha.
 // ─────────────────────────────────────────────────────────────────────────────
-import ExcelJS from 'exceljs';
+// exceljs og'ir (~1MB) — faqat hisobot yuklanganda dinamik yuklanadi (asosiy bundle va build yengil bo'lsin)
 
 const MONEY = '#,##0" so\'m"';
 const TONS  = '#,##0.##" tn"';
@@ -95,6 +95,7 @@ function kv(ws, label, value, { numFmt = MONEY, color, bold } = {}) {
 }
 
 export async function generateReportExcel(report, meta) {
+  const ExcelJS = (await import('exceljs')).default;
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Sementchi';
   wb.created = new Date();
