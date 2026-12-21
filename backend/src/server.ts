@@ -11,6 +11,7 @@ import { startScheduler } from './lib/scheduler'
 import { initTelegramBot } from './services/telegramBot'
 import { initDriverBot } from './services/driverBot'
 import { initEkoFieldBot } from './services/ekoFieldBot'
+import { initEkoAiBot } from './services/ekoAiBot'
 import { initCareBot } from './services/careBot'
 import { startCareScheduler } from './services/careScheduler'
 import ekoHisobRoutes from './modules/ekohisob/routes/index'
@@ -347,6 +348,7 @@ server.listen(PORT, async () => {
   await initTelegramBot()
   await initDriverBot()
   await initEkoFieldBot()
+  await initEkoAiBot() // EKO_AI_ENABLED=true bo'lmasa hech narsa qilmaydi
   await initCareBot()
   startCareScheduler()
   // PM2 wait_ready signal: ecosystem.config.js da wait_ready: true —

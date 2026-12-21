@@ -2658,6 +2658,34 @@ model EkoHisobAuditLog {
   @@map("ekohisob_audit_logs")
 }
 
+// AI agent (Telegram) jurnali: kim, qachon, nima yozdi — ASL MATN bilan.
+// kind='message' — inspektor xabari + javob + vositalar izi; kind='proposal' — tasdiqqa chiqqan yozuv
+// (holat: pending → confirmed → executed | failed, yoki cancelled | expired). FK ataylab yo'q:
+// jurnal xodim/mijoz o'chirilgandan keyin ham saqlansin.
+model EkoHisobAiLog {
+  id           String    @id @default(uuid())
+  orgId        String
+  userId       String
+  userName     String    @default("—")
+  chatId       String?
+  kind         String // message | proposal
+  originalText String // inspektor yozgan asl matn
+  reply        String? // agent javobi (message uchun)
+  action       String? // create_entity | record_payment (proposal uchun)
+  payload      Json? // proposal: tekshirilgan taklif; message: vositalar izi + token
+  status       String? // proposal holati
+  result       Json? // bajarilish natijasi yoki xato
+  resultId     String? // yaratilgan mijoz id / kvitansiya raqami
+  model        String?
+  createdAt    DateTime  @default(now())
+  decidedAt    DateTime?
+
+  @@index([orgId, createdAt])
+  @@index([userId, createdAt])
+  @@index([kind, status])
+  @@map("ekohisob_ai_logs")
+}
+
 // Excel import partiyasi. Yangi shahar/tuman ulashda mingta tashkilot bir marta
 // yuklanadi — noto'g'ri fayl yuklansa ortga qaytarish (undo) imkoni bo'lishi shart.
 // Undo faqat "toza" (to'lov/talon/hisobi yo'q) tashkilotlarni o'chiradi.

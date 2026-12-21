@@ -108,6 +108,15 @@ Router global cors'dan OLDIN ulanadi (faqat `chrome-extension://`). Parse — `l
 Imzo kerak emas — ELEX'da Excel bilan buxgalter o'zi imzolaydi.
 Menyudan olingan (sahifa/route qolgan): Zakazlar (`/savdo/orders`), Smena tarixi (Kassa sahifasidagi tugma orqali).
 Jami 2059 test (butun backend), `cd backend && npm test`.
+**EkoHisob AI agent** (`modules/ekohisob/ai/`, bot `services/ekoAiBot.ts`, standart O'CHIQ: `EKO_AI_ENABLED=false`, alohida `EKO_AI_BOT_TOKEN`):
+inspektor o'zbekcha yozadi → model vositalarni chaqiradi → yozuv FAQAT "taklif" (`ekohisob_ai_logs`, `pending`) bo'ladi →
+inspektor "Tasdiqlash" tugmasini bossa KOD (`botCore.handleCallback` → `proposals.executeProposal`) bajaradi.
+Qoidalar: agent bazaga tegmaydi — hamma amal foydalanuvchining o'z tokeni bilan EkoHisob API orqali (`ekoApi.ts`),
+shuning uchun `ekoScope`/audit/STIR takrori o'zgarishsiz ishlaydi; `policy.ts` yagona ruxsat manbai (boshliq faqat o'qiydi);
+o'chirish/bekor/tarif vositasi YO'Q (testda nom bo'yicha tekshiriladi) — yangi yozish vositasi qo'shishdan oldin shu qoidani o'qing;
+to'lov idempotentligi `Idempotency-Key: ai-<taklifId>`, tasdiq atomik (`claim`). Model BITTA qator: `EKO_AI_MODEL`
+(`claude-*` yoki `gemini-*`). Model sinovi: `cd backend && npx tsx scripts/eko-ai-eval.ts --dry` (pulli: `--yes`).
+
 **To'lov yozish yagona yadrosi**: `modules/ekohisob/services/paymentService.ts` (`recordEkoPayment`) —
 veb (`controllers/payments.ts`) ham, Telegram dala-boti (`services/ekoFieldBot.ts`) ham SHU
 funksiyani chaqiradi. Ichida: FIFO taqsimot, bitta tranzaksiya, talon yopish, kvitansiya,
