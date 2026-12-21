@@ -235,7 +235,7 @@ export default function Login() {
                   <Package className="w-5 h-5 text-white" />
                 </div>
                 <div>
-                  <p className="text-sm font-semibold text-gray-800 dark:text-gray-100">Sement</p>
+                  <p className="text-sm font-semibold text-gray-800 dark:text-gray-100">Sementchi</p>
                   <p className="text-xs text-gray-500 dark:text-gray-400">Sement savdosi · hisob-kitob</p>
                 </div>
               </div>

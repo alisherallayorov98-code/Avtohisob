@@ -96,7 +96,7 @@ function kv(ws, label, value, { numFmt = MONEY, color, bold } = {}) {
 
 export async function generateReportExcel(report, meta) {
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'Sement Biznes Boshqaruvi';
+  wb.creator = 'Sementchi';
   wb.created = new Date();
 
   // ═══ 1) XULOSA ═══════════════════════════════════════════════════════════

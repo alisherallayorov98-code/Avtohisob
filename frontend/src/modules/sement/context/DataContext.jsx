@@ -196,7 +196,7 @@ export function DataProvider({ children }) {
 
   // ── Dastur Sozlamalari ──────────────────────────────────────────────────
   const [appSettings, setAppSettings] = useState(() => load('app_settings', {
-    appName: 'Sement Biznes Boshqaruvi',
+    appName: 'Sementchi',
     currency: "so'm",
     themeColor: '#003366',
     monitorDays: 14, // mijoz nazorati: necha kun xarid bo'lmasa "jim qoldi" deb belgilash
