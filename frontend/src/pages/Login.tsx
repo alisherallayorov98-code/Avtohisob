@@ -3,7 +3,7 @@ import { Navigate, Link } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import toast from 'react-hot-toast'
-import { Truck, Eye, EyeOff, Shield, Leaf, ArrowRight, ShoppingCart, Calculator, Package } from 'lucide-react'
+import { Truck, Eye, EyeOff, Shield, Leaf, ShoppingCart, Calculator, Package } from 'lucide-react'
 import { useAuthStore } from '../stores/authStore'
 import api from '../lib/api'
 import Button from '../components/ui/Button'
@@ -167,83 +167,34 @@ export default function Login() {
             </form>
           )}
 
-          {/* EkoHisob modyuliga o'tish — inspektorlar/boshliqlar uchun */}
-          <div className="mt-6 pt-5 border-t border-gray-100 dark:border-gray-700">
-            <Link
-              to="/ekohisob/login"
-              className="group flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-900/20 dark:to-emerald-900/20 border border-green-200 dark:border-green-800 hover:from-green-100 hover:to-emerald-100 hover:border-green-300 dark:hover:border-green-700 transition-all"
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-green-500 to-emerald-600 flex items-center justify-center shadow-sm shrink-0">
-                  <Leaf className="w-5 h-5 text-white" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-gray-800 dark:text-gray-100">EkoHisob</p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">Chiqindi to'lovlari · inspektorlar uchun</p>
-                </div>
-              </div>
-              <ArrowRight className="w-4 h-4 text-green-600 dark:text-green-400 group-hover:translate-x-0.5 transition-transform shrink-0" />
-            </Link>
+          {/* Boshqa tizimlar — ixcham kichik tugmalar (asosiy kirishdan diqqatni olmasin) */}
+          <div className="mt-6 pt-4 border-t border-gray-100 dark:border-gray-700">
+            <p className="text-[11px] uppercase tracking-wider text-gray-400 text-center mb-2.5">Boshqa tizimlar</p>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { to: '/ekohisob/login', name: 'EkoHisob', sub: "Chiqindi to'lovlari", Icon: Leaf, color: 'from-green-500 to-emerald-600' },
+                { to: '/savdo/login', name: 'Savdo', sub: 'Ombor va savdo', Icon: ShoppingCart, color: 'from-amber-600 to-stone-700' },
+                { to: '/bux/login', name: 'Buxgalteriya', sub: 'ETTN · yuk xatlari', Icon: Calculator, color: 'from-indigo-500 to-violet-600' },
+                { to: '/sement/login', name: 'Sementchi', sub: 'Sement savdosi', Icon: Package, color: 'from-slate-500 to-sky-700' },
+              ].map(({ to, name, sub, Icon, color }) => (
+                <Link
+                  key={to}
+                  to={to}
+                  className="flex items-center gap-2 px-2.5 py-2 rounded-lg border border-gray-200 dark:border-gray-700 hover:border-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/40 transition-colors"
+                >
+                  <div className={`w-7 h-7 rounded-md bg-gradient-to-br ${color} flex items-center justify-center shrink-0`}>
+                    <Icon className="w-4 h-4 text-white" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-gray-800 dark:text-gray-100 leading-tight truncate">{name}</p>
+                    <p className="text-[10px] text-gray-500 dark:text-gray-400 leading-tight truncate">{sub}</p>
+                  </div>
+                </Link>
+              ))}
+            </div>
           </div>
 
-          {/* Savdo modyuliga o'tish — ombor va savdo hisobi */}
-          <div className="mt-3">
-            <Link
-              to="/savdo/login"
-              className="group flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-gradient-to-r from-amber-50 to-stone-100 dark:from-amber-900/20 dark:to-stone-800/40 border border-amber-200 dark:border-amber-800 hover:from-amber-100 hover:to-stone-200 hover:border-amber-300 dark:hover:border-amber-700 transition-all"
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-amber-600 to-stone-700 flex items-center justify-center shadow-sm shrink-0">
-                  <ShoppingCart className="w-5 h-5 text-white" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-gray-800 dark:text-gray-100">Savdo</p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">Ombor va savdo hisobi</p>
-                </div>
-              </div>
-              <ArrowRight className="w-4 h-4 text-amber-700 dark:text-amber-400 group-hover:translate-x-0.5 transition-transform shrink-0" />
-            </Link>
-          </div>
-
-          {/* Buxgalteriya moduli — ETTN (yuk xatlari) */}
-          <div className="mt-3">
-            <Link
-              to="/bux/login"
-              className="group flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-gradient-to-r from-indigo-50 to-violet-50 dark:from-indigo-900/20 dark:to-violet-900/20 border border-indigo-200 dark:border-indigo-800 hover:from-indigo-100 hover:to-violet-100 hover:border-indigo-300 dark:hover:border-indigo-700 transition-all"
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-sm shrink-0">
-                  <Calculator className="w-5 h-5 text-white" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-gray-800 dark:text-gray-100">Buxgalteriya</p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">ETTN · yuk xatlari</p>
-                </div>
-              </div>
-              <ArrowRight className="w-4 h-4 text-indigo-600 dark:text-indigo-400 group-hover:translate-x-0.5 transition-transform shrink-0" />
-            </Link>
-          </div>
-
-          {/* Sement moduli — sement savdosi (alohida kirish: tashkilot + xodim + parol) */}
-          <div className="mt-3">
-            <Link
-              to="/sement/login"
-              className="group flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-gradient-to-r from-slate-50 to-sky-50 dark:from-slate-800/40 dark:to-sky-900/20 border border-slate-200 dark:border-slate-700 hover:from-slate-100 hover:to-sky-100 hover:border-slate-300 dark:hover:border-slate-600 transition-all"
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-slate-500 to-sky-700 flex items-center justify-center shadow-sm shrink-0">
-                  <Package className="w-5 h-5 text-white" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-gray-800 dark:text-gray-100">Sementchi</p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">Sement savdosi · hisob-kitob</p>
-                </div>
-              </div>
-              <ArrowRight className="w-4 h-4 text-sky-700 dark:text-sky-400 group-hover:translate-x-0.5 transition-transform shrink-0" />
-            </Link>
-          </div>
-
-          <p className="mt-6 text-center text-xs text-gray-400">
+          <p className="mt-5 text-center text-xs text-gray-400">
             {t('auth.appFooter')}
           </p>
         </div>
