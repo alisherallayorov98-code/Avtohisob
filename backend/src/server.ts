@@ -17,6 +17,7 @@ import { startCareScheduler } from './services/careScheduler'
 import ekoHisobRoutes from './modules/ekohisob/routes/index'
 import savdoRoutes from './modules/savdo/routes/index'
 import buxRoutes from './modules/bux/routes/index'
+import sementRoutes from './modules/sement/routes/index'
 import buxConnectorRoutes from './modules/bux/routes/connector'
 import authRoutes from './routes/auth'
 import vehicleRoutes from './routes/vehicles'
@@ -146,6 +147,10 @@ app.use(cors({
 
 // Ishxona kompyuterlari agenti — umumiy limiterdan OLDIN (o'z limiteri bor; bitta ofis IP'si)
 app.use('/api/workmon/agent', express.json({ limit: '1mb' }), workmonAgentRoutes)
+
+// Sement moduli — holat butun JSON sifatida yuboriladi (1mb dan katta bo'lishi mumkin) va o'z limiteri bor:
+// umumiy limiterdan va umumiy json parserdan OLDIN ulanadi.
+app.use('/api/sement', express.json({ limit: '25mb' }), sementRoutes)
 
 // General API: generous limit for normal SPA usage
 // (dashboard alone fires 8-10 parallel queries on load)

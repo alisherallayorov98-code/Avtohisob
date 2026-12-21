@@ -1,0 +1,113 @@
+// PUT /state qoidalari — SEMENT dasturidan ko'chirilgan, sof funksiya (DB'siz, testlanadi).
+// Client butun holatni yuboradi; server versiya to'qnashuvini birlashtiradi, xavfsizlik
+// qoidalarini (admin-only bo'limlar, xodimlar, xizmat kalitlari, bot maydonlari) qo'llaydi.
+
+import { mergeStates, mergeTombstones, State } from './stateMerge'
+
+// Faqat ADMIN o'zgartira oladigan bo'limlar
+export const ADMIN_ONLY_KEYS = [
+  'workers', 'app_settings', 'warehouses',
+  'cash_opening', 'bank_opening', 'click_opening', 'cement_opening',
+]
+
+export const isHashed = (p: any): boolean => typeof p === 'string' && p.startsWith('$2')
+
+export function stripPasswords(state: State): State {
+  if (!state || !Array.isArray(state.workers)) return state
+  return { ...state, workers: state.workers.map(({ password: _p, ...w }: any) => w) }
+}
+
+// Client qatorida qiymat bo'sh bo'lsa, serverdagi to'ldirilgan qiymat saqlanadi
+function preserveServerFields(clientArr: any, serverArr: any, fields: string[]): any {
+  if (!Array.isArray(clientArr) || !Array.isArray(serverArr)) return clientArr
+  const byId = new Map(serverArr.map((r: any) => [r.id, r]))
+  const empty = (v: any) => v === undefined || v === null || v === ''
+  return clientArr.map((r: any) => {
+    const srv: any = byId.get(r.id)
+    if (!srv) return r
+    let patch: any = null
+    for (const f of fields) if (empty(r[f]) && !empty(srv[f])) (patch ||= {})[f] = srv[f]
+    return patch ? { ...r, ...patch } : r
+  })
+}
+
+export type PutResult =
+  | { ok: false; status: number; error: string; reload?: boolean }
+  | { ok: true; next: State; merged: boolean }
+
+export async function computePut(args: {
+  oldState: State
+  currentVersion: number
+  body: any
+  role: string
+  hash: (plain: string) => Promise<string>
+}): Promise<PutResult> {
+  const { oldState, currentVersion, role, hash } = args
+  let body = args.body
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return { ok: false, status: 400, error: "Holat obyekt ko'rinishida bo'lishi kerak" }
+  }
+  body = { ...body }
+  const oldWorkers: any[] = Array.isArray(oldState.workers) ? oldState.workers : []
+
+  const baseVersion = Number(body.__baseVersion || 0)
+  const tombstones = mergeTombstones(oldState.__deleted, body.__deleted)
+  delete body.__baseVersion
+  delete body.__updatedAt
+
+  // Tozalashdan keyingi eski (stale) saqlashni rad etish
+  const wipedAt = Number(oldState.__wipedAt || 0)
+  if (wipedAt && baseVersion && baseVersion < wipedAt) {
+    return { ok: false, status: 409, reload: true, error: 'Baza yangilangan (tozalangan). Sahifani yangilang.' }
+  }
+
+  let merged = false
+  if (baseVersion > 0 && currentVersion > 0 && baseVersion !== currentVersion) {
+    body = mergeStates(oldState, body, tombstones)
+    merged = true
+  }
+
+  // Xodimlarni tasodifan yo'q qilishdan himoya
+  if (!Array.isArray(body.workers) && oldWorkers.length) body.workers = oldWorkers
+
+  // Ichki (xizmat) kalitlari (`__...`) faqat serverdan
+  for (const k of Object.keys(body)) if (k.startsWith('__')) delete body[k]
+  for (const [k, v] of Object.entries(oldState)) if (k.startsWith('__')) body[k] = v
+  if (tombstones.length) body.__deleted = tombstones
+  else delete body.__deleted
+
+  // Tiket usedTonna — faqat server yangilaydi
+  if (Array.isArray(body.tickets) && Array.isArray(oldState.tickets)) {
+    const usedById = new Map(oldState.tickets.map((t: any) => [t.id, t.usedTonna]))
+    body.tickets = body.tickets.map((t: any) => (usedById.has(t.id) ? { ...t, usedTonna: usedById.get(t.id) } : t))
+  }
+
+  // Server yozgan maydonlar (telegramChatId, joylashuv) o'chib ketmasin
+  body.customers = preserveServerFields(body.customers, oldState.customers, ['telegramChatId', 'lat', 'lon'])
+  body.drivers = preserveServerFields(body.drivers, oldState.drivers, ['telegramChatId'])
+  body.workers = preserveServerFields(body.workers, oldState.workers, ['telegramChatId'])
+
+  if (role !== 'admin') {
+    // Admin bo'lmaganlar config/xodim/ochilish bo'limlariga tegolmaydi
+    for (const k of ADMIN_ONLY_KEYS) {
+      if (oldState[k] !== undefined) body[k] = oldState[k]
+      else delete body[k]
+    }
+  } else if (Array.isArray(body.workers)) {
+    // Admin: GET parolni olib tashlagani uchun eski hash saqlanadi; yangi ochiq parol hash qilinadi
+    const oldById = new Map(oldWorkers.map((w: any) => [w.id, w]))
+    const workers: any[] = []
+    for (const w of body.workers) {
+      const nw = { ...w }
+      if (!nw.password) {
+        const prev: any = oldById.get(nw.id)
+        if (prev && prev.password) nw.password = prev.password
+      } else if (!isHashed(nw.password)) {
+        nw.password = await hash(nw.password)
+      }
+      workers.push(nw)
+    }
+    body.workers = workers
+  }
+  return { ok: true, next: body, merged }
+}

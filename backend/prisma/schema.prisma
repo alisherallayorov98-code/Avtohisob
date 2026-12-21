@@ -4287,3 +4287,41 @@ model BuxTrip {
   @@index([retryBatchId])
   @@map("bux_trips")
 }
+
+// ─── Sement moduli (alohida biznes: sement savdosi) ───────────────────────────
+// Har bir tashkilot (slug) butun ish holatini BITTA JSON sifatida saqlaydi
+// (eski SEMENT dasturining modeli). version — oxirgi yozuv vaqti (ms), to'qnashuv nazorati uchun.
+model SementAccount {
+  slug      String   @id
+  name      String   @default("")
+  state     Json     @default("{}")
+  version   BigInt   @default(0)
+  disabled  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now())
+
+  @@map("sement_accounts")
+}
+
+// Holatning zaxira nusxalari (tozalash/o'chirishdan oldin majburiy)
+model SementBackup {
+  id        String   @id @default(cuid())
+  slug      String
+  reason    String
+  state     Json
+  createdAt DateTime @default(now())
+
+  @@index([slug, createdAt])
+  @@map("sement_backups")
+}
+
+// Nazorat jurnali (append-only): kim, qachon, nima o'zgartirdi
+model SementAudit {
+  id    String @id @default(cuid())
+  slug  String
+  ts    BigInt
+  entry Json
+
+  @@index([slug, ts])
+  @@map("sement_audit")
+}
