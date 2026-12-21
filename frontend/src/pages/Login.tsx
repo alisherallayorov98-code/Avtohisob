@@ -3,7 +3,7 @@ import { Navigate, Link } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import toast from 'react-hot-toast'
-import { Truck, Eye, EyeOff, Shield, Leaf, ArrowRight, ShoppingCart, Calculator } from 'lucide-react'
+import { Truck, Eye, EyeOff, Shield, Leaf, ArrowRight, ShoppingCart, Calculator, Package } from 'lucide-react'
 import { useAuthStore } from '../stores/authStore'
 import api from '../lib/api'
 import Button from '../components/ui/Button'
@@ -221,6 +221,25 @@ export default function Login() {
                 </div>
               </div>
               <ArrowRight className="w-4 h-4 text-indigo-600 dark:text-indigo-400 group-hover:translate-x-0.5 transition-transform shrink-0" />
+            </Link>
+          </div>
+
+          {/* Sement moduli — sement savdosi (alohida kirish: tashkilot + xodim + parol) */}
+          <div className="mt-3">
+            <Link
+              to="/sement/login"
+              className="group flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-gradient-to-r from-slate-50 to-sky-50 dark:from-slate-800/40 dark:to-sky-900/20 border border-slate-200 dark:border-slate-700 hover:from-slate-100 hover:to-sky-100 hover:border-slate-300 dark:hover:border-slate-600 transition-all"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-slate-500 to-sky-700 flex items-center justify-center shadow-sm shrink-0">
+                  <Package className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-gray-800 dark:text-gray-100">Sement</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">Sement savdosi · hisob-kitob</p>
+                </div>
+              </div>
+              <ArrowRight className="w-4 h-4 text-sky-700 dark:text-sky-400 group-hover:translate-x-0.5 transition-transform shrink-0" />
             </Link>
           </div>
 
