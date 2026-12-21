@@ -1,6 +1,6 @@
 // Claude mijozi (rasmiy @anthropic-ai/sdk). Faqat tool-use: forced tool_choice ishlatilmaydi.
 
-import Anthropic from '@anthropic-ai/sdk'
+import type Anthropic from '@anthropic-ai/sdk'
 import type { ModelClient, ModelRequest, ModelResponse, ToolCall, Turn } from '../types'
 
 /** Neytral suhbat → Claude xabarlari. Sof funksiya (testlanadi). */
@@ -29,11 +29,20 @@ export function toAnthropicMessages(turns: Turn[]): any[] {
 
 export class AnthropicModel implements ModelClient {
   readonly name: string
-  private client: Anthropic
+  private sdk: Anthropic | null
 
-  constructor(apiKey: string, model: string, private effort = '', client?: Anthropic) {
+  constructor(private apiKey: string, model: string, private effort = '', client?: Anthropic) {
     this.name = model
-    this.client = client ?? new Anthropic({ apiKey, timeout: 60_000, maxRetries: 2 })
+    this.sdk = client ?? null
+  }
+
+  /** SDK faqat birinchi so'rovda yuklanadi (bot o'chiq bo'lsa server ishga tushishiga ta'sir qilmaydi). */
+  private async client(): Promise<Anthropic> {
+    if (!this.sdk) {
+      const { default: Ctor } = await import('@anthropic-ai/sdk')
+      this.sdk = new Ctor({ apiKey: this.apiKey, timeout: 60_000, maxRetries: 2 })
+    }
+    return this.sdk
   }
 
   async chat(req: ModelRequest): Promise<ModelResponse> {
@@ -45,7 +54,7 @@ export class AnthropicModel implements ModelClient {
       tools: req.tools.map(t => ({ name: t.name, description: t.description, input_schema: t.inputSchema })),
     }
     if (this.effort) params.output_config = { effort: this.effort }
-    const res: any = await this.client.messages.create(params)
+    const res: any = await (await this.client()).messages.create(params)
 
     const content: any[] = res.content ?? []
     const text = content.filter(b => b.type === 'text').map(b => b.text).join('\n').trim()

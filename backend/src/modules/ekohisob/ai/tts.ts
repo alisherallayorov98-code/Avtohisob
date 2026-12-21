@@ -1,8 +1,6 @@
 // EkoHisob AI bot — ixtiyoriy ovozli javob (TTS). Standart O'CHIQ (EKO_AI_TTS=false).
 // Gemini TTS ishlatiladi; javob matni tashqi xizmatga yuboriladi (qonun bo'yicha ehtiyot bo'ling).
 
-import { GoogleGenAI } from '@google/genai'
-
 /** 16-bit mono PCM → WAV (sarlavha qo'shiladi). Sof funksiya. */
 export function wavFromPcm(pcm: Buffer, sampleRate = 24000): Buffer {
   const h = Buffer.alloc(44)
@@ -16,6 +14,7 @@ export function wavFromPcm(pcm: Buffer, sampleRate = 24000): Buffer {
 export async function synthesizeSpeech(apiKey: string, model: string, text: string): Promise<Buffer | null> {
   const t = text.trim().slice(0, 600)
   if (!t) return null
+  const { GoogleGenAI } = await import('@google/genai') // lazy: faqat TTS yoqilganda yuklanadi
   const ai = new GoogleGenAI({ apiKey })
   const res: any = await ai.models.generateContent({
     model,

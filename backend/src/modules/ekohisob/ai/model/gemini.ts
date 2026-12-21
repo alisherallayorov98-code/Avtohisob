@@ -1,6 +1,6 @@
 // Gemini mijozi (rasmiy @google/genai).
 
-import { GoogleGenAI } from '@google/genai'
+import type { GoogleGenAI } from '@google/genai'
 import type { ModelClient, ModelRequest, ModelResponse, ToolCall, Turn } from '../types'
 
 /** Neytral suhbat → Gemini contents. Sof funksiya (testlanadi). */
@@ -32,15 +32,24 @@ export function toGeminiContents(turns: Turn[]): any[] {
 
 export class GeminiModel implements ModelClient {
   readonly name: string
-  private ai: GoogleGenAI
+  private ai: GoogleGenAI | null
 
-  constructor(apiKey: string, model: string, ai?: GoogleGenAI) {
+  constructor(private apiKey: string, model: string, ai?: GoogleGenAI) {
     this.name = model
-    this.ai = ai ?? new GoogleGenAI({ apiKey })
+    this.ai = ai ?? null
+  }
+
+  /** SDK faqat birinchi so'rovda yuklanadi (@google/genai Node >=22 talab qiladi; bot o'chiq bo'lsa umuman yuklanmaydi). */
+  private async client(): Promise<GoogleGenAI> {
+    if (!this.ai) {
+      const { GoogleGenAI: Ctor } = await import('@google/genai')
+      this.ai = new Ctor({ apiKey: this.apiKey })
+    }
+    return this.ai
   }
 
   async chat(req: ModelRequest): Promise<ModelResponse> {
-    const res: any = await this.ai.models.generateContent({
+    const res: any = await (await this.client()).models.generateContent({
       model: this.name,
       contents: toGeminiContents(req.turns),
       config: {
