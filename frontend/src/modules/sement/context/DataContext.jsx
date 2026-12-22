@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { api } from '../api';
 import { sameCust, custRows, custFields, findCust, custKey, sameName, uniqueNames } from '../lib/customerRef';
+import { debtAfterPrice } from '../lib/loadControl';
 import { parseNum } from '../lib/parseNum';
 import { planDebtPayment, planAdvanceSpend } from '../lib/debtAllocation';
 import { takenAt } from '../lib/saleTime';
@@ -432,6 +433,7 @@ export function DataProvider({ children }) {
       izoh: entry.izoh || '',
       warehouseId: entry.warehouseId || defaultWhId,
       cementType: entry.cementType || '',
+      contractNo: entry.contractNo || '',
     };
     setRecvRows(p => [...p, row]);
     return row;
@@ -518,6 +520,7 @@ export function DataProvider({ children }) {
       paymentChannel: r.paymentChannel || 'bank',
       cardName: r.cardName || '', factoryTime: r.factoryTime || '', izoh: r.izoh || '',
       warehouseId: r.warehouseId || defaultWhId,
+      cementType: r.cementType || '', contractNo: r.contractNo || '',
       pending: true, // tekshirilmagan — sariq
     }; })]);
   };
@@ -1205,6 +1208,20 @@ export function DataProvider({ children }) {
       }
     }
     setSalesRows(p => p.map(r => r.id === id ? next : r));
+    return true;
+  };
+  // Narxni to'g'rilash (zavod narxi keyin o'zgarganda). To'lovi bor qarzda updateSaleRow
+  // rad etadi (qarz qayta yaratilsa to'lovlar egasiz qolardi) — bu yerda qarz summasi
+  // JOYIDA o'zgaradi, to'lovlar saqlanadi. Mijoz yangi narxdan ko'p to'lagan bo'lsa — false.
+  const fixSalePrice = (id, price) => {
+    const sale = salesRows.find(r => r.id === id);
+    if (!sale) return false;
+    const debt = debtRows.find(r => r.auto && r.sourceType === 'sale' && r.sourceId === id);
+    if (!debt || !(Number(debt.paid) > 0)) return updateSaleRow(id, { pricePerTon: price });
+    const amount = debtAfterPrice(sale, debt, price);
+    if (amount === null) return false;
+    setDebtRows(p => p.map(r => r.id === debt.id ? { ...r, amount } : r));
+    setSalesRows(p => p.map(r => r.id === id ? { ...r, pricePerTon: price } : r));
     return true;
   };
   // Savdo o'chsa — u yaratgan barcha avtomatik yozuvlar ham o'chadi
@@ -2378,7 +2395,7 @@ export function DataProvider({ children }) {
     advanceRows, addAdvanceRow, deleteAdvanceRow, importAdvances, totalAdvances, totalAdvancesUsed, totalAdvancesAll, advanceBalanceOf,
     fixRowDates,
     // 13. Sotish
-    salesRows, addSaleRow, updateSaleRow, deleteSaleRow,
+    salesRows, addSaleRow, updateSaleRow, fixSalePrice, deleteSaleRow,
     // 14. Kirim bank + Chiqim bank
     bankIncomeRows, addBankIncomeRow, deleteBankIncomeRow, totalBankIncome,
     importBankIncomeRows, verifyBankIncomeRow, pendingBankCount,

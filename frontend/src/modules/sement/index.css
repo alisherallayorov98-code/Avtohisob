@@ -309,3 +309,34 @@ button.sh-go:last-child:not(.sh-li *) { margin-top:12px; }
   .rb-b { margin-left:auto; }
   .rb h2 small { display:block; margin:2px 0 0; }
 }
+
+/* ═══ Egasiz yuklar (.ld), zavod narxi (.pf), fayl solishtirish (.im) ═════ */
+.ld-h { display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+.ld-h p { margin:3px 0 0; color:var(--mid); line-height:1.45; }
+.rb-f .ld-h h3 { color:var(--ink); letter-spacing:.01em; }
+.ld-n b { display:block; font-size:19px; font-weight:600; white-space:nowrap; }
+.ld-n span { display:block; font-size:14px; color:var(--mid); }
+.ld-l { display:flex; align-items:center; gap:12px; flex-wrap:wrap; background:#e8f0f9; border-radius:10px; padding:10px 14px; margin-top:12px; }
+.ld-l span { flex:1; min-width:200px; }
+.ld-a { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0 10px; }
+.ld-f { margin-top:14px; }
+.ld-f p { margin:10px 0 0; }
+.ld-p { display:flex; flex-wrap:wrap; align-items:flex-end; gap:10px; margin-bottom:10px; }
+.ld-p label { display:grid; gap:4px; font-size:14px; color:var(--mid); flex:1 1 130px; min-width:0; }
+.ld-p label.c { flex:2 1 220px; }
+.sement-root .ld-p input, .sement-root .ld-p select { width:100% !important; box-sizing:border-box; min-height:46px; padding:0 12px !important; border:1px solid #d6d8da !important; border-radius:10px !important; font-size:16px !important; background:#fff; color:var(--ink); }
+.ld-p > .rb-n { min-height:46px; }
+.sm-modal > div.pf { max-width:620px; font-size:15px; }
+.pf-l { max-height:230px; overflow:auto; margin:8px 0 14px; border-top:1px solid var(--line); }
+.pf-l > * { display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--line); }
+.pf-l span { flex:1; min-width:0; }
+.pf-l b { white-space:nowrap; font-weight:600; }
+.pf input[type=checkbox], .im input[type=checkbox], .im-c input { width:20px; height:20px; flex:none; accent-color:var(--acc); }
+.pf .rb-chips { margin-bottom:14px; }
+.pf-c { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+.sm-modal .pf-t { color:var(--ink); font-size:15px; margin:10px 0 14px; line-height:1.5; }
+.sm-modal .pf-ok { font-size:18px; color:var(--ink); }
+.im { background:#e8f0f9; border-radius:10px; padding:12px 16px; margin-bottom:12px; font-size:15px; line-height:1.5; }
+.im p { margin:8px 0 4px; }
+.im label { display:flex; gap:10px; padding:6px 0; }
+.im-c { display:flex; gap:12px; align-items:flex-start; background:var(--soft); border-radius:10px; padding:12px 14px; font-size:14px; line-height:1.45; cursor:pointer; }

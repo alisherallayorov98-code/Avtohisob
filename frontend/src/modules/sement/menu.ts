@@ -17,6 +17,7 @@ export const MENU_GROUPS: MenuGroup[] = [
   {
     key: 'sement', latn: 'Sement', cyrl: 'Цемент', items: [
       { path: '/recv_tons', latn: 'Olingan tonna', cyrl: 'Олинган тонна', roles: [A, O], hint: ['Zavoddan kelgan har bir mashina shu yerga yoziladi.', 'Заводдан келган ҳар бир машина шу ерга ёзилади.'] },
+      { path: '/egasiz', latn: 'Egasiz yuklar', cyrl: 'Эгасиз юклар', roles: [A, S, O], hint: ["Zavoddan kelgan, lekin hech kimga yozilmagan mashinalar. Bu yer bo'sh turishi kerak.", 'Заводдан келган, лекин ҳеч кимга ёзилмаган машиналар. Бу ер бўш туриши керак.'] },
       { path: '/supplier_debts', latn: 'Zavodlarga qarz', cyrl: 'Заводларга қарз', roles: [A], hint: ["Qaysi zavodga qancha qarzimiz bor. Pul to'lasangiz, shu yerdan yozing.", 'Қайси заводга қанча қарзимиз бор. Пул тўласангиз, шу ердан ёзинг.'] },
       { path: '/birja', latn: 'Birja (tiketlar)', cyrl: 'Биржа (тикетлар)', roles: [A, O], hint: ['Birjada sotib olingan sement zavoddan to\'liq keldimi — solishtirish.', 'Биржада сотиб олинган цемент заводдан тўлиқ келдими — солиштириш.'] },
       { path: '/gen_info', latn: 'Qoldiqlar', cyrl: 'Қолдиқлар', roles: [A, S, O], hint: ['Naqd, bank, Click va sement: hozir qancha bor va qayerdan kelgan.', 'Нақд, банк, Click ва цемент: ҳозир қанча бор ва қаердан келган.'] },

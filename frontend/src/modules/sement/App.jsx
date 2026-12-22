@@ -13,6 +13,7 @@ import Reports       from './pages/Reports';
 import Audit         from './pages/Audit';
 import SelfAudit     from './pages/SelfAudit';
 import Robot         from './pages/Robot';
+import Loads         from './pages/Loads';
 import Monitoring    from './pages/Monitoring';
 import Distribution  from './pages/Distribution';
 import MapPage       from './pages/MapPage';
@@ -79,6 +80,7 @@ function App() {
                   bo'limida, ulgurji sotuv esa "Olingan tonna" (taqsimlash) ichida
                   amalga oshiriladi — alohida ro'yxat ortiqcha edi. */}
               <Route path="/recv_tons"      element={<RecvTons       lang={lang} />} />
+              <Route path="/egasiz"         element={<Loads />} />
               <Route path="/supplier_debts" element={<SupplierDebts />} />
               <Route path="/birja"          element={<Birja />} />
               <Route path="/debts"          element={<Debts          lang={lang} />} />

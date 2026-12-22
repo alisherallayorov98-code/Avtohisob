@@ -14,6 +14,8 @@ import DateRangeFilter from '../components/DateRangeFilter';
 import { filterByRange, sortByDateDesc } from '../lib/dateRange';
 import { useFocusRow, FOCUS_STYLE } from '../lib/useFocusRow';
 import { ticketFromCard, ticketKey } from '../lib/birjaRecon';
+import { matchImport } from '../lib/loadControl';
+import PriceFix from '../components/PriceFix';
 
 const fmt  = (n) => Number(n || 0).toLocaleString('ru-RU').replace(/,/g, ' ');
 const fmtT = (n) => { const v = Number(n || 0); return v % 1 === 0 ? String(v) : v.toFixed(3); };
@@ -142,6 +144,8 @@ export default function RecvTons({ lang }) {
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 100;
   const PREVIEW_MAX = 200;   // Excel preview'da ko'rsatiladigan eng ko'p qator
+  const [takeFix, setTakeFix] = useState(new Set());  // zavod faylidan olinadigan tuzatishlar
+  const [priceFix, setPriceFix] = useState(null);     // null | 'yangi' | [{ row, price }]
   const [importRows,   setImportRows]   = useState(null); // Excel preview
   const [bulkContract, setBulkContract] = useState('');   // preview: barchasiga tiket №
   const [modalSource,  setModalSource]  = useState(null); // Akt Sverka
@@ -256,6 +260,7 @@ export default function RecvTons({ lang }) {
         );
       }
       if (!rows.length && !skipped.length) alert("Faylda ma'lumot topilmadi.");
+      setTakeFix(new Set());
       setImportRows(rows);
       e.target.value = '';
     };
@@ -265,7 +270,15 @@ export default function RecvTons({ lang }) {
   // Excel import tasdiqlash (tarixiy ma'lumot — kassaga ta'sir qilmaydi, unikal id)
   const confirmImport = () => {
     if (!importRows) return;
-    importRecvRows(importRows);
+    // Bor yuk qayta qo'shilmaydi (fayl ikki marta yuklansa zavod qarzi ikkilanardi).
+    const m = matchImport(importRows, recvRows);
+    const take = m.farq.filter(x => takeFix.has(x.row.id));
+    if (m.yangi.length) importRecvRows(m.yangi);
+    take.filter(x => x.tons).forEach(x => updateRecvRow(x.row.id, { tons: x.file.tons }));
+    // Narx tuzatishi alohida oynada: u yerda shu yukdan qilingan sotuvlar ham to'g'rilanadi
+    const byPrice = take.filter(x => x.price).map(x => ({ row: x.row, price: x.file.pricePerTon }));
+    if (byPrice.length) setPriceFix(byPrice);
+    setTakeFix(new Set());
     setImportRows(null);
   };
 
@@ -338,6 +351,8 @@ export default function RecvTons({ lang }) {
       warehouseId: verifyRow.warehouseId || myWh,
       cementType: verifyRow.cementType || '',
       contractNo: verifyRow.contractNo || '',
+      // Belgilanmasa va mijozga yozilmasa — yuk "Egasiz yuklar"da ko'rinib turadi
+      ...(verifyRow.toStock ? { toStock: { at: Date.now(), by: currentUser?.name || '', tons: Math.max(0, tons - splitTotal) } } : {}),
     })) return;
     // 2) Taqsimlash — har bir qator.
     // Natijalar sanaladi: bir qator rad etilsa (masalan sklad sig'imi yetmasa)
@@ -653,6 +668,25 @@ export default function RecvTons({ lang }) {
             </div>
           </div>
           <div style={{ padding:'12px 16px' }}>
+            {(() => {
+              const m = matchImport(importRows, recvRows);
+              if (!m.bor && !m.farq.length && !m.faylda_yoq.length) return null;
+              return (
+                <div className="im">
+                  <b>{m.yangi.length} ta yangi yuk qo'shiladi.</b>{m.bor > 0 && <> {m.bor} tasi dasturda bor, qayta qo'shilmaydi.</>}
+                  {m.farq.length > 0 && <p>Zavod faylida boshqacha yozilgan. Qaysi biri to'g'ri bo'lsa, belgilang:</p>}
+                  {m.farq.map(x => (
+                    <label key={x.row.id}>
+                      <input type="checkbox" checked={takeFix.has(x.row.id)} disabled={currentUser?.role !== 'admin'}
+                        onChange={() => setTakeFix(p => { const n = new Set(p); if (n.has(x.row.id)) n.delete(x.row.id); else n.add(x.row.id); return n; })} />
+                      <span>{x.row.vehicleNo}, {x.row.date}: {x.price && <>narxi bizda {fmt(x.row.pricePerTon)}, faylda <b>{fmt(x.file.pricePerTon)}</b>. </>}{x.tons && <>tonnasi bizda {fmtT(x.row.tons)}, faylda <b>{fmtT(x.file.tons)}</b>. </>}Fayldagisini olish</span>
+                    </label>
+                  ))}
+                  {m.farq.length > 0 && currentUser?.role !== 'admin' && <p>Buni faqat rahbar o'zgartira oladi.</p>}
+                  {m.faylda_yoq.length > 0 && <p>Dasturda bor, lekin zavod faylida yo'q: {m.faylda_yoq.slice(0, 8).map(r => `${r.vehicleNo || 'raqamsiz'} (${fmtT(r.tons)} tonna, ${r.date})`).join(', ')}{m.faylda_yoq.length > 8 && ` va yana ${m.faylda_yoq.length - 8} ta`}. Zavoddan so'rang.</p>}
+                </div>
+              );
+            })()}
             {/* Shartnoma (tiket) raqami odatda butun fayl uchun BITTA bo'ladi
                 (bir tiket bo'yicha bir necha mashina keladi). Faylda ustun
                 bo'lmasa, shu yerdan barchasiga birdan qo'yiladi — aks holda
@@ -761,7 +795,11 @@ export default function RecvTons({ lang }) {
         >
           📋 {L.shablon[lang]}
         </button>
+        {priceFix && <PriceFix preset={Array.isArray(priceFix) ? priceFix : null} onClose={() => setPriceFix(null)} />}
         <input ref={fileRef} type="file" accept=".xlsx,.xls" onChange={handleFileChange} style={{ display:'none' }} />
+        {currentUser?.role === 'admin' && (
+          <button onClick={() => setPriceFix('yangi')} style={{ ...btnS, background:'#fff', color:'#141619', fontWeight:'bold', fontSize:13, padding:'4px 16px' }}>Zavod narxi o'zgardi</button>
+        )}
         <span style={{ fontSize:11, color:'#666', marginLeft:4 }}>
           · Zavod bergan Excel faylni yuklang → preview → tasdiqlang
         </span>
@@ -1199,12 +1237,7 @@ export default function RecvTons({ lang }) {
                      "faqat tasdiqlash yoziladi" deb turardi va xodim
                      tonna qayerga ketganini bilmasdi. */
                   <div style={{ fontSize:12, color:'#d97706', background:'#fff3e0', border:'1px solid #ffcc80', borderRadius:6, padding:'8px 10px', lineHeight:1.6 }}>
-                    Hech narsa taqsimlanmadi — <b>{fmtT(verifyRow.tons)} tn</b> to'liq
-                    <b> "{whNameOf(verifyRow.warehouseId || myWh)}"</b> ombor qoldig'iga qo'shiladi.
-                    <div style={{ fontSize:11, color:'#8d6e63', marginTop:3 }}>
-                      Ya'ni yuk kelgan, lekin hali sotilmagan. Keyin "Yuk taqsimlash" yoki
-                      "Sotish" orqali mijozga chiqariladi.
-                    </div>
+                    <b>{fmtT(verifyRow.tons)} tonna</b> hali hech kimga yozilmagan. Mijozga ketgan bo'lsa, "Mijozga sotish"ni bosing.
                   </div>
                 )}
                 {splits.map(sp => (
@@ -1286,6 +1319,12 @@ export default function RecvTons({ lang }) {
                 })()}
               </div>
 
+              {parseNum(verifyRow.tons) - splits.reduce((s, sp) => s + parseNum(sp.tons), 0) > 0.05 && (
+                <label className="im-c">
+                  <input type="checkbox" checked={!!verifyRow.toStock} onChange={e => setVerifyRow({ ...verifyRow, toStock: e.target.checked })} />
+                  <span><b>Qolgan yuk omborga tushdi</b><br />Belgilanmasa, u "Egasiz yuklar"da turadi va mijozga yozish so'raladi.</span>
+                </label>
+              )}
               <div style={{ display:'flex', gap:8, marginTop:4 }}>
                 <button onClick={confirmVerify}
                   style={{ flex:1, padding:'9px 0', background:'#15803d', color:'#fff', border:'none', borderRadius:6, fontWeight:'bold', cursor:'pointer' }}>

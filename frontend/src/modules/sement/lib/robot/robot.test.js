@@ -16,7 +16,7 @@ const people = ['Ali', 'Vali', 'Soli', 'Goli'].map((name, i) => ({ id: i + 1, na
 
 test("bo'sh va toza holatda robot jim", () => {
   assert.deepEqual(codes({}), []);
-  assert.deepEqual(codes({ customers: people, recvRows: [recv(3, 30, 600)], salesRows: [sale(1, 'Ali', 5, 700)], totalCementBalance: 25 }), []);
+  assert.deepEqual(codes({ customers: people, recvRows: [recv(3, 30, 600, { toStock: { at: 1 } })], salesRows: [sale(1, 'Ali', 5, 700)], totalCementBalance: 25 }), []);
 });
 
 test('zararga sotuv: aniq yuk narxi ustun, zarar summasi hisoblanadi', () => {
@@ -86,4 +86,10 @@ test("har bir savolga bo'sh bazada ham, ma'lumot bilan ham javob bor", () => {
     assert.ok(a.say && !/NaN|undefined|Infinity/.test(JSON.stringify(a)), `${q.key}: ${JSON.stringify(a)}`);
   }
   assert.match(QUESTIONS[0].a(full, NOW).say, /800 so'm foyda/);
+});
+
+test("mijozga yozilmagan yuk — eng tepada, bugungisi hali emas", () => {
+  const f = runRobot({ recvRows: [recv(2, 30, 600), recv(0, 30, 600)] }, { now: NOW }).findings[0];
+  assert.equal(f.code, 'loads-lost');
+  assert.deepEqual([f.items.length, f.value], [1, 18000]);
 });

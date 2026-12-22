@@ -7,6 +7,7 @@ import { auditState } from '../auditState.js';
 import { isTransferRow } from '../transferRow.js';
 import { debtorsOf, stockOf } from '../homeData.js';
 import { nameKey } from '../customerRef.js';
+import { openLoads } from '../loadControl.js';
 import { DAY, num, money, tn, dayStart, daysAgo, custId, costFinder, allSalesOf, saleSumOf, rowTs } from './base.js';
 
 const LEVEL_RANK = { xato: 0, ogoh: 1, maslahat: 2 };
@@ -112,6 +113,13 @@ function stockLow(data, now) {
   return { code: 'stock-low', level: s.daysLeft !== null && s.daysLeft <= 2 ? 'xato' : 'ogoh', title: 'Sement tugayapti', why: "Oxirgi 30 kundagi sotuvga qarab hisoblandi.", to: '/recv_tons', btn: 'Olingan tonna',
     items: s.daysLeft !== null && s.daysLeft <= 5 ? [{ key: 'all', text: s.daysLeft < 1 ? 'Bugun tugaydi' : `${s.daysLeft} kunga yetadi`, sub: `Omborda ${tn(s.tons)} tonna, kuniga ${tn(s.perDay)} tonna ketyapti. 2 haftaga yetishi uchun ${tn(need)} tonna oling` }] : [] };
 }
+function loadsLost(data, now) {
+  const items = openLoads(data, now).filter(x => x.days >= 1).map(x => ({
+    key: String(x.row.id), text: [x.row.vehicleNo || 'Raqamsiz mashina', x.row.source].filter(Boolean).join(', '),
+    sub: `${x.days} kun oldin kelgan, ${tn(x.left)} tonna${x.row.worker ? `. ${x.row.worker} yozgan` : ''}`, value: x.left * num(x.row.pricePerTon),
+  }));
+  return { code: 'loads-lost', level: 'xato', title: 'Yuk kelgan, lekin hech kimga yozilmagan', why: "Mijozga ketgan bo'lsa, qarzi yozilmagan: pulini hech kim so'ramaydi. Yuk kimga ketganini aniqlang.", to: '/egasiz', btn: 'Yozish', items };
+}
 function recvChecks(data, now) {
   const noPrice = [], pending = [], twice = [], seen = new Map();
   (data.recvRows || []).forEach(r => {
@@ -180,7 +188,7 @@ function journal(entries, now) {
 export function runRobot(data, { now = Date.now(), entries = [], hidden = {} } = {}) {
   const audit = auditState(data).map(f => ({ code: `audit-${f.code}`, level: f.level, title: f.title, why: '', to: '/tekshiruv', btn: 'Batafsil', items: [].concat(f.detail || []).map(d => ({ key: String(d), text: String(d) })) }));
   const all = [
-    ...audit, journal(entries, now),
+    loadsLost(data, now), ...audit, journal(entries, now),
     ...saleChecks(data, now), saleTwice(data, now),
     debtAgain(data, now), debtOld(data, now), debtOneBig(data, now), debtAndAdvance(data, now), debtNoPhone(data, now),
     stockLow(data, now), ...recvChecks(data, now), ...tickets(data, now), ...factory(data, now),
