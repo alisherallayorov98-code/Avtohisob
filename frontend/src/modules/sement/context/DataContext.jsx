@@ -1,3 +1,4 @@
+import { forgetPasswords } from '../lib/password';
 import { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { api } from '../api';
 import { sameCust, custRows, custFields, findCust, custKey, sameName, uniqueNames } from '../lib/customerRef';
@@ -1559,7 +1560,8 @@ export function DataProvider({ children }) {
   // ── 16. Ishchilar oyligi ──────────────────────────────────────────────────
   const [workers,        setWorkers]        = useState(() => load('workers', []));
   const [salaryPayments, setSalaryPayments] = useState(() => load('salary_payments', []));
-  useEffect(() => save('workers',         workers),        [workers]);
+  // Ochiq parol brauzer xotirasiga yozilmaydi
+  useEffect(() => save('workers', workers.map(({ password: _p, ...w }) => w)), [workers]);
   useEffect(() => save('salary_payments', salaryPayments), [salaryPayments]);
 
   const addWorker = (name, salary, opts = {}) => {
@@ -1578,7 +1580,9 @@ export function DataProvider({ children }) {
       phone:    opts.phone    || '',
       note:     opts.note     || '',
       role:     opts.role     || 'sotuvchi', // admin, kassir, sotuvchi, omborchi
-      password: opts.password || '1234',     // Standart parol
+      // Parol berilmasa xodim kira olmaydi (oylik olsa ham dasturga kirishi shart emas).
+      // Rahbar Sozlamalarda qo'yadi. Ilgari hammaga "1234" qo'yilardi.
+      ...(opts.password ? { password: opts.password } : { hasPassword: false }),
       warehouseId: opts.warehouseId || null, // biriktirilgan sklad
       linkCode: genLinkCode(),
     }]);
@@ -2263,6 +2267,7 @@ export function DataProvider({ children }) {
           setDirty(false);
           // Yuborilganlari serverda saqlandi — mahalliy navbatni tozalaymiz
           tombsRef.current = tombsRef.current.slice(sentCount);
+          setWorkers(p => forgetPasswords(p, snapshot.workers));
           baseVersionRef.current = r?.updatedAt || 0;
           // Boshqa xodim bilan to'qnashuv birlashtirildi — uning yozuvlarini
           // biz ham ko'rishimiz uchun serverdan yangi holatni olamiz.

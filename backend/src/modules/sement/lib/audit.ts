@@ -90,7 +90,10 @@ function fieldChanges(oldR: any, newR: any) {
   const fields = ['amount', 'date', 'tons', 'pricePerTon', 'paid', 'role', 'password', 'status', 'customer', 'desc'];
   const ch: { field: string; from: any; to: any }[] = [];
   for (const f of fields) {
-    if (String(oldR[f] ?? '') !== String(newR[f] ?? '')) ch.push({ field: f, from: oldR[f] ?? '', to: newR[f] ?? '' });
+    if (String(oldR[f] ?? '') !== String(newR[f] ?? '')) {
+      // Parol o'zgargani yoziladi, lekin qiymati (hash) jurnalga tushmaydi
+      ch.push(f === 'password' ? { field: f, from: '', to: '' } : { field: f, from: oldR[f] ?? '', to: newR[f] ?? '' });
+    }
   }
   return ch;
 }
@@ -147,6 +150,12 @@ function diffOpenings(oldState: any, newState: any, user: AuditUser | undefined,
   }
 }
 
+
+/** Eski jurnal yozuvlarida qolgan parol hash'i ekranga chiqmasin */
+export const hidePasswords = (e: any): any =>
+  Array.isArray(e?.changes) && e.changes.some((c: any) => c.field === 'password')
+    ? { ...e, changes: e.changes.map((c: any) => (c.field === 'password' ? { field: 'password', from: '', to: '' } : c)) }
+    : e
 
 // ── Ommaviy: diff (yozishni store qiladi) ────────────────────────────────────
 export function diffState(oldState: any, newState: any, user?: AuditUser): AuditEntry[] {

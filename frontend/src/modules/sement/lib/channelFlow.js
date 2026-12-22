@@ -39,7 +39,7 @@ export function channelFlow({ rows = [], incomeRows = [], expenseRows = [], sold
     ...rows.map(r => one(r, num(r.amount), 'rows')),
     ...incomeRows.map(r => one(r, num(r.amount), 'income')),
     ...expenseRows.map(r => one(r, -num(r.amount), 'expense')),
-    ...soldRows.filter(r => r.paymentChannel === channel).map(r => one({ ...r, desc: '', sourceType: 'sold', auto: true }, num(r.tons) * num(r.pricePerTon), 'sold')),
+    ...soldRows.filter(r => (r.paymentChannel || 'naqd') === channel).map(r => one({ ...r, desc: '', sourceType: 'sold', auto: true }, num(r.tons) * num(r.pricePerTon), 'sold')),
   ]);
 }
 

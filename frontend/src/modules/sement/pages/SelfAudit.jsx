@@ -1,93 +1,42 @@
-// ─────────────────────────────────────────────────────────────────────────────
-// TEKSHIRUV sahifasi — hisob-kitob butunligini bir bosishda ko'rsatadi.
-//
-// Mantiq lib/auditState.js da (sof funksiya, testlar bilan qoplangan).
-// Bu sahifa faqat natijani ko'rsatadi.
-// ─────────────────────────────────────────────────────────────────────────────
+// Xatolarni tekshirish: hisob-kitob bir-biriga to'g'ri keladimi. Mantiq lib/auditState.js, maslahat lib/auditHelp.js.
 import { useMemo } from 'react';
+import { useNavigate } from '../router';
 import { useData } from '../context/DataContext';
 import { auditState, auditSummary } from '../lib/auditState';
+import { AUDIT_HELP } from '../lib/auditHelp';
+
+const CHECKS = [
+  "Qarz to'lovlari va ularning jamisi", "Qarzidan ko'p to'lagan mijozlar", 'Avansdan ishlatilgan pul', "Ishchilarga berilgan oylik",
+  'Ikki marta saqlangan yozuvlar', 'Minus bilan yozilgan summa va tonna', "Sotuvi o'chirilgan, puli qolgan yozuvlar", 'Kassa, bank, Click va sement minusda emasligi',
+  "Mijozlar ro'yxati", "Zavodga ortiqcha to'lov", "Mashinadan kelganidan ko'p sotilgan sement", 'Tasdiqlanmagan yukdan sotuv', "Kassadan bankka ko'chirilgan pul", "Noto'g'ri yozilgan sanalar",
+];
 
 export default function SelfAudit() {
   const data = useData();
+  const navigate = useNavigate();
   const findings = useMemo(() => auditState(data), [data]);
-  const { xato, ogoh, toza } = auditSummary(findings);
-
-  const card = (bg, border, color) => ({
-    background: bg, border: `1px solid ${border}`, borderLeft: `5px solid ${color}`,
-    borderRadius: 6, padding: '14px 18px', marginBottom: 12,
-  });
+  const { xato, ogoh } = auditSummary(findings);
 
   return (
-    <div style={{ maxWidth: 900 }}>
-      <h2 style={{ marginTop: 0, color: '#0b5cad' }}>🔍 Tekshiruv</h2>
-      <p style={{ fontSize: 13, color: '#555', lineHeight: 1.7, marginTop: 0 }}>
-        Dastur pulni bir necha bo'lim orqali yuritadi (sotuv → kassa → qarz → avans)
-        va ular orasida muvozanat bo'lishi kerak. Bu sahifa o'sha muvozanatni
-        tekshiradi. <strong>Kuniga bir marta ochib ko'ring</strong> — buzilish
-        o'sha kuniyoq ko'rinadi va zaxiradan tiklash oson bo'ladi.
-      </p>
-
-      {/* Umumiy holat */}
-      {toza ? (
-        <div style={{ ...card('#e8f5e9', '#a5d6a7', '#15803d'), fontSize: 15, fontWeight: 'bold', color: '#166534' }}>
-          ✓ Hammasi joyida — hisob-kitobda nomuvofiqlik topilmadi.
-        </div>
-      ) : (
-        <div style={{ ...card(xato ? '#ffebee' : '#fff8e1', xato ? '#ef9a9a' : '#ffe082', xato ? '#dc2626' : '#f9a825'), fontSize: 14 }}>
-          <strong style={{ fontSize: 15 }}>
-            {xato > 0 && <span style={{ color: '#dc2626' }}>{xato} ta xato</span>}
-            {xato > 0 && ogoh > 0 && ' · '}
-            {ogoh > 0 && <span style={{ color: '#ef6c00' }}>{ogoh} ta ogohlantirish</span>}
-          </strong>
-          <div style={{ fontSize: 12.5, color: '#555', marginTop: 6 }}>
-            <strong>Xato</strong> — hisob buzilgan, darhol qarash kerak.{' '}
-            <strong>Ogohlantirish</strong> — shubhali, lekin to'g'ri bo'lishi ham mumkin.
-          </div>
-        </div>
-      )}
-
-      {/* Topilmalar */}
-      {findings.map((f, i) => {
-        const isErr = f.level === 'xato';
-        return (
-          <div key={f.code + i} style={card(isErr ? '#fff5f5' : '#fffdf5', '#eee', isErr ? '#dc2626' : '#f9a825')}>
-            <div style={{ fontWeight: 'bold', fontSize: 13.5, color: isErr ? '#b91c1c' : '#d97706' }}>
-              {isErr ? '✕' : '⚠'} {f.title}
-            </div>
-            {Array.isArray(f.detail) && f.detail.length > 0 && (
-              <ul style={{ margin: '8px 0 0', paddingLeft: 20, fontSize: 12.5, color: '#444', lineHeight: 1.8 }}>
-                {f.detail.map((d, j) => <li key={j} style={{ fontFamily: 'monospace' }}>{d}</li>)}
-              </ul>
-            )}
-            <div style={{ fontSize: 11, color: '#999', marginTop: 8 }}>kod: {f.code}</div>
-          </div>
+    <div className="pg rb">
+      <p className="rb-say">{findings.length === 0 ? "Hammasi joyida. Hisobda xato yo'q."
+        : <>{xato > 0 && <b className="bad">{xato} ta xato bor.</b>}{xato > 0 && ogoh > 0 && ' '}{ogoh > 0 && <>{ogoh} ta narsani qarab chiqing.</>}</>}</p>
+      {[['xato', 'Xato', "Hisob buzilgan, bugun tuzating"], ['ogoh', 'Qarab chiqing', "To'g'ri bo'lishi ham mumkin"]].map(([level, head, sub]) => {
+        const list = findings.filter(f => f.level === level);
+        return list.length > 0 && (
+          <section key={level}>
+            <h2>{head}<small>{sub}</small></h2>
+            {list.map(f => { const [what, to, btn] = AUDIT_HELP[f.code] || []; return (
+              <article key={f.code} className={`rb-f ${level}`}>
+                <header><div><h3>{f.title}</h3>{what && <p>{what}</p>}</div>{to && <button className="sh-go" onClick={() => navigate(to)}>{btn}</button>}</header>
+                {[].concat(f.detail || []).map((d, i) => <div className="rb-i solo" key={i}><div className="rb-t">{d}</div></div>)}
+              </article>
+            ); })}
+          </section>
         );
       })}
-
-      {/* Nima tekshiriladi */}
-      <details style={{ marginTop: 20, fontSize: 12.5, color: '#555' }}>
-        <summary style={{ cursor: 'pointer', fontWeight: 'bold', color: '#0b5cad' }}>
-          Nimalar tekshiriladi?
-        </summary>
-        <ol style={{ lineHeight: 1.9, paddingLeft: 22, marginTop: 10 }}>
-          <li>Har qarzda "to'langan" summa to'lovlar ro'yxatiga mos keladimi</li>
-          <li>Qarzdan ortiq to'lov qayd etilmaganmi (ortiqcha pul hisobda ko'rinmaydi)</li>
-          <li>Avansda "ishlatilgan" summa sarflar ro'yxatiga mos keladimi</li>
-          <li>Xodimning to'langan oyligi to'lovlar ro'yxatiga mos keladimi</li>
-          <li>Takrorlangan id yo'qmi (bittasini o'chirsa ikkalasi o'chadi)</li>
-          <li>Manfiy summa/tonna yo'qmi</li>
-          <li>Sotuvi o'chirilgan "yetim" kassa yozuvlari yo'qmi</li>
-          <li>Kassa/bank/click/sklad qoldig'i manfiy emasmi</li>
-          <li>Qarzi bor mijozlar mijozlar bazasida bormi</li>
-          <li>Mijozlar bazasida takrorlangan nom yo'qmi</li>
-          <li>Yetkazib beruvchiga olingan yukdan ortiq to'lanmaganmi</li>
-          <li>Yukdan kelganidan ko'p sement chiqarilmaganmi (sotuv + sklad)</li>
-          <li>Tasdiqlanmagan yukdan sotuv qilinmaganmi</li>
-          <li>Kanallararo o'tkazma juftligi muvozanatdami</li>
-          <li>Sanalar to'g'ri formatdami (hisobotga tushishi uchun)</li>
-        </ol>
-      </details>
+      <h2 className="rt-h">Nimalar tekshirildi</h2>
+      <ul className="au-c">{CHECKS.map(c => <li key={c}>{c}</li>)}</ul>
     </div>
   );
 }

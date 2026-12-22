@@ -3,7 +3,7 @@ import bcrypt from 'bcrypt'
 import { SementRequest } from '../middleware/sementAuth'
 import { getAccount, mutateState, readAudit } from '../store'
 import { computePut, stripPasswords } from '../lib/statePut'
-import { analyze } from '../lib/audit'
+import { analyze, hidePasswords } from '../lib/audit'
 
 const hash = (p: string) => bcrypt.hash(String(p), 10)
 
@@ -37,7 +37,7 @@ export async function putState(req: SementRequest, res: Response): Promise<void>
 // GET /audit  (faqat admin)
 export async function listAudit(req: SementRequest, res: Response): Promise<void> {
   const limit = Math.min(Number(req.query.limit) || 1000, 5000)
-  const entries = (await readAudit(req.sementUser!.account, limit)).map(e => ({ ...e, flags: analyze(e) }))
+  const entries = (await readAudit(req.sementUser!.account, limit)).map(hidePasswords).map(e => ({ ...e, flags: analyze(e) }))
   const suspiciousCount = entries.filter(e => e.flags.length).length
   res.json({ ok: true, total: entries.length, suspiciousCount, entries })
 }

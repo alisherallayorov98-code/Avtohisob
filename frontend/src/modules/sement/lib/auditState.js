@@ -50,7 +50,7 @@ export function auditState(state = {}) {
   });
   if (debtMismatch.length) {
     out.push(F('xato', 'debt-paid-mismatch',
-      `${debtMismatch.length} ta qarzda "to'langan" summa to'lovlar ro'yxatiga mos emas`,
+      `${debtMismatch.length} ta qarzda to'langan pul to'lovlar ro'yxatiga to'g'ri kelmaydi`,
       debtMismatch.slice(0, 5).map(r =>
         `${r.customer || '—'}: yozilgan ${money(r.paid)}, to'lovlar yig'indisi ${money(sum(r.payments, x => x.amount))}`
       )));
@@ -62,7 +62,7 @@ export function auditState(state = {}) {
   const overpaid = debtRows.filter(r => num(r.paid) - num(r.amount) > EPS);
   if (overpaid.length) {
     out.push(F('xato', 'debt-overpaid',
-      `${overpaid.length} ta qarzga summasidan ORTIQ to'lov qayd etilgan`,
+      `${overpaid.length} ta qarzga keragidan ko'p to'lov yozilgan`,
       overpaid.slice(0, 5).map(r =>
         `${r.customer || '—'}: qarz ${money(r.amount)}, to'langan ${money(r.paid)} (ortiqcha ${money(num(r.paid) - num(r.amount))})`
       )));
@@ -73,14 +73,14 @@ export function auditState(state = {}) {
     Math.abs(sum(r.usages, x => x.amount) - num(r.used)) > EPS);
   if (advMismatch.length) {
     out.push(F('xato', 'advance-used-mismatch',
-      `${advMismatch.length} ta avansda "ishlatilgan" summa sarflar ro'yxatiga mos emas`,
+      `${advMismatch.length} ta avansda ishlatilgan pul sotuvlarga to'g'ri kelmaydi`,
       advMismatch.slice(0, 5).map(r =>
         `${r.customer || '—'}: yozilgan ${money(r.used)}, sarflar ${money(sum(r.usages, x => x.amount))}`)));
   }
   const advOver = advanceRows.filter(r => num(r.used) - num(r.amount) > EPS);
   if (advOver.length) {
     out.push(F('xato', 'advance-overused',
-      `${advOver.length} ta avansda summasidan ORTIQ sarf`,
+      `${advOver.length} ta avansdan berilganidan ko'p pul ishlatilgan`,
       advOver.slice(0, 5).map(r => `${r.customer || '—'}: avans ${money(r.amount)}, sarflangan ${money(r.used)}`)));
   }
 
@@ -107,7 +107,7 @@ export function auditState(state = {}) {
   checkLink((skladRows || []).filter(r => r.type === 'chiqim'), 'Sklad');
   if (advLinkBad.length) {
     out.push(F('xato', 'advance-sale-mismatch',
-      `${advLinkBad.length} ta sotuvda "avansdan to'landi" summasi avans sarfiga mos emas`,
+      `${advLinkBad.length} ta sotuvda avansdan olingan pul avansning o'ziga to'g'ri kelmaydi`,
       advLinkBad.slice(0, 5)));
   }
 
@@ -121,7 +121,7 @@ export function auditState(state = {}) {
     Math.abs((paidByWorker.get(w.id) || 0) - num(w.paid)) > EPS);
   if (wMismatch.length) {
     out.push(F('xato', 'worker-paid-mismatch',
-      `${wMismatch.length} ta xodimda "to'langan oylik" to'lovlar ro'yxatiga mos emas`,
+      `${wMismatch.length} ta ishchida berilgan oylik to'lovlar ro'yxatiga to'g'ri kelmaydi`,
       wMismatch.slice(0, 5).map(w =>
         `${w.name}: yozilgan ${money(w.paid)}, to'lovlar ${money(paidByWorker.get(w.id) || 0)}`)));
   }
@@ -142,7 +142,7 @@ export function auditState(state = {}) {
     if (dup.size) dupDetail.push(`${label}: ${dup.size} ta (${[...dup].slice(0, 3).join(', ')})`);
   }
   if (dupDetail.length) {
-    out.push(F('xato', 'duplicate-id', 'Takrorlangan id topildi (bittasini o\'chirsa ikkalasi o\'chadi)', dupDetail));
+    out.push(F('xato', 'duplicate-id', 'Bitta yozuv ikki marta saqlangan', dupDetail));
   }
 
   // ── 6. Manfiy summalar ───────────────────────────────────────────────────
@@ -156,7 +156,7 @@ export function auditState(state = {}) {
   const negDetail = negChecks.filter(([, rows]) => rows.length)
     .map(([label, rows]) => `${label}: ${rows.length} ta`);
   if (negDetail.length) {
-    out.push(F('xato', 'negative-amount', 'Manfiy summa/tonna topildi (hisobotni teskari buzadi)', negDetail));
+    out.push(F('xato', 'negative-amount', 'Summa yoki tonna minus bilan yozilgan', negDetail));
   }
 
   // ── 7. Yetim avtomatik yozuvlar ──────────────────────────────────────────
@@ -189,7 +189,7 @@ export function auditState(state = {}) {
   });
   if (orphan.length) {
     out.push(F('xato', 'orphan-auto-row',
-      `${orphan.length} ta avtomatik yozuvning manbasi yo'q (sotuv o'chirilgan, yozuv qolgan)`,
+      `${orphan.length} ta egasiz pul yozuvi: sotuvi yoki to'lovi o'chirilgan, puli qolgan`,
       orphan.slice(0, 5).map(r => `${r.desc || r.note || r.sourceType}: ${money(r.amount)}`)));
   }
 
@@ -201,14 +201,14 @@ export function auditState(state = {}) {
   if (num(totalSkladKg)      < -0.001) negBal.push(`Sklad (chakana): ${num(totalSkladKg).toFixed(1)} kg`);
   if (negBal.length) {
     out.push(F('ogoh', 'negative-balance',
-      'Qoldiq manfiy — boshlang\'ich qoldiq kiritilmagan yoki chiqim ortiqcha yozilgan', negBal));
+      'Pul qoldig\'i minusda', negBal));
   }
   const negCement = Object.entries(cementBalanceByType || {})
     .filter(([, v]) => num(v) < -0.001)
     .map(([k, v]) => `${k}: ${num(v).toFixed(2)} tn`);
   if (negCement.length) {
     out.push(F('ogoh', 'negative-cement',
-      'Sement qoldig\'i manfiy — olingandan ko\'p sotilgan ko\'rinadi', negCement));
+      'Sement qoldig\'i minusda', negCement));
   }
 
   // ── 9. Mijozlar bazasida yo'q nomlar ─────────────────────────────────────
@@ -222,7 +222,7 @@ export function auditState(state = {}) {
   });
   if (unknown.size) {
     out.push(F('ogoh', 'unknown-customer',
-      `${unknown.size} ta mijoz qarz/avansda bor, lekin mijozlar bazasida yo'q`,
+      `${unknown.size} ta odamning qarzi yoki avansi bor, mijozlar ro'yxatida esa yo'q`,
       [...unknown.values()].slice(0, 8)));
   }
 
@@ -241,7 +241,7 @@ export function auditState(state = {}) {
     .map(([k, paid]) => `${k}: olingan ${money(recvBySup.get(k) || 0)}, to'langan ${money(paid)}`);
   if (supOver.length) {
     out.push(F('ogoh', 'supplier-overpaid',
-      'Yetkazib beruvchiga olingan yukdan ortiq to\'langan (oldindan to\'lov bo\'lishi mumkin)',
+      'Zavodga olingan yukdan ko\'p pul to\'langan',
       supOver.slice(0, 5)));
   }
 
@@ -258,7 +258,7 @@ export function auditState(state = {}) {
   const dupCust = [...custByKey.entries()].filter(([, n]) => n > 1);
   if (dupCust.length) {
     out.push(F('ogoh', 'duplicate-customer',
-      `${dupCust.length} ta mijoz nomi bazada TAKRORLANGAN`,
+      `${dupCust.length} ta mijoz ro'yxatda ikki martadan yozilgan`,
       dupCust.slice(0, 8).map(([k, n]) => `${k} — ${n} ta yozuv`)));
   }
 
@@ -283,7 +283,7 @@ export function auditState(state = {}) {
   });
   if (overUsed.length) {
     out.push(F('xato', 'recv-over-used',
-      `${overUsed.length} ta yukdan kelganidan KO'PROQ sement chiqarilgan`,
+      `${overUsed.length} ta mashinadan kelganidan ko'p sement sotilgan`,
       overUsed.slice(0, 5).map(r => {
         const sold = soldByRecv.get(r.id) || 0, skl = skladByRecv.get(r.id) || 0;
         return `${r.source || '—'} ${r.vehicleNo || ''}: kelgan ${num(r.tons).toFixed(2)} tn, chiqarilgan ${(sold + skl).toFixed(2)} tn (sotuv ${sold.toFixed(2)} + sklad ${skl.toFixed(2)})`;
@@ -295,7 +295,7 @@ export function auditState(state = {}) {
   const pendingWithSale = recvRows.filter(r => r.pending && (soldByRecv.get(r.id) || 0) > 0);
   if (pendingWithSale.length) {
     out.push(F('ogoh', 'pending-recv-sold',
-      `${pendingWithSale.length} ta TASDIQLANMAGAN yukdan sotuv qilingan`,
+      `${pendingWithSale.length} ta tasdiqlanmagan yukdan sotilgan`,
       pendingWithSale.slice(0, 5).map(r => `${r.source || '—'} ${r.vehicleNo || ''}: ${num(r.tons).toFixed(2)} tn`)));
   }
 
@@ -318,7 +318,7 @@ export function auditState(state = {}) {
       : `${g.desc || id}: farq ${money(g.sum)} so'm`);
   if (trBad.length) {
     out.push(F('xato', 'transfer-unbalanced',
-      "Kanallararo o'tkazmada muvozanat buzilgan (pul yo'qdan paydo bo'lgan yoki yo'qolgan)",
+      "Kassa, bank va Click orasida ko'chirilgan pul to'g'ri kelmaydi",
       trBad.slice(0, 5)));
   }
 
@@ -348,7 +348,7 @@ export function auditState(state = {}) {
   }
   if (badDate.length) {
     out.push(F('xato', 'bad-date',
-      'Sanasi noto\'g\'ri yozuvlar — ular kunlik/oylik hisobotlarga tushmaydi', badDate));
+      'Sanasi noto\'g\'ri yozuvlar bor', badDate));
   }
 
   // ── 15. Bank/Click sahifasidagi qoldiq to'liq balansga mos keladimi ──────

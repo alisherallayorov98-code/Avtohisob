@@ -1,4 +1,4 @@
-// Bank va Click sahifalarining umumiy qismi: qoldiq, hamma kirim-chiqim, boshlang'ich qoldiq.
+// Naqd, Bank va Click sahifalarining umumiy qismi: qoldiq, hamma kirim-chiqim, boshlang'ich qoldiq.
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from '../router';
 import { canOpen } from '../menu';
@@ -19,9 +19,9 @@ const PAGE = 100;
 
 export const useChannel = (channel) => {
   const d = useData();
-  const bank = channel === 'bank';
-  const c = bank
-    ? { rows: d.bankRows, incomeRows: d.bankIncomeRows, expenseRows: d.bankExpenseRows, opening: d.bankOpening, setOpening: d.setBankOpening, balance: d.totalBankBalance, del: { rows: d.deleteBankRow, income: d.deleteBankIncomeRow, expense: d.deleteBankExpenseRow } }
+  const c = channel === 'naqd'
+    ? { rows: d.cashRows, incomeRows: d.incomeRows, expenseRows: d.expenseRows, opening: d.cashOpening, setOpening: d.setCashOpening, balance: d.totalCashBalance, del: { rows: d.deleteCashRow, income: d.deleteIncomeRow, expense: d.deleteExpenseRow } }
+    : channel === 'bank' ? { rows: d.bankRows, incomeRows: d.bankIncomeRows, expenseRows: d.bankExpenseRows, opening: d.bankOpening, setOpening: d.setBankOpening, balance: d.totalBankBalance, del: { rows: d.deleteBankRow, income: d.deleteBankIncomeRow, expense: d.deleteBankExpenseRow } }
     : { rows: d.clickRows, incomeRows: d.clickIncomeRows, expenseRows: d.clickExpenseRows, opening: d.clickOpening, setOpening: d.setClickOpening, balance: d.totalClickBalance, del: { rows: d.deleteClickRow, income: d.deleteClickIncomeRow, expense: d.deleteClickExpenseRow } };
   const list = useMemo(() => channelFlow({ ...c, soldRows: d.soldRows, salesRows: d.salesRows, channel }), [d.salesRows, c.rows, c.incomeRows, c.expenseRows, d.soldRows, channel]);
   return { ...c, list };
@@ -55,7 +55,7 @@ function OpeningModal({ name, opening, onSave, onClose }) {
   );
 }
 
-export default function MoneyChannel({ channel, name, inName, children, actions }) {
+export default function MoneyChannel({ channel, name, inName, children, actions, readOnly = false }) {
   const navigate = useNavigate();
   const { deleteTransfer, currentUser } = useData();
   const { list, opening, setOpening, balance, del } = useChannel(channel);
@@ -76,6 +76,8 @@ export default function MoneyChannel({ channel, name, inName, children, actions 
   const today = list.filter(r => r.date === isoToRu(todayISO()));
   useEffect(() => { if (focusId == null) setPage(1); }, [side, worker, search, range.from, range.to]);
   const { rowRef, isFocused } = useFocusRow(shown, PAGE, setPage);
+  // Boshlang'ich pulni server faqat rahbardan qabul qiladi
+  const isAdmin = currentUser?.role === 'admin';
   const canKassir = canOpen('/kassir', currentUser?.role || '');
 
   const remove = (r) => {
@@ -87,7 +89,7 @@ export default function MoneyChannel({ channel, name, inName, children, actions 
   return (
     <div className="pg">
       <p className="rb-say">{name} <b className={balance < 0 ? 'bad' : ''}>{fmt(balance)} so'm</b> pul bor.{today.length > 0 && <> Bugun {fmt(flowIn(today))} keldi, {fmt(flowOut(today))} ketdi.</>}</p>
-      <p className="pg-t">Boshida {fmt(opening.amount)} bor edi{opening.date ? ` (${opening.date})` : ''}, keyin {fmt(flowIn(list))} keldi, {fmt(flowOut(list))} ketdi. <button className="rb-n" onClick={() => setEditOpen(true)}>Boshidagi pulni o'zgartirish</button></p>
+      <p className="pg-t">Boshida {fmt(opening.amount)} bor edi{opening.date ? ` (${opening.date})` : ''}, keyin {fmt(flowIn(list))} keldi, {fmt(flowOut(list))} ketdi. {isAdmin && <button className="rb-n" onClick={() => setEditOpen(true)}>Boshidagi pulni o'zgartirish</button>}</p>
 
       <div className="pg-bar">
         {actions}
@@ -130,7 +132,7 @@ export default function MoneyChannel({ channel, name, inName, children, actions 
                   <td className={r.note ? '' : 'e'} data-l="Izoh"><div className="rt-w">{r.note || '—'}</div></td>
                   <td data-l="Kim yozgan">{r.worker || '—'}</td>
                   <td className="a"><div className="rb-b">
-                    {r.row.auto || r.from === 'sold' ? <button className="q" onClick={() => setSource(r)}>Qayerdan</button>
+                    {readOnly || r.row.auto || r.from === 'sold' ? <button className="q" onClick={() => setSource(r)}>Qayerdan</button>
                       : <button className="q" onClick={() => remove(r)}>{r.row.transferId ? 'Bekor qilish' : "O'chirish"}</button>}
                   </div></td>
                 </tr>
@@ -143,7 +145,7 @@ export default function MoneyChannel({ channel, name, inName, children, actions 
       )}
 
       {editOpen && <OpeningModal name={inName} opening={opening} onSave={v => setOpening(p => ({ ...p, ...v }))} onClose={() => setEditOpen(false)} />}
-      {source && <SourceModal kind={source.from === 'sold' ? 'sold' : channel} row={source.row} onClose={() => setSource(null)} />}
+      {source && <SourceModal kind={source.from === 'sold' ? 'sold' : channel === 'naqd' ? 'cash' : channel} row={source.row} onClose={() => setSource(null)} />}
     </div>
   );
 }

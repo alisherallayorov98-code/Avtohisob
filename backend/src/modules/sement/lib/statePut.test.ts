@@ -1,5 +1,7 @@
 // PUT qoidalari: xavfsizlik va to'qnashuv (DB'siz).
-import { computePut } from './statePut'
+import { computePut, stripPasswords } from './statePut'
+import { diffState, hidePasswords } from './audit'
+import { isWeakPassword } from './password'
 
 const hash = async (p: string) => `$2b$hashed(${p})`
 const base = (over: any = {}) => ({
@@ -45,6 +47,28 @@ describe('computePut', () => {
     }))
     expect(r.next.workers[0].password).toBe('$2b$old')
     expect(r.next.workers[1].password).toBe('$2b$hashed(yangi123)')
+  })
+  test("oson parol qabul qilinmaydi: eskisi qoladi, yangi xodim parolsiz qoladi", async () => {
+    const r: any = await computePut(base({
+      body: { workers: [{ id: 1, name: 'Admin', password: '1234', hasPassword: true }, { id: 3, name: 'Yangi', password: '1234' }, { id: 4, name: 'Nodir' }] },
+    }))
+    expect(r.next.workers[0].password).toBe('$2b$old')
+    expect(r.next.workers[0].hasPassword).toBeUndefined()
+    expect(r.next.workers[1].password).toBeUndefined()
+    expect(r.next.workers[2].password).toBeUndefined()
+    expect(stripPasswords(r.next).workers).toEqual([
+      { id: 1, name: 'Admin', hasPassword: true }, { id: 3, name: 'Yangi', hasPassword: false }, { id: 4, name: 'Nodir', hasPassword: false },
+    ])
+  })
+  test('parol qoidasi', () => {
+    for (const p of ['', '1234', '12345', '111111', '123456', 'Qwerty', 'Sardor', null]) expect(isWeakPassword(p, 'sardor')).toBe(true)
+    for (const p of ['sement77', '482913']) expect(isWeakPassword(p, 'sardor')).toBe(false)
+  })
+  test("parol hash'i jurnalga tushmaydi", () => {
+    const [e] = diffState({ workers: [{ id: 1, name: 'A', password: '$2b$x' }] }, { workers: [{ id: 1, name: 'A', password: '$2b$y' }] })
+    expect(e.changes).toEqual([{ field: 'password', from: '', to: '' }])
+    expect(hidePasswords({ changes: [{ field: 'password', from: '$2b$x', to: '$2b$y' }, { field: 'role', from: 'a', to: 'b' }] }).changes)
+      .toEqual([{ field: 'password', from: '', to: '' }, { field: 'role', from: 'a', to: 'b' }])
   })
   test('tiket usedTonna clientdan olinmaydi', async () => {
     const r: any = await computePut(base({ body: { tickets: [{ id: 9, usedTonna: 0 }] } }))

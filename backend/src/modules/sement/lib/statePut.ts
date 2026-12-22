@@ -3,6 +3,7 @@
 // qoidalarini (admin-only bo'limlar, xodimlar, xizmat kalitlari, bot maydonlari) qo'llaydi.
 
 import { mergeStates, mergeTombstones, State } from './stateMerge'
+import { isWeakPassword } from './password'
 
 // Faqat ADMIN o'zgartira oladigan bo'limlar
 export const ADMIN_ONLY_KEYS = [
@@ -12,9 +13,10 @@ export const ADMIN_ONLY_KEYS = [
 
 export const isHashed = (p: any): boolean => typeof p === 'string' && p.startsWith('$2')
 
+// Parol (hash) clientga chiqmaydi, faqat "parol qo'yilganmi" belgisi boradi
 export function stripPasswords(state: State): State {
   if (!state || !Array.isArray(state.workers)) return state
-  return { ...state, workers: state.workers.map(({ password: _p, ...w }: any) => w) }
+  return { ...state, workers: state.workers.map(({ password, ...w }: any) => ({ ...w, hasPassword: isHashed(password) })) }
 }
 
 // Client qatorida qiymat bo'sh bo'lsa, serverdagi to'ldirilgan qiymat saqlanadi
@@ -99,6 +101,9 @@ export async function computePut(args: {
     const workers: any[] = []
     for (const w of body.workers) {
       const nw = { ...w }
+      delete nw.hasPassword
+      // Juda oson parol (1234, ism) qabul qilinmaydi: eskisi qoladi, yangi xodim esa parolsiz — kira olmaydi
+      if (nw.password && !isHashed(nw.password) && isWeakPassword(nw.password, nw.name)) delete nw.password
       if (!nw.password) {
         const prev: any = oldById.get(nw.id)
         if (prev && prev.password) nw.password = prev.password

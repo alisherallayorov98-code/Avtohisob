@@ -1,91 +1,37 @@
-import { useState, useEffect } from 'react';
+// Qoldiqlar: naqd, bank, Click, sement va kunlik ish — bitta sahifada, ?tab= bilan ochiladi.
 import { useSearchParams } from '../router';
 import { useData } from '../context/DataContext';
-import CashBal   from './CashBal';
-import BankBal   from './BankBal';
-import ClickBal  from './ClickBal';
+import MoneyChannel from '../components/MoneyChannel';
 import CementBal from './CementBal';
 import DailyWork from './DailyWork';
 
-// "Umumiy ma'lumot" — bitta sahifa. Ichidagi bo'limlar chap ustunda turadi,
-// qaysi biri bosilsa — o'sha bo'lim shu yerda (o'ngda) ochiladi.
-// (Bu bo'limlar endi asosiy chap menyuda alohida ko'rinmaydi.)
 const TABS = [
-  { key: 'cash',   latn: "Naqd pul qoldig'i", cyrl: "Нақд пул қолдиғи", color: '#0b5cad', roles: ['admin', 'sotuvchi'] },
-  { key: 'bank',   latn: "Bank qoldig'i",     cyrl: "Банк қолдиғи",     color: '#0a4a8c', roles: ['admin', 'sotuvchi'] },
-  { key: 'click',  latn: "Click qoldig'i",    cyrl: "Клик қолдиғи",     color: '#6a1b9a', roles: ['admin', 'sotuvchi'] },
-  { key: 'cement', latn: "Sement qoldig'i",   cyrl: "Цемент қолдиғи",   color: '#d97706', roles: ['admin', 'omborchi', 'sotuvchi'] },
-  { key: 'daily',  latn: "Kunlik ish",        cyrl: "Кунлик иш",        color: '#00695c', roles: ['admin'] },
+  ['cash', 'Naqd', ['admin', 'sotuvchi']],
+  ['bank', 'Bank', ['admin', 'sotuvchi']],
+  ['click', 'Click', ['admin', 'sotuvchi']],
+  ['cement', 'Sement', ['admin', 'omborchi', 'sotuvchi']],
+  ['daily', 'Kunlik ish', ['admin']],
 ];
 
-export default function UmumiyMalumot({ lang = 'latn' }) {
+export default function UmumiyMalumot() {
   const { currentUser } = useData();
   const role = currentUser?.role === 'kassir' ? 'sotuvchi' : currentUser?.role;
+  const tabs = TABS.filter(t => t[2].includes(role));
+  const [sp, setSp] = useSearchParams();
+  const tab = tabs.find(t => t[0] === sp.get('tab'))?.[0] || tabs[0]?.[0];
+  const readOnly = role !== 'admin';
 
-  // Rolga ruxsat berilgan bo'limlar
-  const tabs = TABS.filter(t => t.roles.includes(role));
-
-  // Bosh sahifadagi kartochkalardan kelganda — kerakli bo'limni ochish (?tab=...)
-  const [sp] = useSearchParams();
-  const wanted = sp.get('tab');
-  const allowed = (k) => tabs.some(t => t.key === k);
-  const [active, setActive] = useState(() => (allowed(wanted) ? wanted : (tabs[0]?.key || 'cash')));
-  useEffect(() => {
-    if (allowed(wanted)) setActive(wanted);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wanted]);
-
-  const render = () => {
-    switch (active) {
-      case 'cash':   return <CashBal   lang={lang} />;
-      case 'bank':   return <BankBal   lang={lang} />;
-      case 'click':  return <ClickBal  lang={lang} />;
-      case 'cement': return <CementBal lang={lang} />;
-      case 'daily':  return <DailyWork lang={lang} />;
-      default:       return null;
-    }
-  };
-
-  if (tabs.length === 0) {
-    return <p style={{ color: '#888', fontStyle: 'italic' }}>Ruxsat etilgan bo'lim yo'q.</p>;
-  }
-
+  if (!tab) return <p className="sh-ok">Bu sahifa sizga ochilmagan.</p>;
   return (
-    <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start', fontFamily: 'inherit' }}>
-
-      {/* ── Chap ustun: bo'limlar ro'yxati ── */}
-      <div style={{
-        flex: '0 0 200px', background: '#fff', border: '1px solid #e3e6ea',
-        borderRadius: 6, overflow: 'hidden',
-      }}>
-        <div style={{ background: '#f7f8fa', borderBottom: '1px solid #e3e6ea', padding: '8px 12px', fontWeight: 'bold', fontSize: 13, color: '#555' }}>
-          Bo'limlar
-        </div>
-        {tabs.map(t => {
-          const on = active === t.key;
-          return (
-            <button
-              key={t.key}
-              onClick={() => setActive(t.key)}
-              style={{
-                display: 'block', width: '100%', textAlign: 'left', cursor: 'pointer',
-                padding: '10px 12px', fontSize: 13, fontFamily: 'inherit',
-                background: on ? '#e8eef6' : '#fff',
-                borderLeft: `3px solid ${on ? t.color : 'transparent'}`,
-                borderBottom: '1px solid #f0f1f3', borderTop: 'none', borderRight: 'none',
-                color: on ? t.color : '#333', fontWeight: on ? 'bold' : 'normal',
-              }}
-            >
-              {t[lang === 'cyrl' ? 'cyrl' : 'latn']}
-            </button>
-          );
-        })}
+    <div className="pg">
+      <div className="chips">
+        {tabs.map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setSp({ tab: k })}>{l}</button>)}
       </div>
-
-      {/* ── O'ng: tanlangan bo'lim ── */}
-      <div style={{ flex: 1, minWidth: 0 }}>
-        {render()}
-      </div>
+      {tab === 'cash' && <MoneyChannel key="naqd" channel="naqd" name="Kassada" inName="Naqd" readOnly={readOnly} />}
+      {tab === 'bank' && <MoneyChannel key="bank" channel="bank" name="Bankda" inName="Bank" readOnly={readOnly} />}
+      {tab === 'click' && <MoneyChannel key="click" channel="click" name="Clickda" inName="Click" readOnly={readOnly} />}
+      {tab === 'cement' && <CementBal />}
+      {tab === 'daily' && <DailyWork />}
     </div>
   );
 }

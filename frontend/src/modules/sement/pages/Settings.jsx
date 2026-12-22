@@ -1,3 +1,4 @@
+import { passwordProblem } from '../lib/password';
 import { useState, useEffect } from 'react';
 import { useSearchParams } from '../router';
 import { useData } from '../context/DataContext';
@@ -13,13 +14,15 @@ import { cleanImportRows } from '../lib/importRows';
 import { brandRows } from '../lib/cementBrand';
 
 // Parol yacheykasi: yangi parolni kiriting, eski hashni ko'rsatmaydi
-function PasswordCell({ workerId, onSave }) {
+function PasswordCell({ worker, onSave }) {
+  const none = !(worker.password || worker.hasPassword);
   const [editing, setEditing] = useState(false);
   const [val, setVal] = useState('');
   if (!editing) return (
     <button onClick={() => { setVal(''); setEditing(true); }}
+      title={none ? "Paroli yo'q, dasturga kira olmaydi" : undefined}
       style={{ padding:'3px 10px', cursor:'pointer', background:'#e3f2fd', border:'1px solid #90caf9', borderRadius:4, fontSize:12 }}>
-      🔑 O'zgartirish
+      {none ? "Parol qo'yish" : "🔑 O'zgartirish"}
     </button>
   );
   return (
@@ -27,7 +30,7 @@ function PasswordCell({ workerId, onSave }) {
       <input type="password" value={val} onChange={e => setVal(e.target.value)}
         placeholder="Yangi parol" autoFocus
         style={{ padding:'3px 6px', width:90, borderRadius:3, border:'1px solid #ccc', fontSize:12 }} />
-      <button onClick={() => { if (val.trim()) { onSave(val.trim()); setEditing(false); } }}
+      <button onClick={() => { const bad = passwordProblem(val, worker.name); if (bad) { alert(bad); return; } onSave(val.trim()); setEditing(false); }}
         style={{ padding:'3px 8px', cursor:'pointer', background:'#15803d', color:'#fff', border:'none', borderRadius:3, fontSize:12 }}>✓</button>
       <button onClick={() => setEditing(false)}
         style={{ padding:'3px 8px', cursor:'pointer', background:'#ffcccc', border:'1px solid #c00', borderRadius:3, fontSize:12 }}>✕</button>
@@ -717,16 +720,18 @@ export default function Settings({ lang }) {
   };
 
   // Xodim qo'shish formasi
-  const [newW, setNewW] = useState({ name: '', role: 'sotuvchi', password: '1234', position: '', warehouseId: '' });
+  const [newW, setNewW] = useState({ name: '', role: 'sotuvchi', password: '', position: '', warehouseId: '' });
   
   // App sozlamalari formasi
   const [appF, setAppF] = useState(appSettings);
 
   const handleAddWorker = (e) => {
     e.preventDefault();
+    const bad = passwordProblem(newW.password, newW.name);
+    if (bad) { alert(bad); return; }
     if (newW.name) {
-      addWorker(newW.name, 0, newW);
-      setNewW({ name: '', role: 'sotuvchi', password: '1234', position: '' });
+      addWorker(newW.name.trim(), 0, { ...newW, password: newW.password.trim() });
+      setNewW({ name: '', role: 'sotuvchi', password: '', position: '' });
     }
   };
 
@@ -1028,7 +1033,7 @@ export default function Settings({ lang }) {
               </div>
               <div>
                 <label style={{ fontSize: 12, fontWeight: 'bold', color: '#666' }}>Parol (Kirish uchun)</label>
-                <input type="text" value={newW.password} onChange={e => setNewW({...newW, password: e.target.value})} style={inp} required />
+                <input type="text" value={newW.password} onChange={e => setNewW({...newW, password: e.target.value})} style={inp} required minLength={6} placeholder="kamida 6 ta belgi" autoComplete="off" />
               </div>
               <div>
                 <label style={{ fontSize: 12, fontWeight: 'bold', color: '#666' }}>Sklad (biriktirilgan ombor)</label>
@@ -1078,7 +1083,7 @@ export default function Settings({ lang }) {
                       </select>
                     </td>
                     <td style={{ padding: 12 }}>
-                      <PasswordCell workerId={w.id} onSave={(newPwd) => updateWorker(w.id, { password: newPwd })} />
+                      <PasswordCell worker={w} onSave={(newPwd) => updateWorker(w.id, { password: newPwd })} />
                     </td>
                     <td style={{ padding: 12, fontSize: 13, color: '#555' }}>{w.position || '—'}</td>
                     {BOT_ENABLED && <td style={{ padding: '8px 12px', minWidth: 160 }}>
