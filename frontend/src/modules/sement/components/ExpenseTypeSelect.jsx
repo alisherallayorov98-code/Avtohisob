@@ -20,9 +20,7 @@ export default function ExpenseTypeSelect({
   group,                    // tanlangan guruh mijoz nomi (shu bo'yicha filtrlanadi)
   value = '',
   onChange,
-  placeholder = 'Xarajat turi (masalan: moyka, taksi, remont...)',
-  width = 260,
-  accentColor = '#dc2626',
+  placeholder = 'moyka, taksi, remont',
 }) {
   const { cashRows = [], bankRows = [], clickRows = [] } = useData();
   const [open, setOpen] = useState(false);
@@ -49,60 +47,23 @@ export default function ExpenseTypeSelect({
     : knownTypes;
   const exact = knownTypes.some(t => t.name.toLowerCase() === query);
 
-  const inputStyle = {
-    padding: '6px 10px', fontSize: 13, border: `1px solid ${accentColor}55`,
-    borderRadius: 4, fontFamily: 'inherit', width, boxSizing: 'border-box',
-  };
-
   return (
-    <div style={{ position: 'relative', display: 'inline-block' }}>
+    <div className="ks-x">
       <input
         value={value}
         onChange={e => { onChange(e.target.value); setOpen(true); }}
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 200)}
         placeholder={placeholder}
-        style={inputStyle}
         autoComplete="off"
       />
       {open && (matches.length > 0 || (query && !exact)) && (
-        <div style={{
-          position: 'absolute', top: '100%', left: 0, zIndex: 500, marginTop: 2,
-          background: '#fff', border: '1px solid #aaa', borderRadius: 4,
-          minWidth: width, maxHeight: 220, overflowY: 'auto',
-          boxShadow: '0 4px 12px rgba(0,0,0,0.18)',
-        }}>
-          {matches.length > 0 ? (
-            matches.map(t => (
-              <div
-                key={t.name}
-                onMouseDown={() => { onChange(t.name); setOpen(false); }}
-                style={{
-                  padding: '6px 10px', cursor: 'pointer', fontSize: 13,
-                  borderBottom: '1px solid #f1f5f9', display: 'flex',
-                  justifyContent: 'space-between', alignItems: 'center', gap: 10,
-                }}
-                onMouseEnter={e => e.currentTarget.style.background = '#fff5f5'}
-                onMouseLeave={e => e.currentTarget.style.background = '#fff'}
-              >
-                <span>{t.name}</span>
-                <span style={{ color: '#aaa', fontSize: 10, whiteSpace: 'nowrap' }}>{t.count} marta</span>
-              </div>
-            ))
-          ) : (
-            <div style={{ padding: '7px 10px', color: '#999', fontSize: 12, fontStyle: 'italic' }}>
-              Bu guruhda hali tur yo'q
-            </div>
-          )}
+        <div>
+          {matches.map(t => (
+            <button type="button" key={t.name} onMouseDown={e => { e.preventDefault(); onChange(t.name); setOpen(false); }}>{t.name} <i>{t.count} marta</i></button>
+          ))}
           {/* Yangi tur — shunchaki yozib qoldiring, alohida saqlash shart emas */}
-          {query && !exact && (
-            <div style={{
-              padding: '7px 10px', background: '#fdecea', borderTop: '1px solid #f5c6cb',
-              color: accentColor, fontSize: 12, fontWeight: 'bold',
-            }}>
-              ✓ "{value.trim()}" — yangi tur (yozib chiqim qilsangiz saqlanadi)
-            </div>
-          )}
+          {query && !exact && <p>"{value.trim()}" yangi tur, o'zi saqlanadi</p>}
         </div>
       )}
     </div>

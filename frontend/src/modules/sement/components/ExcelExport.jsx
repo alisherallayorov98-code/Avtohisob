@@ -10,7 +10,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { exportToExcel } from '../lib/excelExport';
 
-export default function ExcelExport({ filename, sheetName, title, columns, rows, label = "Excel'ga chiqarish", style }) {
+export default function ExcelExport({ filename, sheetName, title, columns, rows, label = "Excelga olish", style }) {
   const count = rows?.length || 0;
   return (
     <button
@@ -18,16 +18,10 @@ export default function ExcelExport({ filename, sheetName, title, columns, rows,
       onClick={() => exportToExcel({ filename, sheetName, title, columns, rows })}
       disabled={count === 0}
       title={count === 0 ? "Ma'lumot yo'q" : `${count} ta yozuvni Excel'ga chiqarish`}
-      style={{
-        background: count === 0 ? '#bdbdbd' : '#1d6f42',
-        color: '#fff', border: 'none', borderRadius: 4,
-        padding: '8px 14px', fontSize: 13, fontWeight: 'bold',
-        cursor: count === 0 ? 'not-allowed' : 'pointer',
-        fontFamily: 'inherit', whiteSpace: 'nowrap',
-        ...style,
-      }}
+      className="btn q"
+      style={style}
     >
-      ⬇️ {label}{count > 0 ? ` (${count})` : ''}
+      {label}
     </button>
   );
 }
