@@ -531,3 +531,18 @@ button.sh-go:last-child:not(.sh-li *) { margin-top:12px; }
 @media (max-width:760px) { .tb.src tbody tr:not(.ed) { display:flex; justify-content:space-between; gap:14px; border:0; border-bottom:1px solid var(--line); border-radius:0; padding:4px 0; margin:0; } .tb.src td.big { text-align:right; } .tb.src td:first-child { width:auto; padding-right:0; } }
 .st-d summary { cursor:pointer; color:var(--acc); font-weight:600; padding:8px 0; }
 .st-d p { margin:4px 0 8px; color:var(--mid); line-height:1.5; }
+
+/* ═══ Xarita (.mp) ════════════════════════════════════════════════════════ */
+.mp { height:min(60vh,520px); min-height:340px; border-radius:16px; overflow:hidden; background:var(--soft); margin-bottom:24px; isolation:isolate; }
+.sement-root .mp > div { height:100%; font-family:inherit; }
+.mp.on { box-shadow:0 0 0 3px var(--acc); }
+.mp.on > div, .mp.on .leaflet-interactive { cursor:crosshair; }
+.mp-l { display:flex; flex-wrap:wrap; gap:6px 18px; margin-bottom:12px; font-size:14px; color:var(--mid); }
+.mp-l span { display:inline-flex; align-items:center; gap:7px; }
+.mp-l i { width:12px; height:12px; border-radius:50%; }
+.mp .leaflet-popup-content { display:block; font-size:15px; line-height:1.4; margin:14px 18px; }
+.mp .leaflet-popup-content b { font-size:16px; }
+.mp .leaflet-popup-content p { margin:4px 0; }
+.mp .leaflet-popup-content :is(a,button) { display:block; padding:8px 0 0; border:0; background:none; font:inherit; font-weight:600; color:var(--acc); cursor:pointer; }
+.pg .mp-a { display:inline-flex; align-items:center; min-height:40px; box-sizing:border-box; padding:7px 14px; border:1px solid #d6d8da; border-radius:9px; font-size:14px; font-weight:600; color:var(--ink); }
+.pg .mp-a:hover { border-color:var(--ink); }

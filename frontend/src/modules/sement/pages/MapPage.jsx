@@ -1,275 +1,188 @@
-// ─────────────────────────────────────────────────────────────────────────────
-// Xarita — mijoz/do'konlar xaritada, SAVDO bo'yicha aqlli:
-//  • Nuqta KATTALIGI — jami xarid (tonna) hajmiga qarab (katta mijoz — katta nuqta)
-//  • Rang rejimi: Holat (nazorat) / Qarz / Davr faolligi
-//  • Davr filtri: bugun / hafta / oy / hammasi (kim shu davrda yuk oldi)
-//  • Popup: tonna, xarid summasi, oxirgi xarid, qarz, yo'l ko'rsatish
-// Joylashuv bot (📍) yoki qo'lda (mijoz kartochkasi) belgilanadi.
-// Leaflet + ko'cha/sputnik (bepul, kalitsiz).
-// ─────────────────────────────────────────────────────────────────────────────
-import { useEffect, useRef, useState } from 'react';
+// Mijozlar xaritada: kim qayerda, kim qarzdor, kim yuk olmay qo'ydi. Joyi shu yerning o'zida belgilanadi.
+// Hisob — lib/mapView.js. Kutubxona (leaflet) faqat shu sahifa ochilganda yuklanadi.
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useData } from '../context/DataContext';
-import { customerSummaryAll } from '../lib/customerSummary';
-import { activityStatus, STATUS } from '../lib/monitoring';
+import { canOpen } from '../menu';
+import { findCust } from '../lib/customerRef';
+import { COLORS, mapCustomers, radiusOf, toneOf } from '../lib/mapView';
 import CustomerCard from '../components/CustomerCard';
+import CustomerSelect from '../components/CustomerSelect';
+import Paginator from '../components/Paginator';
 
-const fmt  = (n) => Number(n || 0).toLocaleString('ru-RU').replace(/,/g, ' ');
-const fmtT = (n) => { const v = Number(n || 0); return v % 1 === 0 ? String(v) : v.toFixed(2); };
-const dayAgo = (ts) => (ts && ts > 1e10 ? Math.floor((Date.now() - ts) / 86400000) : null);
-
-const parseDate = (s) => {
-  if (!s) return 0;
-  const p = String(s).split('.');
-  if (p.length !== 3) return 0;
-  const [d, m, y] = p.map(Number);
-  return new Date(y, m - 1, d).getTime();
+const fmt = (n) => Math.round(Number(n || 0)).toLocaleString('ru-RU');
+const tn = (n) => Number(n || 0).toLocaleString('ru-RU', { maximumFractionDigits: 2 });
+const route = (l) => `https://www.google.com/maps/dir/?api=1&destination=${l.lat},${l.lon}`;
+const PAGE = 100;
+const PERIODS = [['today', 'Bugun'], ['week', 'Shu hafta'], ['month', 'Shu oy'], ['all', 'Hammasi']];
+const LEGEND = {
+  status: [['ok', 'Vaqtida olyapti'], ['soon', 'Vaqti kelyapti'], ['bad', 'Yuk olmayapti'], ['plain', 'Kuzatilmaydi']],
+  debt: [['bad', 'Qarzi bor'], ['ok', "Qarzi yo'q"]],
+  period: [['ok', 'Oldi'], ['off', 'Olmadi']],
 };
-const rowTs = (r) => parseDate(r.date) || Number(r.createdAt || r.id || 0);
+const statusText = (m) => (!m.act ? '' : m.act.daysSince === null ? 'Hali yuk olmagan' : m.act.daysSince === 0 ? 'Bugun oldi' : `${m.act.daysSince} kundan beri olmagan`);
 
-function periodStart(key) {
-  const now = new Date();
-  const y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
-  if (key === 'today') return new Date(y, m, d).getTime();
-  if (key === 'week')  { const wd = (now.getDay() + 6) % 7; return new Date(y, m, d - wd).getTime(); }
-  if (key === 'month') return new Date(y, m, 1).getTime();
-  return 0; // all
+// Oynacha matni textContent bilan yoziladi: mijoz nomi ichidagi belgi kod bo'lib ishlab ketmasin
+function popup(m, { money, onCard }) {
+  const box = document.createElement('div');
+  const add = (tag, text) => { const e = document.createElement(tag); e.textContent = text; box.append(e); return e; };
+  add('b', m.c.name);
+  if (statusText(m)) add('p', statusText(m));
+  add('p', `Jami olgani: ${tn(m.tons)} tonna`);
+  if (money && m.debt > 0) add('p', `Qarzi: ${fmt(m.debt)} so'm`).className = 'bad';
+  if (m.c.phone) add('a', m.c.phone).href = `tel:${m.c.phone}`;
+  const go = add('a', "Yo'lni ko'rsatish"); go.href = route(m.loc); go.target = '_blank'; go.rel = 'noreferrer';
+  if (onCard) { const b = add('button', 'Mijoz kartochkasi'); b.type = 'button'; b.onclick = onCard; }
+  return box;
 }
-
-const PERIODS = [
-  { k: 'today', l: 'Bugun' }, { k: 'week', l: 'Hafta' }, { k: 'month', l: 'Oy' }, { k: 'all', l: 'Hammasi' },
-];
-const COLOR_MODES = [
-  { k: 'status', l: '🔔 Holat' }, { k: 'debt', l: '💳 Qarz' }, { k: 'activity', l: '📅 Davr faolligi' },
-];
-
-// Pastdagi ro'yxatda ko'rsatiladigan eng ko'p mijoz (xaritaga chegara yo'q)
-const LIST_MAX = 200;
 
 export default function MapPage() {
   const data = useData();
-  const { customers, appSettings, tgLocationFor, salesRows = [], soldRows = [] } = data;
-  const globalDays = Number(appSettings?.monitorDays) || 14;
-
-  const mapRef = useRef(null);
-  const mapObj = useRef(null);
-  const layerRef = useRef(null);
+  const { customers, appSettings, tgLocationFor, updateCustomer, currentUser } = data;
+  const role = currentUser?.role || '';
+  const money = canOpen('/debts', role), cards = canOpen('/customers', role);
+  const [mode, setMode] = useState('status');
+  const [period, setPeriod] = useState('month');
+  const [only, setOnly] = useState(false);
+  const [q, setQ] = useState('');
+  const [page, setPage] = useState(1);
   const [card, setCard] = useState(null);
-  const [onlyMonitored, setOnlyMonitored] = useState(false);
-  const [colorMode, setColorMode] = useState('status');
-  const [period, setPeriod] = useState('all');
+  const [form, setForm] = useState(null); // { name, at } — joy belgilash
+  const [L, setL] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [msg, setMsg] = useState('');
+  const box = useRef(null), map = useRef(null), dots = useRef(null), pin = useRef(null), top = useRef(null);
 
-  // Davr bo'yicha har mijozning sotuvi (tonna/summa)
-  const start = periodStart(period);
-  const periodByCust = {};
-  [...salesRows, ...soldRows].forEach(r => {
-    if (rowTs(r) < start) return;
-    const k = r.customer || '';
-    if (!k) return;
-    if (!periodByCust[k]) periodByCust[k] = { tons: 0, sum: 0 };
-    periodByCust[k].tons += Number(r.tons || 0);
-    periodByCust[k].sum  += Number(r.tons || 0) * Number(r.pricePerTon || 0);
-  });
+  const every = useMemo(() => mapCustomers(data, { period, globalDays: Number(appSettings?.monitorDays) || 14, byPhone: tgLocationFor }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [customers, data.salesRows, data.soldRows, data.skladRows, data.debtRows, data.tgContacts, appSettings?.monitorDays, period]);
+  const text = q.trim().toLowerCase();
+  const list = useMemo(() => every.filter(m => (!only || m.c.monitored) && (!text || `${m.c.name} ${m.c.phone || ''}`.toLowerCase().includes(text)))
+    .sort((a, b) => (mode === 'debt' ? b.debt - a.debt : mode === 'period' ? b.periodTons - a.periodTons : b.tons - a.tons)), [every, only, text, mode]);
+  const places = list.map(m => `${m.c.id}:${m.loc.lat}:${m.loc.lon}`).sort().join('|');
+  const chosen = form ? findCust(customers, form.name) : null;
+  const placing = !!chosen;
+  const at = Math.min(page, Math.max(1, Math.ceil(list.length / PAGE)));
 
-  // Joylashuvi bor mijozlar + savdo ma'lumoti.
-  // Hisoblash bir o'tishda (har mijoz uchun alohida chaqiruv butun
-  // ro'yxatlarni qaytadan aylanardi).
-  const statMap = customerSummaryAll(data);
-  const located = customers
-    .map(c => {
-      const loc = (c.lat != null && c.lon != null) ? { lat: c.lat, lon: c.lon } : (c.phone ? tgLocationFor(c.phone) : null);
-      if (!loc) return null;
-      const s = statMap.get(c.id);
-      const act = c.monitored ? activityStatus(s, c, globalDays) : null;
-      const per = periodByCust[c.name] || { tons: 0, sum: 0 };
-      return {
-        c, loc, status: act?.status || null,
-        totalTon: s.totalTon, totalXarid: s.totalXarid, qarz: s.qolganQarz,
-        lastDays: dayAgo(s.lastSaleAt),
-        periodTons: per.tons, periodSum: per.sum, periodBought: per.tons > 0,
-      };
-    })
-    .filter(Boolean)
-    .filter(m => !onlyMonitored || m.c.monitored);
+  useEffect(() => { if (!msg) return undefined; const t = setTimeout(() => setMsg(''), 2500); return () => clearTimeout(t); }, [msg]);
 
-  const colorOf = (m) => {
-    if (colorMode === 'debt')     return m.qarz > 0 ? '#dc2626' : '#15803d';
-    if (colorMode === 'activity') return m.periodBought ? '#15803d' : '#9e9e9e';
-    return m.status ? m.status.color : '#0b5cad'; // status
-  };
-  // Nuqta kattaligi — jami tonna hajmiga qarab
-  const radiusOf = (m) => Math.max(6, Math.min(24, 6 + Math.sqrt(Number(m.totalTon) || 0) * 1.6));
-
-  // Xaritani bir marta yaratish (ko'cha + sputnik)
   useEffect(() => {
-    if (!window.L || mapObj.current || !mapRef.current) return;
-    const map = window.L.map(mapRef.current, { maxZoom: 21 }).setView([41.311, 69.240], 11);
-    const street = window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxNativeZoom: 19, maxZoom: 21, attribution: '© OpenStreetMap',
-    });
-    const satellite = window.L.tileLayer(
-      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-        maxNativeZoom: 18, maxZoom: 21, attribution: 'Tiles © Esri',
-      });
-    const labels = window.L.tileLayer(
-      'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
-        maxNativeZoom: 18, maxZoom: 21, attribution: '',
-      });
-    const satelliteGroup = window.L.layerGroup([satellite, labels]);
-    street.addTo(map);
-    window.L.control.layers(
-      { '🗺 Ko\'cha xaritasi': street, '🛰 Sputnik': satelliteGroup }, null, { collapsed: false }
-    ).addTo(map);
-    mapObj.current = map;
-    layerRef.current = window.L.layerGroup().addTo(map);
+    let live = true;
+    Promise.all([import('leaflet'), import('leaflet/dist/leaflet.css')]).then(([m]) => {
+      if (!live || !box.current) return;
+      const lib = m.default || m;
+      const it = lib.map(box.current, { maxZoom: 21 }).setView([41.311, 69.24], 11);
+      it.attributionControl.setPrefix(false);
+      const street = lib.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxNativeZoom: 19, maxZoom: 21, attribution: '© OpenStreetMap' });
+      const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services';
+      const sat = lib.layerGroup([
+        lib.tileLayer(`${esri}/World_Imagery/MapServer/tile/{z}/{y}/{x}`, { maxNativeZoom: 18, maxZoom: 21, attribution: 'Tiles © Esri' }),
+        lib.tileLayer(`${esri}/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}`, { maxNativeZoom: 18, maxZoom: 21 }),
+      ]);
+      street.addTo(it);
+      lib.control.layers({ "Ko'cha": street, "Osmondan ko'rinish": sat }, null, { collapsed: false }).addTo(it);
+      map.current = it; dots.current = lib.layerGroup().addTo(it);
+      setL(() => lib);
+    }).catch(() => live && setFailed(true));
+    return () => { live = false; map.current?.remove(); map.current = null; };
   }, []);
 
-  // Markerlarni yangilash
   useEffect(() => {
-    const map = mapObj.current, layer = layerRef.current;
-    if (!window.L || !map || !layer) return;
-    layer.clearLayers();
-    const pts = [];
-    located.forEach(m => {
-      const marker = window.L.circleMarker([m.loc.lat, m.loc.lon], {
-        radius: radiusOf(m), color: '#fff', weight: 2, fillColor: colorOf(m), fillOpacity: 0.9,
-      });
-      const dir = `https://www.google.com/maps/dir/?api=1&destination=${m.loc.lat},${m.loc.lon}`;
-      marker.bindPopup(
-        `<b>${m.c.name}</b><br/>` +
-        (m.c.phone ? `📞 ${m.c.phone}<br/>` : '') +
-        (m.status ? `Holat: <b style="color:${m.status.color}">${m.status.label}</b>` + (m.lastDays != null ? ` (${m.lastDays} kun)` : '') + `<br/>` : '') +
-        `Jami xarid: <b>${fmtT(m.totalTon)} tn</b> · ${fmt(m.totalXarid)} so'm<br/>` +
-        (period !== 'all' ? `Davr (${period}): <b>${fmtT(m.periodTons)} tn</b><br/>` : '') +
-        (m.qarz > 0 ? `Qarz: <b style="color:#dc2626">${fmt(m.qarz)} so'm</b><br/>` : '') +
-        `<a href="${dir}" target="_blank">📍 Yo'l ko'rsatish</a>`
-      );
-      marker.addTo(layer);
-      pts.push([m.loc.lat, m.loc.lon]);
+    if (!L || !map.current) return;
+    dots.current.clearLayers();
+    list.forEach(m => {
+      const dot = L.circleMarker([m.loc.lat, m.loc.lon], { radius: radiusOf(m.tons), color: '#fff', weight: 2, fillColor: COLORS[toneOf(m, mode)], fillOpacity: 0.92, interactive: !placing });
+      dot.bindPopup(popup(m, { money, onCard: cards ? () => setCard(m.c.name) : null })).addTo(dots.current);
     });
-    if (pts.length) { try { map.fitBounds(pts, { padding: [40, 40], maxZoom: 15 }); } catch { /* ignore */ } }
-  }, [located.length, colorMode, period, onlyMonitored]);
+  }, [L, list, mode, placing, money, cards]);
 
-  // Yig'indi (ko'rinayotgan nuqtalar bo'yicha)
-  const sum = located.reduce((a, m) => {
-    a.periodTons += m.periodTons; a.periodSum += m.periodSum; a.qarz += m.qarz;
-    if (m.periodBought) a.active += 1;
-    return a;
-  }, { periodTons: 0, periodSum: 0, qarz: 0, active: 0 });
+  // Faqat joylar o'zgarganda moslanadi: rang almashtirilsa, xarita surilib ketmasin
+  useEffect(() => {
+    if (!L || !places || placing) return;
+    map.current.fitBounds(places.split('|').map(p => p.split(':').slice(-2).map(Number)), { padding: [40, 40], maxZoom: 15 });
+  }, [L, places]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Joy belgilash: xaritani bosish
+  useEffect(() => {
+    if (!L || !placing) return undefined;
+    const it = map.current, tap = (e) => { const p = e.latlng.wrap(); setForm(f => f && { ...f, at: { lat: p.lat, lon: p.lng } }); };
+    it.on('click', tap);
+    return () => it.off('click', tap);
+  }, [L, placing]);
+  useEffect(() => {
+    pin.current?.remove(); pin.current = null;
+    if (!L || !form?.at) return;
+    pin.current = L.circleMarker([form.at.lat, form.at.lon], { radius: 13, color: '#141619', weight: 5, fillColor: '#fff', fillOpacity: 1 }).addTo(map.current);
+  }, [L, form?.at]);
+
+  const openForm = (name = '') => { setForm({ name, at: null }); top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  const here = () => {
+    if (!navigator.geolocation) { alert('Bu telefon yoki kompyuter turgan joyini ayta olmaydi. Xaritadan bosing.'); return; }
+    navigator.geolocation.getCurrentPosition(
+      p => { const spot = { lat: p.coords.latitude, lon: p.coords.longitude }; setForm(f => f && { ...f, at: spot }); map.current?.setView([spot.lat, spot.lon], 17); },
+      () => alert("Turgan joyingiz aniqlanmadi. Brauzerga ruxsat bering yoki joyni xaritadan bosing."),
+      { enableHighAccuracy: true, timeout: 10000 });
+  };
+  const save = () => {
+    if (updateCustomer(chosen.id, { lat: form.at.lat, lon: form.at.lon }) === false) return;
+    setForm(null); setMsg(`${chosen.name} xaritaga qo'yildi`);
+  };
+
+  const missing = customers.length - every.length;
+  const bought = every.filter(m => m.periodTons > 0);
+  const total = bought.reduce((s, m) => s + m.periodTons, 0);
 
   return (
-    <div style={{ fontFamily: 'inherit', fontSize: 13 }}>
-      {/* Sarlavha + sanoq */}
-      <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
-        <span style={{ fontWeight: 'bold', color: '#01579b', fontSize: 15 }}>🗺 Savdo xaritasi</span>
-        <span style={{ fontSize: 12, color: '#666' }}>{located.length} ta do'kon</span>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 5, marginLeft: 'auto', cursor: 'pointer', fontSize: 12 }}>
-          <input type="checkbox" checked={onlyMonitored} onChange={e => setOnlyMonitored(e.target.checked)} />
-          Faqat nazoratdagilar
-        </label>
-      </div>
+    <div className="pg" ref={top}>
+      <p className="rb-say">{!customers.length ? "Hali mijoz yo'q." : <>Xaritada <b>{every.length} ta mijoz</b> bor.{missing > 0 && <> Yana <b className={every.length ? '' : 'bad'}>{missing} tasining</b> joyi belgilanmagan.</>}</>}</p>
 
-      {/* Boshqaruv: rang rejimi + davr */}
-      <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8, padding: '8px 12px', background: '#f5f5f5', border: '1px solid #ddd', borderRadius: 6 }}>
-        <span style={{ fontSize: 12, fontWeight: 'bold', color: '#555' }}>Rang:</span>
-        {COLOR_MODES.map(cm => (
-          <button key={cm.k} onClick={() => setColorMode(cm.k)} style={chip(colorMode === cm.k, '#01579b')}>{cm.l}</button>
-        ))}
-        <span style={{ fontSize: 12, fontWeight: 'bold', color: '#555', marginLeft: 8 }}>Davr:</span>
-        {PERIODS.map(p => (
-          <button key={p.k} onClick={() => setPeriod(p.k)} style={chip(period === p.k, '#15803d')}>{p.l}</button>
-        ))}
-      </div>
-
-      {/* Davr yig'indisi */}
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
-        <Stat label={`Sotuv (${period})`} value={`${fmtT(sum.periodTons)} tn`} sub={`${fmt(sum.periodSum)} so'm`} color="#15803d" bg="#e8f5e9" />
-        <Stat label="Shu davrda olgan" value={`${sum.active} / ${located.length}`} sub="do'kon" color="#0b5cad" bg="#e3f2fd" />
-        <Stat label="Jami qarz (xaritada)" value={`${fmt(sum.qarz)}`} sub="so'm" color="#dc2626" bg="#ffebee" />
-      </div>
-
-      {/* Izoh (rang rejimiga qarab) */}
-      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 8, fontSize: 11 }}>
-        {colorMode === 'status' && <>
-          <Legend color={STATUS.ok.color} label="Faol" /><Legend color={STATUS.warning.color} label="Yaqinlashmoqda" />
-          <Legend color={STATUS.alert.color} label="Jim qoldi" /><Legend color="#0b5cad" label="Oddiy" />
-        </>}
-        {colorMode === 'debt' && <><Legend color="#dc2626" label="Qarzi bor" /><Legend color="#15803d" label="Qarzi yo'q" /></>}
-        {colorMode === 'activity' && <><Legend color="#15803d" label="Shu davrda oldi" /><Legend color="#9e9e9e" label="Olmagan" /></>}
-        <span style={{ color: '#999' }}>· nuqta kattaligi = jami xarid hajmi</span>
-      </div>
-
-      {!window.L && (
-        <div style={{ padding: 10, background: '#fff3e0', border: '1px solid #ffb74d', borderRadius: 6, marginBottom: 10, fontSize: 12 }}>
-          ⚠ Xarita yuklanmadi (internet kerak). Ro'yxat va "Yo'l ko'rsatish" havolalari baribir ishlaydi.
+      {!form ? <div className="pg-bar"><button className="btn" onClick={() => openForm()} disabled={!customers.length}>Mijoz joyini belgilash</button></div> : (
+        <div className="pg-f">
+          <h2>Mijoz joyini belgilash</h2>
+          <div className="ld-p"><label className="c">Mijoz<CustomerSelect value={form.name} onChange={v => setForm({ name: v, at: null })} placeholder="Ismini yozing" width="100%" /></label></div>
+          <p className="ks-s">{!chosen ? "Avval mijozni ro'yxatdan tanlang." : !form.at ? <>Endi pastdagi xaritada <b>{chosen.name}</b> turgan joyni bosing.</> : <>Joy belgilandi. To'g'ri bo'lsa, saqlang. Xato bo'lsa, boshqa joyni bosing.</>}</p>
+          <div className="pg-go ks-e">
+            <button className="btn" onClick={save} disabled={!chosen || !form.at}>Saqlash</button>
+            {chosen && <button className="btn q" onClick={here}>Men hozir shu yerdaman</button>}
+            <button className="btn q" onClick={() => setForm(null)}>Bekor qilish</button>
+          </div>
         </div>
       )}
 
-      <div ref={mapRef} style={{ width: '100%', height: 460, borderRadius: 8, border: '1px solid #ccc', marginBottom: 14, background: '#eef3f7' }} />
+      {!placing && every.length > 0 && <>
+        <div className="chips">{[['status', 'Yuk olyaptimi'], ...(money ? [['debt', 'Qarzi bormi']] : []), ['period', 'Qaysi kunlarda oldi']].map(([k, l]) => <button key={k} className={mode === k ? 'on' : ''} onClick={() => setMode(k)}>{l}</button>)}</div>
+        {mode === 'period' && <>
+          <div className="drf">{PERIODS.map(([k, l]) => <button key={k} className={period === k ? 'on' : ''} onClick={() => setPeriod(k)}>{l}</button>)}</div>
+          <p className="pg-t">{bought.length ? `${bought.length} ta mijoz ${tn(total)} tonna oldi${money ? `, ${fmt(bought.reduce((s, m) => s + m.periodSum, 0))} so'mlik` : ''}.` : 'Bu kunlarda hech kim olmagan.'}</p>
+        </>}
+        <div className="mp-l">{LEGEND[mode].map(([k, l]) => <span key={k}><i style={{ background: COLORS[k] }} />{l}</span>)}<span>Katta nuqta: ko'p olgan mijoz</span></div>
+      </>}
 
-      {/* Ro'yxat */}
-      {located.length === 0 ? (
-        <p style={{ color: '#888', fontStyle: 'italic' }}>
-          Hali joylashuv belgilanmagan. Mijoz botga <b>📍 Joylashuvni yuborish</b> qilsin, yoki mijoz kartochkasidan qo'lda belgilang.
-        </p>
-      ) : (
-        <table className="data-table" style={{ width: '100%', maxWidth: 920 }}>
-          <thead><tr>
-            <th style={{ width: 30 }}>#</th><th>Mijoz</th><th style={{ width: 120 }}>Telefon</th>
-            <th style={{ textAlign: 'right', width: 90 }}>Jami tn</th>
-            <th style={{ textAlign: 'right', width: 90 }}>Davr tn</th>
-            <th style={{ textAlign: 'right', width: 110 }}>Qarz</th>
-            <th style={{ width: 110 }}>Holat</th><th style={{ width: 80 }}>Yo'l</th>
-          </tr></thead>
-          <tbody>
-            {/* Xaritaga barcha nuqta chiziladi, pastdagi ro'yxat esa eng ko'p
-                oluvchi LIST_MAX ta mijoz bilan cheklanadi — mijozlar soni
-                o'sganda sahifa sekinlashmasin. */}
-            {[...located].sort((a, b) => b.totalTon - a.totalTon).slice(0, LIST_MAX).map((m, i) => (
-              <tr key={m.c.id} style={{ background: m.qarz > 0 ? '#fff9f0' : (i % 2 === 0 ? '#fff' : '#fafafa') }}>
-                <td style={{ textAlign: 'center', color: '#888', fontSize: 11 }}>{i + 1}</td>
-                <td><button onClick={() => setCard(m.c.name)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#283593', fontWeight: 'bold', textDecoration: 'underline', padding: 0 }}>{m.c.name}</button></td>
-                <td style={{ fontSize: 12 }}>{m.c.phone ? <a href={`tel:${m.c.phone}`} style={{ color: '#0b5cad', textDecoration: 'none' }}>📞 {m.c.phone}</a> : '—'}</td>
-                <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold' }}>{fmtT(m.totalTon)}</td>
-                <td style={{ textAlign: 'right', fontFamily: 'monospace', color: m.periodBought ? '#15803d' : '#bbb' }}>{m.periodTons > 0 ? fmtT(m.periodTons) : '—'}</td>
-                <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#dc2626', fontWeight: m.qarz > 0 ? 'bold' : 'normal' }}>{m.qarz > 0 ? fmt(m.qarz) : '—'}</td>
-                <td>{m.status ? <span style={{ color: m.status.color, fontWeight: 'bold', fontSize: 12 }}>{m.status.icon} {m.status.label}</span> : <span style={{ color: '#999', fontSize: 12 }}>—</span>}</td>
-                <td><a href={`https://www.google.com/maps/dir/?api=1&destination=${m.loc.lat},${m.loc.lon}`} target="_blank" rel="noreferrer" style={{ background: '#0b5cad', color: '#fff', padding: '3px 10px', borderRadius: 4, textDecoration: 'none', fontSize: 12 }}>📍</a></td>
+      {failed && <p className="ks-s q">Xarita ochilmadi, internetni tekshiring. Pastdagi ro'yxat ishlayveradi.</p>}
+      {/* Ichki div'ga leaflet o'z klasslarini qo'shadi, shuning uchun className faqat tashqarisida o'zgaradi */}
+      <div className={`mp ${placing ? 'on' : ''}`} hidden={failed}><div ref={box} /></div>
+
+      {every.length > 0 && <>
+        <div className="pg-bar"><input type="search" placeholder="Mijoz yoki telefon" value={q} onChange={e => { setQ(e.target.value); setPage(1); }} />
+          <select aria-label="Qaysi mijozlar" value={only ? '1' : ''} onChange={e => { setOnly(!!e.target.value); setPage(1); }}><option value="">Hamma mijoz</option><option value="1">Faqat kuzatilayotganlar</option></select></div>
+        {list.length === 0 ? <p className="sh-ok">Bunday mijoz xaritada yo'q.</p> : <>
+          <table className="tb">
+            <thead><tr><th>Mijoz</th><th>Telefon</th><th className="n">Jami olgani</th>{mode === 'period' && <th className="n">Shu kunlarda</th>}{money && <th className="n">Qarzi</th>}<th /></tr></thead>
+            <tbody>{list.slice((at - 1) * PAGE, at * PAGE).map(m => (
+              <tr key={m.c.id}>
+                <td className="h">{cards ? <button className="rb-n" onClick={() => setCard(m.c.name)}>{m.c.name}</button> : m.c.name}{m.act && <small className={toneOf(m, 'status') === 'bad' ? 'bad' : ''}>{statusText(m)}</small>}</td>
+                <td className={m.c.phone ? '' : 'e'} data-l="Telefon">{m.c.phone ? <a href={`tel:${m.c.phone}`}>{m.c.phone}</a> : '—'}</td>
+                <td className="n" data-l="Jami olgani">{tn(m.tons)} tn</td>
+                {mode === 'period' && <td className="n" data-l="Shu kunlarda">{m.periodTons ? `${tn(m.periodTons)} tn` : '—'}</td>}
+                {money && <td className={`n big ${m.debt > 0 ? '' : 'e'}`} data-l="Qarzi">{m.debt > 0 ? fmt(m.debt) : '—'}</td>}
+                <td className="a"><div className="rb-b"><a className="mp-a" href={route(m.loc)} target="_blank" rel="noreferrer">Yo'l</a><button className="q" onClick={() => openForm(m.c.name)}>Joyini o'zgartirish</button></div></td>
               </tr>
-            ))}
-            {located.length > LIST_MAX && (
-              <tr><td colSpan={8} style={{ textAlign: 'center', fontSize: 12, color: '#d97706', background: '#fff8e1', padding: '8px' }}>
-                … yana {located.length - LIST_MAX} ta mijoz ro'yxatda ko'rsatilmadi (xaritada hammasi bor)
-              </td></tr>
-            )}
-          </tbody>
-        </table>
-      )}
-
+            ))}</tbody>
+          </table>
+          <Paginator total={list.length} page={at} setPage={setPage} pageSize={PAGE} />
+        </>}
+      </>}
       {card && <CustomerCard name={card} onClose={() => setCard(null)} />}
+      {msg && <div className="ks-t" role="status">{msg}</div>}
     </div>
-  );
-}
-
-const chip = (active, color) => ({
-  padding: '4px 12px', cursor: 'pointer', borderRadius: 14, fontSize: 12, fontWeight: 'bold',
-  border: `2px solid ${active ? color : '#ccc'}`, background: active ? color : '#fff', color: active ? '#fff' : '#555',
-});
-
-function Stat({ label, value, sub, color, bg }) {
-  return (
-    <div style={{ padding: '8px 16px', background: bg, borderLeft: `4px solid ${color}`, borderRadius: 4, minWidth: 130 }}>
-      <div style={{ fontSize: 11, color: '#666', marginBottom: 2 }}>{label}</div>
-      <div style={{ fontSize: 18, fontWeight: 'bold', color, fontFamily: 'monospace' }}>{value}</div>
-      {sub && <div style={{ fontSize: 10, color: '#999' }}>{sub}</div>}
-    </div>
-  );
-}
-
-function Legend({ color, label }) {
-  return (
-    <span style={{ display: 'flex', alignItems: 'center', gap: 4, color: '#555' }}>
-      <span style={{ width: 12, height: 12, borderRadius: 6, background: color, display: 'inline-block', border: '1px solid #fff', boxShadow: '0 0 0 1px #ccc' }} />
-      {label}
-    </span>
   );
 }

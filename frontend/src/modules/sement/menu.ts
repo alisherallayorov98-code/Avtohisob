@@ -30,7 +30,7 @@ export const MENU_GROUPS: MenuGroup[] = [
       { path: '/debts', latn: 'Qarzlar', cyrl: 'Қарзлар', roles: [A, S], hint: ['Kim bizga qancha qarz va necha kundan beri.', 'Ким бизга қанча қарз ва неча кундан бери.'] },
       { path: '/advances', latn: 'Avanslar', cyrl: 'Аванслар', roles: [A, S], hint: ["Mijoz oldindan bergan pul. Yuk olganda shundan yechiladi.", 'Мижоз олдиндан берган пул. Юк олганда шундан ечилади.'] },
       { path: '/monitoring', latn: 'Mijoz nazorati', cyrl: 'Мижоз назорати', roles: [A, S], hint: ["Ko'pdan beri yuk olmayotgan mijozlar. Qo'ng'iroq qilib ko'ring.", 'Кўпдан бери юк олмаётган мижозлар. Қўнғироқ қилиб кўринг.'] },
-      { path: '/map', latn: 'Xarita', cyrl: 'Харита', roles: [A, S, O], hint: ["Mijozlar xaritada. Joyi mijoz kartochkasida belgilanadi.", 'Мижозлар харитада. Жойи мижоз карточкасида белгиланади.'] },
+      { path: '/map', latn: 'Xarita', cyrl: 'Харита', roles: [A, S, O], hint: ["Mijozlaringiz qayerda turadi. Joyini shu yerda belgilaysiz.", 'Мижозларингиз қаерда туради. Жойини шу ерда белгилайсиз.'] },
     ],
   },
   {
