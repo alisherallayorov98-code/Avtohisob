@@ -68,8 +68,9 @@ export const FIELD_POLICY: Record<string, Record<string, FieldKind>> = {
     smsAutoMinLevel: 'keep', smsTemplate: 'digits', contactPhone: 'special', smsAutoLastMonth: 'keep',
     orgOfficialName: 'special', orgStir: 'special', orgAddress: 'special', orgPhone: 'special',
     orgBankAccount: 'special', orgBankName: 'special', orgMfo: 'special', orgDirector: 'special',
-    orgAccountant: 'special',
+    orgAccountant: 'special', debtStartMonth: 'keep',
   },
+  EkoHisobDebtReset: { startMonth: 'keep', prevStartMonth: 'keep', changes: 'json', createdByName: 'special' },
   EkoHisobDistrictRequisites: {
     orgOfficialName: 'special', orgStir: 'special', orgAddress: 'special', orgPhone: 'special',
     orgBankAccount: 'special', orgBankName: 'special', orgMfo: 'special', orgDirector: 'special',
@@ -123,6 +124,7 @@ export const MODEL_TABLE: Record<string, string> = {
   EkoHisobImportBatch: 'ekohisob_import_batches',
   EkoHisobOrgSettings: 'ekohisob_org_settings',
   EkoHisobDistrictRequisites: 'ekohisob_district_requisites',
+  EkoHisobDebtReset: 'ekohisob_debt_resets',
   EkoHisobEscalationRule: 'ekohisob_escalation_rules',
   EkoHisobEscalationLog: 'ekohisob_escalation_logs',
   EkoHisobKpiScheme: 'ekohisob_kpi_schemes',

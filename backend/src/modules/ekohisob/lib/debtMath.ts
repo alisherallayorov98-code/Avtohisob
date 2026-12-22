@@ -361,6 +361,8 @@ export function buildLedger(input: {
   months: string[]
   billingMode: BillingMode
   monthlyFee?: number
+  /** "Qarzni noldan boshlash" oyi: undan oldingi hisobsiz oyda kutilgan summa yo'q */
+  noDebtBefore?: string | null
   payments: PaymentLike[]
   charges?: ChargeLike[]
   talons?: (TalonLike & { volume?: number | string })[]
@@ -376,7 +378,9 @@ export function buildLedger(input: {
     let expected: number | null
     if (input.billingMode === 'monthly_fixed') {
       const charge = chargeByMonth.get(month)
-      expected = charge ? num(charge.expectedAmount) : num(input.monthlyFee)
+      expected = charge
+        ? num(charge.expectedAmount)
+        : input.noDebtBefore && month < input.noDebtBefore ? 0 : num(input.monthlyFee)
     } else if (input.billingMode === 'talon') {
       const t = talonByMonth.get(month)
       expected = t ? t.expected : null

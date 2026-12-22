@@ -137,6 +137,8 @@ Akt-sverka va tekshiruv BIR yuklovchidan oladi (`services/reconciliationLoader.t
 **EkoHisob staging va E2E (0B)**: `EKO_STAGING=1` — SMS simulyatsiya (`providerMsgId='staging'`), botlar o'chiq; ishga tushirgich `backend/scripts/eko-staging-server.ts` (faqat localhost tarmog'i, `.env.staging`, `server.ts` o'zgarmagan), anonimlashtirish `eko-staging-anonymize.ts` (yangi EkoHisob matn ustuni `lib/anonymize.ts` `FIELD_POLICY`ga qo'shilmasa test yiqiladi).
 To'lov taqsimoti fixture `lib/__fixtures__/allocation-cases.json` backend (jest) va frontend (`npx vitest run`) uchun umumiy; E2E `frontend/e2e/` (`npm run e2e`, CI'da YO'Q). Yo'riqnoma `docs/ekohisob-staging.md`.
 
+**Qarzni noldan boshlash** (Sozlamalar → Xavfli amallar): `lib/debtReset.ts` (faqat qolgan qarz qadar kutilgan summa kamayadi, hech narsa o'chirilmaydi), eski qiymatlar `ekohisob_debt_resets`da; `OrgSettings.debtStartMonth`dan oldingi oyga oylik qarz yozilmaydi — yangi hisob yozadigan joy shu maydonni hisobga olsin.
+
 **EkoHisob chop etiladigan hujjatlar**: faqat qora-oq (`lib/printDoc.ts`). "Qarzdorlik yo'q" ma'lumotnomasi: qoida `lib/clearance.ts` (O'TGAN oy oxirigacha; qarz bo'lsa hech kimga berilmaydi; o'zgaruvchan rejim / hujjatsiz — admin tasdig'i), jurnal `ekohisob_clearance_certs` (`MLM-yil-NNNNN`), `controllers/clearance.ts`, QR sahifa `/ekohisob/malumotnoma/:token`. Korxona rekvizitlari FAQAT `services/requisites.ts` orqali (tumanda alohida rekvizit bo'lsa to'liq o'sha, aks holda umumiy — bloklar aralashtirilmaydi; `lib/requisites.ts`, jadval `ekohisob_district_requisites`).
 
 **Sement moduli** (5-biznes: sement savdosi, eski mustaqil SEMENT dasturidan; backend `backend/src/modules/sement`, frontend

@@ -69,6 +69,7 @@ import {
   getSettings, updateSettings, previewSmsTemplate, getBlacklistSuggestions,
 } from '../controllers/settings'
 import { listDistrictRequisites, saveDistrictRequisites, deleteDistrictRequisites } from '../controllers/districtRequisites'
+import { previewDebtReset, downloadDebtResetPlan, runDebtReset, listDebtResets, undoDebtReset } from '../controllers/debtReset'
 import { getSystemStatus, getIntegrity, runIntegrity } from '../controllers/system'
 
 import { issueClearance, issueClearanceBulk, verifyClearance } from '../controllers/clearance'
@@ -283,6 +284,11 @@ router.get('/receipts/:id/print', requireEkoAuth, printReceipt)
 const settingsRouter = Router()
 settingsRouter.get('/', getSettings)
 settingsRouter.put('/', updateSettings)
+settingsRouter.get('/debt-reset/preview', previewDebtReset)
+settingsRouter.get('/debt-reset/export.xlsx', downloadDebtResetPlan)
+settingsRouter.get('/debt-reset', listDebtResets)
+settingsRouter.post('/debt-reset', runDebtReset)
+settingsRouter.post('/debt-reset/:id/undo', undoDebtReset)
 settingsRouter.get('/district-requisites', listDistrictRequisites)
 settingsRouter.put('/district-requisites/:districtId', saveDistrictRequisites)
 settingsRouter.delete('/district-requisites/:districtId', deleteDistrictRequisites)

@@ -28,7 +28,13 @@ export interface PlanInput {
   charges?: ChargeState[]
   /** talon: tashkilotning talonlari (to'langanlari ham bo'lsa mayli) */
   talons?: TalonRow[]
+  /** "Qarzni noldan boshlash" oyi: undan oldingi, hisobi yo'q oyga qarz yozilmaydi */
+  noDebtBefore?: string | null
 }
+
+/** Shu oy uchun yangi hisobga yoziladigan oylik summa. */
+const feeFor = (input: { monthlyFee: number; noDebtBefore?: string | null }, month: string): number =>
+  input.noDebtBefore && month < input.noDebtBefore ? 0 : input.monthlyFee
 
 export interface ChargeOp {
   month: string
@@ -63,8 +69,8 @@ export interface PaymentPlan {
 export function computeOpenDebts(input: Omit<PlanInput, 'amount'>): DebtMonth[] {
   if (input.billingMode === 'monthly_fixed') {
     const charges = [...(input.charges ?? [])]
-    if (!charges.some(c => c.month === input.selectedMonth) && input.monthlyFee > 0) {
-      charges.push({ month: input.selectedMonth, expectedAmount: input.monthlyFee, paidAmount: 0 })
+    if (!charges.some(c => c.month === input.selectedMonth) && feeFor(input, input.selectedMonth) > 0) {
+      charges.push({ month: input.selectedMonth, expectedAmount: feeFor(input, input.selectedMonth), paidAmount: 0 })
     }
     const b = getEntityBalance({ billingMode: 'monthly_fixed', charges })
     return b.months.filter(m => m.debt > 0).map(m => ({ month: m.month, debt: m.debt }))
@@ -96,7 +102,7 @@ export function planPayment(input: PlanInput): PaymentPlan {
       chargeOps.push({
         month: alloc.month,
         amount: alloc.amount,
-        createExpected: !exists && input.monthlyFee > 0 ? input.monthlyFee : null,
+        createExpected: !exists && input.monthlyFee > 0 ? feeFor(input, alloc.month) : null,
       })
     } else if (input.billingMode === 'talon') {
       const monthTalons = (input.talons ?? []).filter(t => talonMonth(t.date) === alloc.month)

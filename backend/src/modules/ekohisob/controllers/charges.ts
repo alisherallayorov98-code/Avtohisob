@@ -8,6 +8,7 @@ import {
 import { loadEntityDebts } from '../services/entityDebtLoader'
 import { logEkoAudit } from '../lib/ekoAudit'
 import { canAccessEntity, entityScopeWhere } from '../lib/ekoScope'
+import { getOrgSettings } from '../services/orgSettings'
 
 /**
  * Berilgan org va oy uchun hisoblarni (charge) yaratadi.
@@ -16,6 +17,10 @@ import { canAccessEntity, entityScopeWhere } from '../lib/ekoScope'
  * Cron va HTTP endpoint ham shu funksiyani chaqiradi.
  */
 export async function generateChargesForOrg(orgId: string, month: string): Promise<number> {
+  // "Qarzni noldan boshlash" oyidan oldingi oylarga hisob yozilmaydi
+  const { debtStartMonth } = await getOrgSettings(orgId)
+  if (debtStartMonth && month < debtStartMonth) return 0
+
   const entities = await (prisma as any).ekoHisobLegalEntity.findMany({
     where: {
       orgId,
@@ -154,6 +159,7 @@ export async function getEntityLedger(req: EkoRequest, res: Response, next: Next
     }
 
     const timeline = buildLedger({
+      noDebtBefore: (await getOrgSettings(user.orgId)).debtStartMonth,
       months: ledgerMonths,
       billingMode: entity.billingMode,
       monthlyFee: entity.monthlyFee,

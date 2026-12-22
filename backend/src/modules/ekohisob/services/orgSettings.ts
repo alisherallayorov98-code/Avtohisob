@@ -27,6 +27,8 @@ export interface EkoOrgSettings {
   orgMfo: string | null
   orgDirector: string | null
   orgAccountant: string | null
+  /** "Qarzni noldan boshlash" oyi "YYYY-MM" */
+  debtStartMonth: string | null
 }
 
 export const DEFAULT_ORG_SETTINGS: Omit<EkoOrgSettings, 'orgId'> = {
@@ -49,6 +51,7 @@ export const DEFAULT_ORG_SETTINGS: Omit<EkoOrgSettings, 'orgId'> = {
   orgMfo: null,
   orgDirector: null,
   orgAccountant: null,
+  debtStartMonth: null,
 }
 
 /** Korxona sozlamalari — yozuv bo'lmasa standart qiymatlar. Hech qachon xato tashlamaydi. */

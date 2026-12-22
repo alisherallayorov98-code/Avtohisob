@@ -26,6 +26,7 @@ import { computeOpenDebts, planPayment } from '../lib/paymentPlan'
 import { addMonths, getCurrentMonth, isValidMonth } from '../lib/months'
 import { parseIdempotencyKey, parseMoneyAmount, parsePaymentMethod } from '../lib/money'
 import { generateVerifyToken, nextReceiptNumberTx } from '../lib/receiptNumber'
+import { getOrgSettings } from './orgSettings'
 import { canAccessEntity } from '../lib/ekoScope'
 import { logEkoAudit } from '../lib/ekoAudit'
 
@@ -121,6 +122,7 @@ export async function loadOpenDebts(entity: any, selectedMonth: string, db: any 
     })
     return computeOpenDebts({
       billingMode: 'monthly_fixed', monthlyFee: entity.monthlyFee ?? 0, selectedMonth, charges,
+      noDebtBefore: (await getOrgSettings(entity.orgId)).debtStartMonth,
     })
   }
   if (entity.billingMode === 'talon') {
@@ -329,6 +331,7 @@ export async function recordEkoPayment(input: RecordPaymentInput): Promise<Recor
       plan = planPayment({
         billingMode: entity.billingMode, monthlyFee: entity.monthlyFee ?? 0,
         selectedMonth: month, amount: payAmount, charges, talons,
+        noDebtBefore: (await getOrgSettings(entity.orgId)).debtStartMonth,
       })
     }
 

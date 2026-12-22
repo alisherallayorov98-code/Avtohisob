@@ -23,6 +23,8 @@ export type EkoAuditAction =
   | 'entity.import'
   | 'entity.import_undo'
   | 'charge.recalc'
+  | 'debt.reset'
+  | 'debt.reset.undo'
   | 'settings.update'
   | 'kpi.scheme_update'
   | 'kpi.indicator_create'

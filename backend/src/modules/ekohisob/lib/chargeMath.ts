@@ -18,6 +18,8 @@ export function computeChargeStatus(
 ): 'paid' | 'partial' | 'unpaid' | 'none' {
   const paid = Number(paidAmount) || 0
   const expected = expectedAmount == null ? null : Number(expectedAmount)
+  // Kutilgan summa 0 (hisobdan chiqarilgan oy) — "to'lanmagan" emas
+  if (paid <= 0 && expected === 0) return 'none'
   if (paid > 0) {
     return expected != null && paid < expected ? 'partial' : 'paid'
   }

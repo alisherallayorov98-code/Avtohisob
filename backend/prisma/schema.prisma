@@ -2737,6 +2737,7 @@ model EkoHisobOrgSettings {
   orgMfo            String?
   orgDirector       String? // imzo bloki uchun
   orgAccountant     String?
+  debtStartMonth    String? // "Qarzni noldan boshlash" oyi
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
@@ -4405,4 +4406,23 @@ model EkoHisobDistrictRequisites {
 
   @@index([orgId])
   @@map("ekohisob_district_requisites")
+}
+
+// "Qarzni noldan boshlash" jurnali — eski qiymatlar shu yerda (bekor qilish uchun).
+model EkoHisobDebtReset {
+  id             String    @id @default(uuid())
+  orgId          String
+  startMonth     String
+  prevStartMonth String?
+  totalAmount    BigInt
+  entityCount    Int
+  changes        Json
+  createdBy      String
+  createdByName  String?
+  createdAt      DateTime  @default(now())
+  undoneAt       DateTime?
+  undoneBy       String?
+
+  @@index([orgId])
+  @@map("ekohisob_debt_resets")
 }

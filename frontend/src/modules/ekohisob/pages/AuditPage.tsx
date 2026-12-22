@@ -45,6 +45,8 @@ const ACTION_LABELS: Record<string, string> = {
   'entity.location': "Tashkilot joylashuvi o'zgartirildi",
   'entity.deactivate': 'Tashkilot deaktiv qilindi',
   'charge.recalc': 'Hisoblar qayta hisoblandi',
+  'debt.reset': 'Qarz noldan boshlandi',
+  'debt.reset.undo': 'Qarzni noldan boshlash bekor qilindi',
   'charge.generate': 'Oylik hisoblar yaratildi',
   'user.create': "Xodim qo'shildi",
   'user.update': "Xodim o'zgartirildi",
