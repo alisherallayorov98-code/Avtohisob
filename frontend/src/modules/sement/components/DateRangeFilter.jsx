@@ -1,68 +1,26 @@
 /**
  * DateRangeFilter — qayta ishlatiladigan "sanadan–sanagacha" filtri.
- *
- * Props:
- *   value    : { from: 'yyyy-oo-kk', to: 'yyyy-oo-kk' }   — joriy oraliq
- *   onChange : (range) => void
- *   color    : highlight rangi (default '#0b5cad')
- *   label    : chap tomondagi yozuv (default "Sana oralig'i:")
+ * Props: value { from, to } ('yyyy-oo-kk'), onChange(range), label.
  */
-
 import { todayISO, daysAgoISO, isEmptyRange } from '../lib/dateRange';
 
-export default function DateRangeFilter({
-  value = { from: '', to: '' },
-  onChange,
-  color = '#0b5cad',
-  label = "📅 Sana oralig'i:",
-}) {
+export default function DateRangeFilter({ value = { from: '', to: '' }, onChange, label = 'Qaysi kunlar' }) {
   const set = (patch) => onChange({ ...value, ...patch });
-  const quick = (from, to) => onChange({ from, to });
-  const clear = () => onChange({ from: '', to: '' });
-
-  const inp = {
-    padding: '4px 6px', fontSize: 12, fontFamily: 'inherit',
-    border: `1px solid ${color}`, borderRadius: 4,
-  };
-  const qbtn = (active) => ({
-    padding: '4px 10px', fontSize: 12, cursor: 'pointer', borderRadius: 4,
-    border: `1px solid ${active ? color : '#ccc'}`,
-    background: active ? color : '#f5f5f5',
-    color: active ? '#fff' : '#333', fontWeight: active ? 'bold' : 'normal',
-  });
-
   const today = todayISO();
-  const isToday  = value.from === today && value.to === today;
-  const is7      = value.from === daysAgoISO(6) && value.to === today;
-  const is30     = value.from === daysAgoISO(29) && value.to === today;
-  const isMonth  = (() => {
-    const d = new Date();
-    const first = [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), '01'].join('-');
-    return value.from === first && value.to === today;
-  })();
+  const month = `${today.slice(0, 7)}-01`;
+  const QUICK = [['Hammasi', '', ''], ['Bugun', today, today], ['7 kun', daysAgoISO(6), today], ['Shu oy', month, today], ['30 kun', daysAgoISO(29), today]];
+  const on = isEmptyRange(value) ? 0 : QUICK.findIndex(([, f, t], i) => i > 0 && value.from === f && value.to === t);
 
   return (
-    <div style={{
-      display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap',
-      padding: '8px 10px', background: '#f9f9f9', border: '1px solid #e2e8f0',
-      borderRadius: 6, marginBottom: 10,
-    }}>
-      <span style={{ fontWeight: 'bold', fontSize: 12, color }}>{label}</span>
-      <input type="date" value={value.from || ''} max={value.to || undefined}
-        onChange={(e) => set({ from: e.target.value })} style={inp} />
-      <span style={{ color: '#888' }}>—</span>
-      <input type="date" value={value.to || ''} min={value.from || undefined}
-        onChange={(e) => set({ to: e.target.value })} style={inp} />
-
-      <button type="button" onClick={() => quick(today, today)}            style={qbtn(isToday)}>Bugun</button>
-      <button type="button" onClick={() => quick(daysAgoISO(6), today)}    style={qbtn(is7)}>7 kun</button>
-      <button type="button" onClick={() => {
-        const d = new Date();
-        const first = [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), '01'].join('-');
-        quick(first, today);
-      }} style={qbtn(isMonth)}>Shu oy</button>
-      <button type="button" onClick={() => quick(daysAgoISO(29), today)}   style={qbtn(is30)}>30 kun</button>
-      <button type="button" onClick={clear} style={qbtn(isEmptyRange(value))}>Hammasi</button>
+    <div className="drf">
+      <span>{label}</span>
+      {QUICK.map(([l, from, to], i) => <button key={l} type="button" className={on === i ? 'on' : ''} onClick={() => onChange({ from, to })}>{l}</button>)}
+      <div>
+        <input type="date" aria-label="Qaysi kundan" value={value.from || ''} max={value.to || undefined} onChange={e => set({ from: e.target.value })} />
+        <span>dan</span>
+        <input type="date" aria-label="Qaysi kungacha" value={value.to || ''} min={value.from || undefined} onChange={e => set({ to: e.target.value })} />
+        <span>gacha</span>
+      </div>
     </div>
   );
 }

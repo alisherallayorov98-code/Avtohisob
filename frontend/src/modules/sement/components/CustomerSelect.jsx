@@ -122,8 +122,8 @@ export default function CustomerSelect({
   return (
     <>
       {/* ── Input + "+" tugmasi ────────────────────────────────────────────── */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 2, position: 'relative' }}>
-        <div style={{ position: 'relative' }}>
+      <div className="cs" style={{ display: 'flex', alignItems: 'center', gap: 2, position: 'relative' }}>
+        <div className="cs-i" style={{ position: 'relative' }}>
           <input
             id={inputId}
             value={value}
@@ -138,7 +138,7 @@ export default function CustomerSelect({
 
           {/* ── Dropdown ──────────────────────────────────────────────────── */}
           {open && (
-            <div style={{
+            <div className="cs-l" style={{
               position: 'absolute', top: '100%', left: 0, zIndex: 500,
               background: '#fff', border: '1px solid #aaa',
               borderRadius: 3, minWidth: 230,
@@ -223,6 +223,8 @@ export default function CustomerSelect({
         <button
           type="button"
           title="Yangi mijoz qo'shish"
+          aria-label="Yangi mijoz qo'shish"
+          className="cs-b"
           onClick={openModal}
           style={{
             padding: '3px 7px', fontSize: 14, fontWeight: 'bold',
