@@ -11,8 +11,8 @@ import { BrandMark } from './components/BrandMark'
 // Server shaxsiy ma'lumot bermaydi: tashkilot nomi maskalangan holda keladi.
 // Xizmat ko'rsatuvchi tashkilot nomi/telefoni verify javobida YO'Q (VERIFY_SELECT
 // faqat raqam, summa, oy, sana, tashkilot nomi) — backend kengaytirilsa shu yerda ko'rsatiladi.
-const baseURL = (import.meta.env.VITE_API_URL || 'http://localhost:3001/api')
-  .replace(/\/api$/, '') + '/api/ekohisob'
+// Saytda nisbiy manzil: QR "www." domenida ochiladi, boshqa domendagi API'ga so'rov CORS'da rad etiladi.
+const baseURL = import.meta.env.PROD ? '/api/ekohisob' : 'http://localhost:3001/api/ekohisob'
 
 interface VerifyResult {
   valid: boolean

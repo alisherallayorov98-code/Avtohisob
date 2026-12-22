@@ -7,6 +7,7 @@
 
 import { Request, Response, NextFunction } from 'express'
 import { getRequisites } from '../services/requisites'
+import { qrBaseUrl } from '../lib/qrBaseUrl'
 import QRCode from 'qrcode'
 import rateLimit from 'express-rate-limit'
 import { prisma } from '../../../lib/prisma'
@@ -69,8 +70,7 @@ export function maskName(name: string): string {
 }
 
 function publicBaseUrl(): string {
-  return (process.env.APP_PUBLIC_URL || process.env.FRONTEND_URL || 'https://avtohisob.uz')
-    .replace(/\/$/, '')
+  return qrBaseUrl(process.env.APP_PUBLIC_URL || process.env.FRONTEND_URL)
 }
 
 /**

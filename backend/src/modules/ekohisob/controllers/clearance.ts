@@ -13,6 +13,7 @@ import { clearanceVerdict, ClearanceVerdict, lastDayOfMonth, previousMonth } fro
 import { esc, PRINT_BASE_CSS } from '../lib/printDoc'
 import { loadEntityDebts } from '../services/entityDebtLoader'
 import { getRequisites, requisitesResolver } from '../services/requisites'
+import { qrBaseUrl } from '../lib/qrBaseUrl'
 
 /** Bir ommaviy chop etishda eng ko'pi bilan (brauzer ko'taradigan hajm) */
 const BULK_MAX = 300
@@ -72,7 +73,7 @@ async function issueCerts(orgId: string, userId: string, entities: any[]): Promi
 }
 
 function publicBaseUrl(): string {
-  return (process.env.APP_PUBLIC_URL || process.env.FRONTEND_URL || 'https://avtohisob.uz').replace(/\/$/, '')
+  return qrBaseUrl(process.env.APP_PUBLIC_URL || process.env.FRONTEND_URL)
 }
 
 async function renderCerts(items: any[], orgId: string, note = ''): Promise<string> {

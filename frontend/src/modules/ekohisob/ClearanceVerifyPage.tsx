@@ -4,7 +4,8 @@ import axios from 'axios'
 import { formatDate } from '../../lib/utils'
 
 // Ochiq sahifa (QR orqali): token qo'shilmaydi, toza axios.
-const baseURL = (import.meta.env.VITE_API_URL || 'http://localhost:3001/api').replace(/\/api$/, '') + '/api/ekohisob'
+// Saytda nisbiy manzil: QR "www." domenida ochiladi, boshqa domendagi API'ga so'rov CORS'da rad etiladi.
+const baseURL = import.meta.env.PROD ? '/api/ekohisob' : 'http://localhost:3001/api/ekohisob'
 
 interface Data {
   valid: boolean
