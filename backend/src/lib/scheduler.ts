@@ -40,6 +40,8 @@ import { enqueueEscalations, processPendingEscalations, clearEscalationLogs, Lev
 import { sendManagerMorningDigest, sendChurnWeekly } from '../modules/ekohisob/services/managerDigest'
 import { runAutoSmsReminders } from '../modules/ekohisob/services/autoSms'
 import { runAutoTriageAllOrgs } from '../modules/ekohisob/services/insightsService'
+import { ekoJob, safeErrorText } from '../modules/ekohisob/services/ekoJobs'
+import { startEkoLeaderLease } from '../modules/ekohisob/services/leaderLease'
 import { cleanupWorkmon } from '../services/workmonService'
 
 // EkoHisob: tashkilotlarning qarz darajasini yangilash.
@@ -234,82 +236,96 @@ export function startScheduler() {
       .catch(err => console.error('[Scheduler] workmon cleanup:', err?.message))
   })
 
-  // EkoHisob: har oyning 1-sanasida 00:05 da belgilangan-oylik (monthly_fixed)
+  // EkoHisob yetakchi ijarasi (0A): PM2 cluster'da bir nechta jarayon bo'lsa, quyidagi EkoHisob cron'lari va
+  // Telegram botlar FAQAT yetakchi jarayonda ishlaydi (modules/ekohisob/services/leaderLease.ts). Har cron
+  // `ekoJob('<nom>', ...)` bilan o'ralgan: yetakchi bo'lmagan jarayonda jim qaytadi, natijasi (ok/xato/vaqt)
+  // "Tizim holati" sahifasiga yoziladi. Xato `ekoJob` ichida ushlanadi — shuning uchun `.catch(console.error)` yo'q.
+  startEkoLeaderLease()
+
+  // EkoHisob: har oyning 1-sanasida 00:05 UZT da belgilangan-oylik (monthly_fixed)
   // tashkilotlarga oylik hisob (charge) yaratadi. Idempotent — takror yaratmaydi.
-  cron.schedule('5 0 1 * *', async () => {
+  // Oy UZT bo'yicha (server vaqt mintaqasiga bog'liq emas). Bir korxonada xato bo'lsa qolganlari davom etadi,
+  // lekin ish "xato" deb belgilanadi — Tizim holati'da ko'rinadi (ilgari jimgina yutilardi).
+  cron.schedule('5 0 1 * *', ekoJob('charges-month-start', async () => {
     console.log('[Scheduler] EkoHisob oylik hisoblar yaratilmoqda...')
-    const now = new Date()
-    const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+    const month = currentMonthUz()
     const orgs = await (prisma as any).ekoHisobLegalEntity.findMany({
       where: { status: 'active', billingMode: 'monthly_fixed' },
       select: { orgId: true },
       distinct: ['orgId'],
-    }).catch(() => [] as any[])
+    })
+    let failed = 0
     for (const o of orgs) {
-      await generateChargesForOrg(o.orgId, month).catch(console.error)
+      try {
+        await generateChargesForOrg(o.orgId, month)
+      } catch (e) {
+        failed++
+        console.error(`[Scheduler] EkoHisob oylik hisob xatosi (korxona ${o.orgId}): ${safeErrorText(e)}`)
+      }
     }
-  })
+    if (failed > 0) throw new Error(`${failed} ta korxonada oylik hisob yaratilmadi`)
+  }), { timezone: 'Asia/Tashkent' })
 
   // EkoHisob: qarz darajalarini yangilash — har kuni 02:30 UZT. Faqat daraja va navbat
   // (SMS/Telegram YUBORILMAYDI — ular 10:00–18:00 oynasida).
-  cron.schedule('30 2 * * *', async () => {
+  cron.schedule('30 2 * * *', ekoJob('debt-levels', async () => {
     console.log('[Scheduler] EkoHisob: qarz darajalari yangilanmoqda...')
-    await updateEkoDebtLevels().catch(console.error)
-  }, { timezone: 'Asia/Tashkent' })
+    await updateEkoDebtLevels()
+  }), { timezone: 'Asia/Tashkent' })
 
   // EkoHisob: avtomatik SMS eslatma — 10:00 va 15:00 UZT (ikkinchisi vaqtinchalik xatolar uchun
   // qayta urinish). Faqat sozlamasi yoqilgan, `smsAutoDay <= bugun` va shu oy to'liq ishlamagan
   // korxonalar; idempotent (dedup + smsAutoLastMonth).
-  cron.schedule('0 10,15 * * *', async () => {
-    await runAutoSmsReminders().catch(console.error)
-  }, { timezone: 'Asia/Tashkent' })
+  cron.schedule('0 10,15 * * *', ekoJob('auto-sms', async () => {
+    await runAutoSmsReminders()
+  }), { timezone: 'Asia/Tashkent' })
 
   // EkoHisob: eskalatsiya amallari (SMS/inspektor/rahbar) — 10:10 dan 17:40 gacha har 30 daqiqada
   // (faqat 10:00–18:00 UZT oynasi; funksiya ichida ham tekshiriladi). Muvaffaqiyatsizlar qayta uriniladi (maks 3).
-  cron.schedule('10,40 10-17 * * *', async () => {
-    await processPendingEscalations().catch(console.error)
-  }, { timezone: 'Asia/Tashkent' })
+  cron.schedule('10,40 10-17 * * *', ekoJob('escalations', async () => {
+    await processPendingEscalations()
+  }), { timezone: 'Asia/Tashkent' })
 
   // EkoHisob: robot yordamchi — har kuni 10:20 UZT. Yo'qolgan savollar topshiriqlarini tekshiradi,
   // yangi "auto" savollarni tuman inspektorlariga taqsimlaydi va Telegram orqali xabar beradi.
-  cron.schedule('20 10 * * *', async () => {
-    await runAutoTriageAllOrgs().catch(console.error)
-  }, { timezone: 'Asia/Tashkent' })
+  cron.schedule('20 10 * * *', ekoJob('robot-triage', async () => {
+    await runAutoTriageAllOrgs()
+  }), { timezone: 'Asia/Tashkent' })
 
   // EkoHisob: inspektorlarga qarzdorlik eslatmasi — dushanba 10:00 UZT
-  cron.schedule('0 10 * * 1', async () => {
+  cron.schedule('0 10 * * 1', ekoJob('debt-reminders', async () => {
     console.log('[Scheduler] EkoHisob: inspektorlarga qarzdorlik eslatmasi...')
-    await sendDebtRemindersToInspectors(2).catch(console.error)
-  }, { timezone: 'Asia/Tashkent' })
+    await sendDebtRemindersToInspectors(2)
+  }), { timezone: 'Asia/Tashkent' })
 
   // EkoHisob: rahbarga haftalik "yaqinda to'xtagan eng qimmat mijozlar" — dushanba 10:30 UZT
-  cron.schedule('30 10 * * 1', async () => {
-    await sendChurnWeekly().catch(console.error)
-  }, { timezone: 'Asia/Tashkent' })
+  cron.schedule('30 10 * * 1', ekoJob('churn-weekly', async () => {
+    await sendChurnWeekly()
+  }), { timezone: 'Asia/Tashkent' })
 
   // EkoHisob: rahbarga ertalabki xulosa — dushanba–shanba 11:00 UZT (inspektorlar ish boshlagach,
   // "bugun hech narsa kiritmaganlar" mazmunli bo'lishi uchun). Harakat bo'lmasa yuborilmaydi.
-  cron.schedule('0 11 * * 1-6', async () => {
-    await sendManagerMorningDigest().catch(console.error)
-  }, { timezone: 'Asia/Tashkent' })
+  cron.schedule('0 11 * * 1-6', ekoJob('manager-digest', async () => {
+    await sendManagerMorningDigest()
+  }), { timezone: 'Asia/Tashkent' })
 
   // EkoHisob: supervisorga plan hisoboti — kun oxiri 18:00 UZT
-  cron.schedule('0 18 * * *', async () => {
+  cron.schedule('0 18 * * *', ekoJob('plan-evening', async () => {
     console.log('[Scheduler] EkoHisob: kun yakuni plan hisoboti (supervisorga)...')
-    await sendPlanReports('evening').catch(console.error)
-  }, { timezone: 'Asia/Tashkent' })
+    await sendPlanReports('evening')
+  }), { timezone: 'Asia/Tashkent' })
 
   // EkoHisob: supervisorga plan hisoboti — yangi kun 08:05 UZT (kechagi natija)
-  cron.schedule('5 8 * * *', async () => {
+  cron.schedule('5 8 * * *', ekoJob('plan-morning', async () => {
     console.log('[Scheduler] EkoHisob: yangi kun plan hisoboti (supervisorga)...')
-    await sendPlanReports('morning').catch(console.error)
-  }, { timezone: 'Asia/Tashkent' })
+    await sendPlanReports('morning')
+  }), { timezone: 'Asia/Tashkent' })
 
   // EkoHisob: oylik hisoblar avtomatik — har kun 07:00 UZT (02:00 UTC), idempotent.
   // 1-sanada yaratiladi; server o'chiq bo'lsa keyingi kun yaratadi (skipDuplicates).
-  cron.schedule('0 2 * * *', async () => {
-    await autoGenerateMonthlyCharges().catch(console.error)
-  })
+  cron.schedule('0 2 * * *', ekoJob('charges-daily', async () => {
+    await autoGenerateMonthlyCharges()
+  }))
 
   // Egaga kunlik operatsion xulosa (Telegram) — 08:00 UZT (03:00 UTC).
   // Sozlanmagan bo'lsa (OPS_ALERT_BOT_TOKEN yo'q) — jim, hech narsa qilmaydi.

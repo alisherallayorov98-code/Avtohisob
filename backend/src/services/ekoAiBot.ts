@@ -13,6 +13,7 @@ import { EkoAiConfig, isAiEnabled, loadAiConfig } from '../modules/ekohisob/ai/c
 import { createModelClient } from '../modules/ekohisob/ai/model'
 import { isAiRole } from '../modules/ekohisob/ai/policy'
 import { synthesizeSpeech } from '../modules/ekohisob/ai/tts'
+import { pollWhileLeader } from '../modules/ekohisob/services/leaderLease'
 
 const db = prisma as any
 let bot: TelegramBot | null = null
@@ -54,7 +55,8 @@ export async function initEkoAiBot(): Promise<void> {
   const cfg = loaded.config
 
   try {
-    const b = new TelegramBot(cfg.botToken, { polling: true })
+    // `polling: false` — polling FAQAT yetakchi jarayonda (pollWhileLeader, pastda): cluster'da bir nechta polling = 409.
+    const b = new TelegramBot(cfg.botToken, { polling: false })
     const me = await b.getMe()
     bot = b
     console.log(`[EkoAI] bot ishga tushdi: @${me.username} (model: ${cfg.model}${cfg.ttsEnabled ? ', TTS yoqilgan' : ''})`)
@@ -126,6 +128,9 @@ export async function initEkoAiBot(): Promise<void> {
         console.error('[EkoAI] tugma xatosi:', e?.message ?? e)
       }
     })
+
+    // Barcha handler'lar ulangach polling yetakchilikka bog'lanadi.
+    pollWhileLeader(b, 'EkoAI')
   } catch (e: any) {
     console.error('[EkoAI] bot ishga tushmadi:', e?.message ?? e)
     bot = null

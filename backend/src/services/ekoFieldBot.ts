@@ -14,6 +14,7 @@ import { canAccessDistrict, entityScopeWhere, isEkoAdmin } from '../modules/ekoh
 import { currentMonthUz, dayBoundsUz, monthBoundsUz, parseDateOnly, todayUz } from '../modules/ekohisob/lib/uzt'
 import { uzDate, uzMonth } from '../modules/ekohisob/lib/dateFormat'
 import { logEkoAudit } from '../modules/ekohisob/lib/ekoAudit'
+import { pollWhileLeader } from '../modules/ekohisob/services/leaderLease'
 import { computeTalonAmount } from '../modules/ekohisob/lib/talonPay'
 import { quickAmounts, parseBotAmount, amountErrorText, parsePlanTarget, parseCubeVolume } from './ekoBot/amount'
 import { SessionStore } from './ekoBot/session'
@@ -1058,7 +1059,9 @@ export async function initEkoFieldBot(): Promise<void> {
     return
   }
   try {
-    ekoFieldBot = new TelegramBot(token, { polling: true })
+    // `polling: false` — bot HAR jarayonda yaratiladi (xabar yuborish hamma jarayonda ishlaydi), lekin Telegram'dan
+    // yangilanishni FAQAT yetakchi jarayon oladi (pollWhileLeader): PM2 cluster'da bir nechta polling = 409 Conflict.
+    ekoFieldBot = new TelegramBot(token, { polling: false })
     const me = await ekoFieldBot.getMe()
     ekoBotUsername = me.username ?? null
     console.log(`EkoHisob dala-bot ishga tushdi: @${me.username}`)
@@ -1078,6 +1081,8 @@ export async function initEkoFieldBot(): Promise<void> {
       { command: 'til', description: 'Til / Тил' },
     ]).catch(() => {})
     registerEkoHandlers(ekoFieldBot)
+    // Handler'lar ulangach polling yetakchilikka bog'lanadi (yetakchi bo'lmasa — hech narsa so'ralmaydi).
+    pollWhileLeader(ekoFieldBot, 'EkoBot')
   } catch (err: any) {
     console.error('EkoHisob dala-bot ishga tushmadi:', err?.message ?? err)
     ekoFieldBot = null
