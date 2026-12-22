@@ -482,3 +482,12 @@ button.sh-go:last-child:not(.sh-li *) { margin-top:12px; }
   .rt-w { max-width:60%; margin-left:auto; }
   .ak table { min-width:820px; }
 }
+
+/* ═══ Tiketlar (.tk), zavodlarga qarz (.sd) ═══════════════════════════════ */
+.tk-c { width:140px; }
+.tk-b { height:8px; border-radius:99px; background:#e6e7e6; overflow:hidden; }
+.tk-b i { display:block; height:100%; border-radius:99px; background:var(--acc); }
+.tk-b .q { background:var(--bad); }
+.sd-p { margin-top:32px; }
+.ks-s .rb-n { font-size:inherit; }
+@media (max-width:760px) { .tb .tk-c { width:auto; padding:8px 0; } }

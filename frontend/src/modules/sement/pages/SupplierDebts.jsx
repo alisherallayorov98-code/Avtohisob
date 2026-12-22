@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useData } from '../context/DataContext';
 import { parseNum } from '../lib/parseNum';
 import MoneyInput from '../components/MoneyInput';
@@ -8,16 +8,16 @@ import ExcelExport from '../components/ExcelExport';
 import DateRangeFilter from '../components/DateRangeFilter';
 import { filterByRange } from '../lib/dateRange';
 import Paginator from '../components/Paginator';
+import Modal from '../components/Modal';
 
 const fmt = (n) => Number(n || 0).toLocaleString('ru-RU').replace(/,/g, ' ');
-const ACCENT = '#00695c';
-
-const CH_LBL = { naqd: '💵 Naqd', bank: '🏦 Bank', click: '📱 Click' };
+const CH = [['naqd', 'Naqd'], ['bank', 'Bank'], ['click', 'Click']];
+const chName = (v) => (CH.find(([k]) => k === v) || [])[1] || v || '—';
 
 export default function SupplierDebts() {
   const {
     supplierList, supplierReceivedOf, supplierPaidOf, supplierDebtOf,
-    totalSupplierReceived, totalSupplierPaid, totalSupplierDebt,
+    totalSupplierDebt,
     supplierPayments, paySupplier, deleteSupplierPayment,
     totalCashBalance, totalBankBalance, totalClickBalance,
   } = useData();
@@ -43,7 +43,7 @@ export default function SupplierDebts() {
     // jimgina manfiyga tushardi).
     const have = { naqd: totalCashBalance, bank: totalBankBalance, click: totalClickBalance }[pay.channel] || 0;
     if (amt > Number(have) + 0.001 && !window.confirm(
-      `Diqqat: ${pay.channel} qoldig'idan ko'p to'lov.\n\n` +
+      `Diqqat: ${chName(pay.channel)} qoldig'idan ko'p to'lov.\n\n` +
       `Qoldiq: ${fmt(have)} so'm\nTo'lov: ${fmt(amt)} so'm\n` +
       `Qoldiq ${fmt(Number(have) - amt)} so'm (manfiy) bo'ladi.\n\nDavom etamizmi?`
     )) return;
@@ -74,237 +74,112 @@ export default function SupplierDebts() {
   useEffect(() => { setPage(1); }, [search]);
   const paged = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
+  const formRef = useRef();
+  const pick = (name) => {
+    setPay({ ...pay, supplier: name, amount: '', note: '' });
+    formRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    formRef.current?.querySelector('input[inputmode=decimal]')?.focus({ preventScroll: true });
+  };
+  const PAY_PAGE = 50;
+  const [payPage, setPayPage] = useState(1);
+  useEffect(() => { setPayPage(1); }, [range.from, range.to]);
+  const have = { naqd: totalCashBalance, bank: totalBankBalance, click: totalClickBalance }[pay.channel] || 0;
+  const histList = history !== null ? supplierPayments.filter(p => sameName(p.supplier, history)).sort((a, b) => b.createdAt - a.createdAt) : [];
+  const owes = rows.filter(r => r.debt > 0).length;
+
   return (
-    <div style={{ fontFamily: 'inherit', fontSize: 13, paddingBottom: 30 }}>
+    <div className="pg">
+      <p className="rb-say">{totalSupplierDebt > 0 ? <>Zavodlarga jami <b>{fmt(totalSupplierDebt)} so'm</b> qarzmiz{owes > 1 && `, ${owes} ta zavodga`}.</> : "Zavodlarga qarzimiz yo'q."}</p>
 
-      {/* ── STATISTIKA ──────────────────────────────────────────────────────── */}
-      <div style={{ display: 'flex', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
-        <StatCard label="Jami olingan (summa)" value={fmt(totalSupplierReceived)} color="#00695c" bg="#e0f2f1" />
-        <StatCard label="Jami to'langan"        value={fmt(totalSupplierPaid)}    color="#15803d" bg="#e8f5e9" />
-        <StatCard label="Qoldiq qarzimiz"       value={fmt(totalSupplierDebt)}     color="#dc2626" bg="#ffebee" />
-      </div>
-
-      {/* ── ZAVODGA TO'LOV QILISH ───────────────────────────────────────────── */}
-      <form onSubmit={handlePay} style={{
-        display: 'flex', gap: 8, marginBottom: 14, flexWrap: 'wrap', alignItems: 'center',
-        padding: '12px 14px', background: '#e0f2f1', border: `2px solid ${ACCENT}`, borderRadius: 8,
-      }}>
-        <span style={{ fontWeight: 'bold', color: '#004d40', fontSize: 14 }}>💸 Yetkazib beruvchiga to'lov:</span>
-        <SupplierSelect
-          value={pay.supplier}
-          onChange={name => setPay({ ...pay, supplier: name })}
-          placeholder="Manbaa (zavod)"
-          width={200}
-          accentColor={ACCENT}
-          required
-        />
+      <form className="pg-f" onSubmit={handlePay} ref={formRef}>
+        <h2>Zavodga pul berdim</h2>
+        <div className="ld-p">
+          <label className="c">Zavod<SupplierSelect value={pay.supplier} onChange={name => setPay({ ...pay, supplier: name })} placeholder="Nomini yozing" width="100%" required /></label>
+          <label>Qancha<MoneyInput value={pay.amount} onChange={e => setPay({ ...pay, amount: e.target.value })} placeholder="masalan 50 000 000" required /></label>
+          <label className="c">Izoh<input value={pay.note} onChange={e => setPay({ ...pay, note: e.target.value })} placeholder="yozmasa ham bo'ladi" /></label>
+        </div>
         {pay.supplier && (
-          <span style={{ fontSize: 12, color: remOf > 0 ? '#dc2626' : '#15803d', fontWeight: 'bold' }}>
-            Qarzimiz: {fmt(remOf)} so'm
-          </span>
+          <p className={`ks-s ${remOf > 0 ? 'q' : ''}`}>{pay.supplier}: {remOf > 0 ? <><b>qarzimiz {fmt(remOf)} so'm</b>. <button type="button" className="rb-n" onClick={() => setPay({ ...pay, amount: String(remOf) })}>Hammasini to'lash</button></> : "qarzimiz yo'q"}</p>
         )}
-        <MoneyInput placeholder="Qancha to'lanadi?"
-          value={pay.amount}
-          onChange={e => setPay({ ...pay, amount: e.target.value })}
-          style={{ ...inp, width: 160, border: `1px solid ${ACCENT}` }}
-        />
-        {[
-          { v: 'naqd', label: '💵 Naqd', color: '#0b5cad' },
-          { v: 'bank', label: '🏦 Bank', color: '#15803d' },
-          { v: 'click', label: '📱 Click', color: '#6a1b9a' },
-        ].map(ch => (
-          <button key={ch.v} type="button" onClick={() => setPay({ ...pay, channel: ch.v })} style={{
-            padding: '5px 12px', fontSize: 12, cursor: 'pointer',
-            border: `2px solid ${pay.channel === ch.v ? ch.color : '#ccc'}`,
-            background: pay.channel === ch.v ? ch.color : '#fff',
-            color: pay.channel === ch.v ? '#fff' : '#333', borderRadius: 4, fontWeight: 'bold',
-          }}>{ch.label}</button>
-        ))}
-        {pay.supplier && remOf > 0 && (
-          <button type="button" onClick={() => setPay({ ...pay, amount: String(remOf) })}
-            style={{ padding: '5px 10px', cursor: 'pointer', background: '#fff', color: ACCENT, border: `1px solid ${ACCENT}`, borderRadius: 4, fontSize: 12 }}>
-            To'liq ({fmt(remOf)})
-          </button>
-        )}
-        <button type="submit" style={{ padding: '7px 22px', cursor: 'pointer', background: ACCENT, color: '#fff', border: 'none', borderRadius: 4, fontWeight: 'bold', fontSize: 14 }}>
-          ✓ To'lash
-        </button>
+        <div className="chips">{CH.map(([k, l]) => <button key={k} type="button" className={pay.channel === k ? 'on' : ''} onClick={() => setPay({ ...pay, channel: k })}>{l}</button>)}</div>
+        <div className="pg-go"><button type="submit" className="btn">Pulni berdim</button><span>{chName(pay.channel)}da {fmt(have)} so'm bor</span></div>
       </form>
 
-      {/* ── HAR BIR YETKAZIB BERUVCHI BO'YICHA QARZ ─────────────────────────── */}
-      <div style={{ display: 'flex', gap: 8, marginBottom: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-        <input placeholder="🔍 Yetkazib beruvchini qidirish..." value={search} onChange={e => setSearch(e.target.value)} style={{ ...inp, width: 240 }} />
-        <span style={{ color: '#888', fontSize: 11 }}>({rows.length} ta)</span>
-      </div>
-
-      {rows.length === 0 ? (
-        <p style={{ color: '#888', fontStyle: 'italic' }}>Hozircha yetkazib beruvchi yo'q.</p>
-      ) : (
+      {(rows.length > 5 || search) && <div className="pg-bar"><input type="search" placeholder="Zavod nomi" value={search} onChange={e => setSearch(e.target.value)} /></div>}
+      {rows.length === 0 ? <p className="sh-ok">{search ? 'Bunday zavod topilmadi.' : "Hali zavoddan yuk olinmagan."}</p> : (
         <>
-        <table className="data-table" style={{ width: '100%', maxWidth: 820, marginBottom: 24 }}>
-          <thead>
-            <tr>
-              <th style={{ width: 30 }}>#</th>
-              <th>Yetkazib beruvchi</th>
-              <th style={{ textAlign: 'right', width: 150 }}>Olingan (summa)</th>
-              <th style={{ textAlign: 'right', width: 140 }}>To'langan</th>
-              <th style={{ textAlign: 'right', width: 140, color: '#dc2626' }}>Qoldiq qarz</th>
-              <th style={{ width: 90 }}>Amal</th>
-            </tr>
-          </thead>
-          <tbody>
-            {paged.map((r, i) => (
-              <tr key={r.name} style={{ background: r.debt > 0 ? '#fff' : '#e8f5e9' }}>
-                <td style={{ textAlign: 'center', color: '#888', fontSize: 11 }}>{(page - 1) * PAGE_SIZE + i + 1}</td>
-                <td style={{ fontWeight: 'bold', color: '#004d40' }}>🏭 {r.name}</td>
-                <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>{fmt(r.received)}</td>
-                <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#15803d', fontWeight: 'bold' }}>{fmt(r.paid)}</td>
-                <td style={{ textAlign: 'right', fontFamily: 'monospace', color: r.debt > 0 ? '#dc2626' : '#15803d', fontWeight: 'bold' }}>{fmt(r.debt)}</td>
-                <td>
-                  <div style={{ display: 'flex', gap: 4 }}>
-                    {r.debt > 0 && (
-                      <button onClick={() => setPay({ supplier: r.name, amount: '', channel: 'naqd', note: '' })}
-                        style={{ fontSize: 11, cursor: 'pointer', padding: '2px 7px', background: '#e0f2f1', border: `1px solid ${ACCENT}`, borderRadius: 3, color: ACCENT }}>
-                        💸 To'lash
-                      </button>
-                    )}
-                    {r.paid > 0 && (
-                      <button onClick={() => setHistory(r.name)}
-                        style={{ fontSize: 11, cursor: 'pointer', padding: '2px 7px', background: '#e3f2fd', border: '1px solid #1976d2', borderRadius: 3, color: '#0b5cad' }}>
-                        📋 Tarix
-                      </button>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))}
-            <tr style={{ background: '#ffff00', fontWeight: 'bold' }}>
-              <td colSpan={2} style={{ paddingLeft: 8 }}>JAMI</td>
-              <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>{fmt(rows.reduce((s, r) => s + r.received, 0))}</td>
-              <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#15803d' }}>{fmt(rows.reduce((s, r) => s + r.paid, 0))}</td>
-              <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#dc2626' }}>{fmt(rows.reduce((s, r) => s + r.debt, 0))}</td>
-              <td></td>
-            </tr>
-          </tbody>
-        </table>
-        <Paginator total={rows.length} page={page} setPage={setPage} pageSize={PAGE_SIZE} />
+          <table className="tb">
+            <thead><tr><th>Zavod</th><th className="n">Qarzimiz</th><th className="n">Olingan yuk summasi</th><th className="n">To'laganimiz</th><th /></tr></thead>
+            <tbody>
+              {paged.map(r => (
+                <tr key={r.name}>
+                  <td className="h">{r.name}</td>
+                  <td className="n big" data-l="Qarzimiz">{r.debt > 0 ? fmt(r.debt) : <span className="ok">Qarz yo'q</span>}{r.paid > r.received + 0.5 && <small>oldindan to'langan {fmt(r.paid - r.received)}</small>}</td>
+                  <td className="n" data-l="Olingan yuk summasi">{fmt(r.received)}</td>
+                  <td className="n" data-l="To'laganimiz">{fmt(r.paid)}</td>
+                  <td className="a"><div className="rb-b">
+                    {r.debt > 0 && <button onClick={() => pick(r.name)}>Pul berdim</button>}
+                    {r.paid > 0 && <button className="q" onClick={() => setHistory(r.name)}>To'lovlari</button>}
+                  </div></td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot><tr><td>{rows.length} ta zavod</td><td className="n" data-l="Qarzimiz">{fmt(rows.reduce((s, r) => s + r.debt, 0))}</td><td className="n" data-l="Olingan yuk summasi">{fmt(rows.reduce((s, r) => s + r.received, 0))}</td><td className="n" data-l="To'laganimiz">{fmt(rows.reduce((s, r) => s + r.paid, 0))}</td><td /></tr></tfoot>
+          </table>
+          <Paginator total={rows.length} page={page} setPage={setPage} pageSize={PAGE_SIZE} />
         </>
       )}
 
-      {/* ── TO'LOVLAR TARIXI (ro'yxat + sana filtri) ────────────────────────── */}
-      <h3 style={{ fontSize: 14, color: ACCENT, margin: '8px 0' }}>To'lovlar tarixi</h3>
-      <DateRangeFilter value={range} onChange={setRange} color={ACCENT} />
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
-        <ExcelExport
-          filename="Yetkazib_beruvchi_tolovlari"
-          sheetName="Tolovlar"
-          title="Yetkazib beruvchiga to'lovlar"
-          columns={[
-            { header: 'Sana', value: r => r.date },
-            { header: 'Yetkazib beruvchi', value: r => r.supplier },
-            { header: "Summa (so'm)", value: r => Number(r.amount || 0) },
-            { header: 'Kanal', value: r => r.channel || '' },
-            { header: 'Izoh', value: r => r.note || '' },
-            { header: 'Xodim', value: r => r.worker || '' },
-          ]}
-          rows={payList}
-        />
-      </div>
-      {payList.length === 0 ? (
-        <p style={{ color: '#888', fontStyle: 'italic' }}>To'lovlar topilmadi.</p>
-      ) : (
-        <table className="data-table" style={{ width: '100%', maxWidth: 820 }}>
-          <thead>
-            <tr>
-              <th style={{ width: 30 }}>#</th>
-              <th style={{ width: 90 }}>Sana</th>
-              <th>Yetkazib beruvchi</th>
-              <th style={{ textAlign: 'right', width: 150 }}>Summa</th>
-              <th style={{ width: 90 }}>Kanal</th>
-              <th>Izoh</th>
-              <th style={{ width: 110 }}>Xodim</th>
-              <th style={{ width: 40 }}></th>
-            </tr>
-          </thead>
-          <tbody>
-            {payList.map((p, i) => (
-              <tr key={p.id} style={{ background: i % 2 === 0 ? '#fff' : '#f5f5f5' }}>
-                <td style={{ textAlign: 'center', color: '#888', fontSize: 11 }}>{i + 1}</td>
-                <td style={{ fontSize: 12 }}>{p.date}</td>
-                <td style={{ fontWeight: 'bold', color: '#004d40' }}>{p.supplier}</td>
-                <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#dc2626', fontWeight: 'bold' }}>-{fmt(p.amount)}</td>
-                <td style={{ fontSize: 12 }}>{CH_LBL[p.channel] || p.channel}</td>
-                <td style={{ fontSize: 12, color: '#555' }}>{p.note || '—'}</td>
-                <td style={{ fontSize: 11, color: '#0b5cad' }}>{p.worker || '—'}</td>
-                <td>
-                  <button onClick={() => { if (window.confirm("To'lovni o'chirasizmi? (Kassaga pul qaytadi)")) deleteSupplierPayment(p.id); }}
-                    style={{ fontSize: 10, cursor: 'pointer', background: '#ffcccc', border: '1px solid #c00', padding: '2px 5px' }}>✕</button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {supplierPayments.length > 0 && (
+        <section className="sd-p">
+          <h2 className="rt-h">Zavodlarga berilgan pullar</h2>
+          <DateRangeFilter value={range} onChange={setRange} />
+          {payList.length === 0 ? <p className="sh-ok">Bu kunlarda to'lov yo'q.</p> : (
+            <>
+              <table className="tb">
+                <thead><tr><th>Zavod</th><th>Sana</th><th className="n">Summa</th><th>Qayerdan</th><th>Izoh</th><th>Kim yozgan</th><th /></tr></thead>
+                <tbody>
+                  {payList.slice((payPage - 1) * PAY_PAGE, payPage * PAY_PAGE).map(p => (
+                    <tr key={p.id}>
+                      <td className="h">{p.supplier}</td><td data-l="Sana">{p.date}</td><td className="n big" data-l="Summa">{fmt(p.amount)}</td><td data-l="Qayerdan">{chName(p.channel)}</td>
+                      <td data-l="Izoh"><div className="rt-w">{p.note || '—'}</div></td><td data-l="Kim yozgan">{p.worker || '—'}</td>
+                      <td className="a"><div className="rb-b"><button className="q" onClick={() => { if (window.confirm(`${p.supplier}ga berilgan ${fmt(p.amount)} so'm o'chirilsinmi?\n\nPul kassaga qaytadi, zavodga qarz ko'payadi.`)) deleteSupplierPayment(p.id); }}>O'chirish</button></div></td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot><tr><td>{payList.length} ta to'lov</td><td /><td className="n" data-l="Summa">{fmt(payList.reduce((s, p) => s + Number(p.amount || 0), 0))}</td><td colSpan={4} /></tr></tfoot>
+              </table>
+              <Paginator total={payList.length} page={payPage} setPage={setPayPage} pageSize={PAY_PAGE} />
+              <div className="pg-bar">
+                <ExcelExport
+                  filename="Yetkazib_beruvchi_tolovlari"
+                  sheetName="Tolovlar"
+                  title="Zavodlarga to'lovlar"
+                  columns={[
+                    { header: 'Sana', value: r => r.date },
+                    { header: 'Zavod', value: r => r.supplier },
+                    { header: "Summa (so'm)", value: r => Number(r.amount || 0) },
+                    { header: 'Kanal', value: r => chName(r.channel) },
+                    { header: 'Izoh', value: r => r.note || '' },
+                    { header: 'Xodim', value: r => r.worker || '' },
+                  ]}
+                  rows={payList}
+                />
+              </div>
+            </>
+          )}
+        </section>
       )}
 
-      {/* ── TARIX MODALI (bitta yetkazib beruvchi) ──────────────────────────── */}
       {history !== null && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.35)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-          onClick={() => setHistory(null)}>
-          <div style={{ background: '#fff', padding: 24, borderRadius: 6, boxShadow: '0 4px 20px rgba(0,0,0,0.3)', minWidth: 420, maxWidth: 580 }}
-            onClick={e => e.stopPropagation()}>
-            <div style={{ fontWeight: 'bold', fontSize: 15, marginBottom: 12, color: ACCENT }}>
-              To'lov tarixi: {history}
-            </div>
-            {(() => {
-              const list = supplierPayments.filter(p => sameName(p.supplier, history)).sort((a, b) => b.createdAt - a.createdAt);
-              if (!list.length) return <p style={{ color: '#888', fontStyle: 'italic' }}>To'lov yo'q.</p>;
-              return (
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-                  <thead>
-                    <tr style={{ background: ACCENT, color: '#fff' }}>
-                      <th style={th}>#</th><th style={th}>Sana</th>
-                      <th style={{ ...th, textAlign: 'right' }}>Summa</th>
-                      <th style={th}>Kanal</th><th style={th}>Izoh</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {list.map((p, i) => (
-                      <tr key={p.id} style={{ background: i % 2 === 0 ? '#f9f9f9' : '#fff' }}>
-                        <td style={td}>{i + 1}</td>
-                        <td style={td}>{p.date}</td>
-                        <td style={{ ...td, textAlign: 'right', color: '#15803d', fontWeight: 'bold' }}>{fmt(p.amount)}</td>
-                        <td style={td}>{CH_LBL[p.channel] || p.channel}</td>
-                        <td style={td}>{p.note || '—'}</td>
-                      </tr>
-                    ))}
-                    <tr style={{ background: '#e8f5e9', fontWeight: 'bold' }}>
-                      <td colSpan={2} style={td}>Jami to'langan:</td>
-                      <td style={{ ...td, textAlign: 'right', color: '#15803d' }}>{fmt(list.reduce((s, p) => s + Number(p.amount || 0), 0))}</td>
-                      <td colSpan={2} style={td}></td>
-                    </tr>
-                  </tbody>
-                </table>
-              );
-            })()}
-            <div style={{ marginTop: 16, textAlign: 'right' }}>
-              <button onClick={() => setHistory(null)} style={{ padding: '5px 20px', cursor: 'pointer', background: ACCENT, color: '#fff', border: 'none', borderRadius: 3 }}>Yopish</button>
-            </div>
-          </div>
-        </div>
+        <Modal title={`${history}ga to'lovlar`} wide onClose={() => setHistory(null)}>
+          <p>{histList.length} ta to'lov, jami {fmt(histList.reduce((s, p) => s + Number(p.amount || 0), 0))} so'm.</p>
+          <table className="tb">
+            <thead><tr><th>Sana</th><th className="n">Summa</th><th>Qayerdan</th><th>Izoh</th></tr></thead>
+            <tbody>{histList.map(p => <tr key={p.id}><td className="h">{p.date}</td><td className="n big" data-l="Summa">{fmt(p.amount)}</td><td data-l="Qayerdan">{chName(p.channel)}</td><td data-l="Izoh">{p.note || '—'}</td></tr>)}</tbody>
+          </table>
+        </Modal>
       )}
     </div>
   );
 }
-
-function StatCard({ label, value, color, bg }) {
-  return (
-    <div style={{ padding: '8px 16px', background: bg, border: `1px solid ${color}33`, borderLeft: `4px solid ${color}`, borderRadius: 4, minWidth: 170 }}>
-      <div style={{ fontSize: 11, color: '#666', marginBottom: 2 }}>{label}</div>
-      <div style={{ fontSize: 16, fontWeight: 'bold', color, fontFamily: 'monospace' }}>{value} so'm</div>
-    </div>
-  );
-}
-
-const inp = { padding: '6px 10px', fontSize: 13, border: '1px solid #ccc', borderRadius: 4, fontFamily: 'inherit' };
-const th = { padding: '5px 8px', textAlign: 'left', border: '1px solid #00564d', fontWeight: 'bold' };
-const td = { padding: '5px 8px', border: '1px solid #ddd' };

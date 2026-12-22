@@ -9,15 +9,16 @@
 //      raqamlari yonma-yon chiqadi ("Olingan tonna"dagi Shartnoma № orqali).
 //   3. Ikkala taraf teng bo'lsa — tiket yopiladi.
 // ─────────────────────────────────────────────────────────────────────────────
-import { Fragment, useState, useRef, useMemo } from 'react';
+import { useState, useRef, useMemo } from 'react';
 import * as XLSX from 'xlsx';
 import { useData } from '../context/DataContext';
-import { reconcile, ticketKey, STATUS_LABEL } from '../lib/birjaRecon';
+import { reconcile, ticketKey } from '../lib/birjaRecon';
 import { parseNum } from '../lib/parseNum';
 import { excelDateToStr } from '../lib/excelDate';
 import ExcelExport from '../components/ExcelExport';
-import { useFocusRow, FOCUS_STYLE } from '../lib/useFocusRow';
+import { useFocusRow } from '../lib/useFocusRow';
 import Paginator from '../components/Paginator';
+import Modal from '../components/Modal';
 
 const fmt  = (n) => Number(n || 0).toLocaleString('ru-RU').replace(/,/g, ' ');
 const fmtT = (n) => { const v = Number(n || 0); return v % 1 === 0 ? String(v) : v.toFixed(2); };
@@ -46,9 +47,8 @@ const guessCol = (headers, kind) => {
 export default function Birja() {
   const {
     birjaRows, birjaClosed, importBirjaRows, deleteBirjaRow, deleteBirjaTicket,
-    closeBirjaTicket, reopenBirjaTicket, recvRows, appSettings,
+    closeBirjaTicket, reopenBirjaTicket, recvRows,
   } = useData();
-  const color = appSettings?.themeColor || '#00695c';
 
   const fileRef = useRef();
   const [sheet, setSheet]   = useState(null); // { headers, rows }
@@ -150,318 +150,133 @@ export default function Birja() {
     const res = importBirjaRows(good);
     setSheet(null);
     alert(
-      `✅ ${res.added} ta qator qo'shildi.` +
-      (res.duplicates ? `\n${res.duplicates} ta qator ILGARI YUKLANGAN — takrorlanmadi.` : '') +
+      `${res.added} ta qator qo'shildi.` +
+      (res.duplicates ? `\n${res.duplicates} ta qator oldin yuklangan, takrorlanmadi.` : '') +
       (badRows.length ? `\n${badRows.length} ta qator o'tkazib yuborildi (tiket yoki tonna yo'q).` : '')
     );
   };
 
-  const inp = { padding: '6px 9px', fontSize: 13, border: '1px solid #ccc', borderRadius: 4, fontFamily: 'inherit' };
-  const btn = { padding: '7px 16px', fontSize: 13, cursor: 'pointer', borderRadius: 6, border: '1px solid #ccc', background: '#f5f5f5', fontFamily: 'inherit' };
+  const goodRows = parsed.length - badRows.length;
+  const cnt = (f) => rows.filter(f).length;
+  const isDiff = (r) => !r.closed && (r.status === 'kam' || r.status === 'ortiq');
+  const CHIPS = [['ochiq', 'Ochiq', cnt(r => !r.closed)], ['farqli', 'Farqi bor', totals.farqli], ['yopilgan', 'Yopilgan', totals.yopilgan], ['hammasi', 'Hammasi', rows.length]];
+  const waits = rows.filter(r => !r.closed && r.birja.length > 0 && r.diff < 0).reduce((s, r) => s - r.diff, 0);
+  const state = (r) => ({
+    teng: "To'g'ri keldi", kam: `Zavod ${fmtT(-r.diff)} tonna kam yubordi`, ortiq: `Zavod ${fmtT(r.diff)} tonna ortiq yubordi`,
+    zavod_yoq: 'Yuk hali kelmagan', birja_yoq: "Birja faylida yo'q",
+  })[r.status] || r.status;
+  const cur = detail && rows.find(r => r.key === detail);
+  const pickOnly = (v) => { setOnly(v); setPage(1); };
 
   return (
-    <div style={{ fontFamily: 'inherit', fontSize: 13, paddingBottom: 30 }}>
+    <div className="pg">
+      <p className="rb-say">
+        {birjaRows.length === 0 ? "Birja fayli hali yuklanmagan." : <>Birjadan <b>{fmtT(totals.birjaTons)} tonna</b> olingan, zavoddan <b>{fmtT(totals.zavodTons)} tonna</b> kelgan.{waits > 0.01 && <> <b className="bad">Yana {fmtT(waits)} tonna kelishi kerak.</b></>}</>}
+      </p>
 
-      {/* ── STATISTIKA ─────────────────────────────────────────────────────── */}
-      <div style={{ display: 'flex', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
-        <Stat label="Tiketlar" value={`${totals.tickets} ta`} color="#333" bg="#f5f5f5" />
-        <Stat label="Birjadan olingan" value={`${fmtT(totals.birjaTons)} tn`} color="#00695c" bg="#e0f2f1" />
-        <Stat label="Zavoddan kelgan"  value={`${fmtT(totals.zavodTons)} tn`} color="#0b5cad" bg="#e3f2fd" />
-        <Stat label="Farq (zavod − birja)"
-          value={`${totals.diff > 0 ? '+' : ''}${fmtT(totals.diff)} tn`}
-          color={Math.abs(totals.diff) < 0.01 ? '#15803d' : '#dc2626'}
-          bg={Math.abs(totals.diff) < 0.01 ? '#e8f5e9' : '#ffebee'} big />
-        <Stat label="Farqli tiket" value={`${totals.farqli} ta`} color="#dc2626" bg="#ffebee"
-          onClick={() => setOnly('farqli')} />
-        <Stat label="Yopilgan" value={`${totals.yopilgan} ta`} color="#15803d" bg="#e8f5e9"
-          onClick={() => setOnly('yopilgan')} />
+      <div className="pg-bar">
+        <button className="btn" onClick={() => fileRef.current.click()}>Birja faylini yuklash</button>
+        <input ref={fileRef} type="file" accept=".xlsx,.xls" onChange={handleFile} style={{ display: 'none' }} />
       </div>
 
-      {/* ── IMPORT ─────────────────────────────────────────────────────────── */}
-      <div style={{ background: '#e0f2f1', border: '2px solid #4db6ac', borderRadius: 8, padding: '12px 16px', marginBottom: 16 }}>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-          <b style={{ color: '#00695c', fontSize: 14 }}>📈 Birja oborotkasini yuklash</b>
-          <button onClick={() => fileRef.current.click()} style={{ ...btn, background: '#00695c', color: '#fff', border: 'none', fontWeight: 'bold' }}>
-            📂 Excel faylni tanlash
-          </button>
-          <input ref={fileRef} type="file" accept=".xlsx,.xls" onChange={handleFile} style={{ display: 'none' }} />
-          <span style={{ fontSize: 11, color: '#00695c' }}>
-            Fayl yuklangach ustunlar avtomatik topiladi — kerak bo'lsa qo'lda to'g'rilaysiz.
-          </span>
-          {birjaRows.length > 0 && (
-            <span style={{ marginLeft: 'auto', fontSize: 12, color: '#00695c' }}>
-              Bazada: <b>{birjaRows.length}</b> ta birja qatori
-            </span>
-          )}
-        </div>
-
-        {/* Ustunlarni moslash + preview */}
-        {sheet && (
-          <div style={{ marginTop: 12, background: '#fff', borderRadius: 6, padding: 12 }}>
-            <div style={{ fontWeight: 'bold', marginBottom: 8, color: '#00695c' }}>
-              Ustunlarni moslang ({sheet.rows.length} qator o'qildi)
-            </div>
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
-              {[
-                ['ticket', 'Tiket / Shartnoma № *'],
-                ['tons',   'Tonna *'],
-                ['date',   'Sana'],
-                ['marka',  'Marka'],
-                ['price',  'Narx'],
-                ['summa',  'Summa'],
-              ].map(([k, label]) => (
-                <label key={k} style={{ display: 'block' }}>
-                  <span style={{ display: 'block', fontSize: 11, fontWeight: 'bold', color: '#555', marginBottom: 3 }}>{label}</span>
-                  <select value={mapCols[k]} onChange={e => setMapCols({ ...mapCols, [k]: Number(e.target.value) })}
-                    style={{ ...inp, width: 170, borderColor: (k === 'ticket' || k === 'tons') && mapCols[k] < 0 ? '#dc2626' : '#ccc' }}>
-                    <option value={-1}>— yo'q —</option>
-                    {sheet.headers.map((h, i) => (
-                      <option key={i} value={i}>{String.fromCharCode(65 + i)}: {h || '(nomsiz)'}</option>
-                    ))}
-                  </select>
-                </label>
-              ))}
-            </div>
-
-            <div style={{ maxHeight: 260, overflowY: 'auto', border: '1px solid #eee', borderRadius: 4 }}>
-              <table className="data-table" style={{ width: '100%', fontSize: 12 }}>
-                <thead>
-                  <tr><th>#</th><th>Tiket</th><th>Sana</th><th>Marka</th>
-                    <th style={{ textAlign: 'right' }}>Tonna</th>
-                    <th style={{ textAlign: 'right' }}>Narx</th>
-                    <th style={{ textAlign: 'right' }}>Summa</th></tr>
-                </thead>
-                <tbody>
-                  {parsed.slice(0, 60).map((r, i) => {
-                    const bad = !r.ticket || !(r.tons > 0);
-                    return (
-                      <tr key={i} style={{ background: bad ? '#ffebee' : (i % 2 ? '#fafafa' : '#fff') }}>
-                        <td style={{ color: '#888', textAlign: 'center' }}>{i + 1}</td>
-                        <td style={{ fontWeight: 'bold', color: r.ticket ? '#00695c' : '#dc2626' }}>{r.ticket || '⚠ yo‘q'}</td>
-                        <td style={{ fontSize: 11 }}>{r.date || '—'}</td>
-                        <td style={{ fontSize: 11 }}>{r.marka || '—'}</td>
-                        <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold', color: r.tons > 0 ? '#333' : '#dc2626' }}>{fmtT(r.tons)}</td>
-                        <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>{r.price ? fmt(r.price) : '—'}</td>
-                        <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>{r.summa ? fmt(r.summa) : '—'}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-            {parsed.length > 60 && <div style={{ fontSize: 11, color: '#888', marginTop: 4 }}>…yana {parsed.length - 60} ta qator</div>}
-
-            <div style={{ display: 'flex', gap: 8, marginTop: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-              <button onClick={doImport} style={{ ...btn, background: '#15803d', color: '#fff', border: 'none', fontWeight: 'bold' }}>
-                ✅ {parsed.filter(r => r.ticket && r.tons > 0).length} ta qatorni import qilish
-              </button>
-              <button onClick={() => setSheet(null)} style={btn}>Bekor</button>
-              {badRows.length > 0 && (
-                <span style={{ fontSize: 12, color: '#dc2626' }}>
-                  ⚠️ {badRows.length} ta qatorda tiket yoki tonna yo'q — ular o'tkazib yuboriladi
-                </span>
-              )}
-            </div>
-          </div>
-        )}
+      <div className="chips">{CHIPS.map(([k, l, n]) => <button key={k} className={only === k ? 'on' : ''} onClick={() => pickOnly(k)}>{l} <i>{n}</i></button>)}</div>
+      <div className="pg-bar">
+        <input type="search" placeholder="Tiket raqami" value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} />
+        <ExcelExport
+          filename="Birja_solishtiruv"
+          sheetName="Birja"
+          title="Birja va zavod solishtiruvi"
+          columns={[
+            { header: 'Tiket / Shartnoma', value: r => r.ticket },
+            { header: 'Birjadan (tn)',     value: r => Number(r.birjaTons || 0) },
+            { header: 'Zavoddan (tn)',     value: r => Number(r.zavodTons || 0) },
+            { header: 'Farq (tn)',         value: r => Number(r.diff || 0) },
+            { header: 'Birja summasi',     value: r => Number(r.birjaSumma || 0) },
+            { header: 'Holat',             value: state },
+            { header: 'Yopilgan',          value: r => (r.closed ? 'ha' : "yo'q") },
+          ]}
+          rows={view}
+        />
       </div>
 
-      {/* ── FILTR ──────────────────────────────────────────────────────────── */}
-      <div style={{ display: 'flex', gap: 8, marginBottom: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-        <input placeholder="🔍 Tiket raqami..." value={search} onChange={e => setSearch(e.target.value)} style={{ ...inp, width: 220 }} />
-        {[['ochiq', 'Ochiq'], ['farqli', '⚠️ Farqli'], ['yopilgan', '✓ Yopilgan'], ['hammasi', 'Hammasi']].map(([v, l]) => (
-          <button key={v} onClick={() => setOnly(v)} style={{
-            ...btn, fontWeight: only === v ? 'bold' : 'normal',
-            background: only === v ? color : '#f5f5f5', color: only === v ? '#fff' : '#333',
-            border: `1px solid ${only === v ? color : '#ccc'}`,
-          }}>{l}</button>
-        ))}
-        <span style={{ fontSize: 12, color: '#888' }}>({view.length} ta)</span>
-        <div style={{ marginLeft: 'auto' }}>
-          <ExcelExport
-            filename="Birja_solishtiruv"
-            sheetName="Birja"
-            title="Birja ↔ Zavod solishtiruvi"
-            columns={[
-              { header: 'Tiket / Shartnoma', value: r => r.ticket },
-              { header: 'Birjadan (tn)',     value: r => Number(r.birjaTons || 0) },
-              { header: 'Zavoddan (tn)',     value: r => Number(r.zavodTons || 0) },
-              { header: 'Farq (tn)',         value: r => Number(r.diff || 0) },
-              { header: 'Birja summasi',     value: r => Number(r.birjaSumma || 0) },
-              { header: 'Holat',             value: r => (STATUS_LABEL[r.status]?.text || r.status) },
-              { header: 'Yopilgan',          value: r => (r.closed ? 'ha' : "yo'q") },
-            ]}
-            rows={view}
-          />
-        </div>
-      </div>
-
-      {/* ── SOLISHTIRUV JADVALI ────────────────────────────────────────────── */}
-      {view.length === 0 ? (
-        <p style={{ color: '#888', fontStyle: 'italic' }}>
-          {birjaRows.length === 0
-            ? "Birja oborotkasi hali yuklanmagan. Yuqoridagi tugmadan Excel faylni yuklang."
-            : 'Bu filtrga mos tiket yo‘q.'}
-        </p>
-      ) : (
-        <table className="data-table" style={{ width: '100%' }}>
-          <thead>
-            <tr>
-              <th style={{ width: 30 }}>#</th>
-              <th>Tiket / Shartnoma №</th>
-              <th style={{ textAlign: 'right', width: 120 }}>Birjadan</th>
-              <th style={{ textAlign: 'right', width: 120 }}>Zavoddan</th>
-              <th style={{ textAlign: 'right', width: 110 }}>Farq</th>
-              <th style={{ textAlign: 'right', width: 140 }}>Birja summasi</th>
-              <th style={{ width: 175 }}>Holat</th>
-              <th style={{ width: 150 }}>Amal</th>
-            </tr>
-          </thead>
+      {view.length === 0 ? <p className="sh-ok">{rows.length === 0 ? "Birjadan olingan Excel faylni yuklang. Dastur uni zavoddan kelgan yuklar bilan o'zi solishtiradi." : "Bu ro'yxat bo'sh."}</p> : (
+        <table className="tb">
+          <thead><tr><th>Tiket</th><th className="n">Birjadan, tonna</th><th className="n">Zavoddan, tonna</th><th className="n">Farqi</th><th className="n">Birja summasi</th><th>Holati</th><th /></tr></thead>
           <tbody>
-            {paged.map((r, i0) => {
-              const i = (curPage - 1) * PAGE_SIZE + i0;   // raqamlash uzluksiz
-              const st = STATUS_LABEL[r.status] || { text: r.status, color: '#333', bg: '#f5f5f5' };
-              const open = detail === r.key;
-              return (
-                <Fragment key={r.key}>
-                  <tr
-                    ref={isFocused(r.key) ? focusRef : null}
-                    style={isFocused(r.key) ? FOCUS_STYLE : { background: r.closed ? '#f1f8e9' : st.bg }}>
-                    <td style={{ textAlign: 'center', color: '#888', fontSize: 11 }}>{i + 1}</td>
-                    <td>
-                      <button onClick={() => setDetail(open ? null : r.key)}
-                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#00695c', fontWeight: 'bold', fontSize: 13, padding: 0, textDecoration: 'underline' }}>
-                        {r.ticket} {open ? '▲' : '▼'}
-                      </button>
-                      <div style={{ fontSize: 10, color: '#888' }}>
-                        birja: {r.birja.length} qator · zavod: {r.recv.length} mashina
-                        {r.pendingTons > 0 && <span style={{ color: '#d97706' }}> · ⚠ tasdiqlanmagan {fmtT(r.pendingTons)} tn</span>}
-                      </div>
-                    </td>
-                    <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold', color: '#00695c' }}>{fmtT(r.birjaTons)}</td>
-                    <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold', color: '#0b5cad' }}>{fmtT(r.zavodTons)}</td>
-                    <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold', fontSize: 14, color: Math.abs(r.diff) < 0.01 ? '#15803d' : '#dc2626' }}>
-                      {r.diff > 0 ? '+' : ''}{fmtT(r.diff)}
-                    </td>
-                    <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>{r.birjaSumma ? fmt(r.birjaSumma) : '—'}</td>
-                    <td>
-                      <span style={{ display: 'inline-block', padding: '2px 9px', borderRadius: 10, fontSize: 11, fontWeight: 'bold', color: st.color, border: `1px solid ${st.color}55` }}>
-                        {st.text}
-                      </span>
-                      {r.closed && <div style={{ fontSize: 10, color: '#15803d', fontWeight: 'bold', marginTop: 2 }}>🔒 yopilgan</div>}
-                    </td>
-                    <td style={{ whiteSpace: 'nowrap' }}>
-                      {r.closed ? (
-                        <button onClick={() => reopenBirjaTicket(r.ticket)} style={{ ...btn, padding: '3px 10px', fontSize: 11 }}>
-                          🔓 Qayta ochish
-                        </button>
-                      ) : r.canClose ? (
-                        <button onClick={() => {
-                          if (window.confirm(`"${r.ticket}" tiketi yopilsinmi?\n\nBirjadan: ${fmtT(r.birjaTons)} tn\nZavoddan: ${fmtT(r.zavodTons)} tn\nFarq: 0 — hisob-kitob to'g'ri.`))
-                            closeBirjaTicket(r.ticket);
-                        }} style={{ ...btn, padding: '3px 10px', fontSize: 11, background: '#15803d', color: '#fff', border: 'none', fontWeight: 'bold' }}>
-                          🔒 Tiketni yopish
-                        </button>
-                      ) : (
-                        <span style={{ fontSize: 11, color: '#888' }}>farq bor</span>
-                      )}
-                    </td>
-                  </tr>
-
-                  {/* Tafsilot: ikkala tarafning qatorlari yonma-yon */}
-                  {open && (
-                    <tr>
-                      <td colSpan={8} style={{ background: '#fafafa', padding: 12 }}>
-                        <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
-                          <Side title={`📈 Birjadan olingan (${fmtT(r.birjaTons)} tn)`} color="#00695c">
-                            <table className="data-table" style={{ width: '100%', fontSize: 11 }}>
-                              <thead><tr><th>Sana</th><th>Marka</th><th style={{ textAlign: 'right' }}>Tonna</th><th style={{ textAlign: 'right' }}>Summa</th><th style={{ width: 28 }}></th></tr></thead>
-                              <tbody>
-                                {r.birja.map(b => (
-                                  <tr key={b.id}>
-                                    <td>{b.date || '—'}</td>
-                                    <td>{b.marka || '—'}</td>
-                                    <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold' }}>{fmtT(b.tons)}</td>
-                                    <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>{fmt(b.summa || b.tons * b.price)}</td>
-                                    <td>
-                                      <button onClick={() => { if (window.confirm("Bu birja qatori o'chirilsinmi?")) deleteBirjaRow(b.id); }}
-                                        title="O'chirish"
-                                        style={{ cursor: 'pointer', background: 'none', border: 'none', color: '#dc2626' }}>✕</button>
-                                    </td>
-                                  </tr>
-                                ))}
-                                {r.birja.length === 0 && <tr><td colSpan={5} style={{ color: '#888', fontStyle: 'italic' }}>Birja oborotkasida bu tiket yo'q</td></tr>}
-                              </tbody>
-                            </table>
-                          </Side>
-
-                          <Side title={`🚚 Zavoddan kelgan (${fmtT(r.zavodTons)} tn)`} color="#0b5cad">
-                            <table className="data-table" style={{ width: '100%', fontSize: 11 }}>
-                              <thead><tr><th>Sana</th><th>Mashina</th><th>Marka</th><th style={{ textAlign: 'right' }}>Tonna</th></tr></thead>
-                              <tbody>
-                                {r.recv.map(x => (
-                                  <tr key={x.id} style={{ background: x.pending ? '#fff8c4' : undefined }}>
-                                    <td>{x.date || '—'}</td>
-                                    <td>{x.vehicleNo || '—'}</td>
-                                    <td>{x.brand || '—'}</td>
-                                    <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold' }}>
-                                      {fmtT(x.tons)}{x.pending ? ' ⚠' : ''}
-                                    </td>
-                                  </tr>
-                                ))}
-                                {r.recv.length === 0 && <tr><td colSpan={4} style={{ color: '#888', fontStyle: 'italic' }}>Bu tiket bo'yicha yuk kelmagan</td></tr>}
-                              </tbody>
-                            </table>
-                          </Side>
-                        </div>
-                        <div style={{ marginTop: 10, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                          <span style={{ fontSize: 11, color: '#888' }}>
-                            Zavoddan kelgan yuklar "Olingan tonna" bo'limida <b>Shartnoma №</b> ustuni orqali bog'lanadi.
-                          </span>
-                          <button onClick={() => { if (window.confirm(`"${r.ticket}" tiketining BARCHA birja qatorlari o'chirilsinmi? (Zavod yozuvlariga tegilmaydi)`)) deleteBirjaTicket(r.key); }}
-                            style={{ ...btn, marginLeft: 'auto', padding: '3px 10px', fontSize: 11, color: '#dc2626', borderColor: '#e57373' }}>
-                            🗑 Birja qatorlarini o'chirish
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-                </Fragment>
-              );
-            })}
-            <tr style={{ background: '#ffff00', fontWeight: 'bold' }}>
-              <td colSpan={2} style={{ textAlign: 'right' }}>JAMI ({view.length} tiket)</td>
-              <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>{fmtT(view.reduce((s, r) => s + r.birjaTons, 0))} tn</td>
-              <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>{fmtT(view.reduce((s, r) => s + r.zavodTons, 0))} tn</td>
-              <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>{fmtT(view.reduce((s, r) => s + r.diff, 0))} tn</td>
-              <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>{fmt(view.reduce((s, r) => s + r.birjaSumma, 0))}</td>
-              <td colSpan={2}></td>
-            </tr>
+            {paged.map(r => (
+              <tr key={r.key} ref={isFocused(r.key) ? focusRef : null} className={isFocused(r.key) ? 'fc' : ''}>
+                <td className="h"><button className="rb-n" onClick={() => setDetail(r.key)}>{r.ticket}</button><small>{r.recv.length > 0 ? `${r.recv.length} ta mashina kelgan` : 'mashina kelmagan'}{r.pendingTons > 0 && `, ${fmtT(r.pendingTons)} tonnasi tekshirilmagan`}</small></td>
+                <td className="n" data-l="Birjadan, tonna">{fmtT(r.birjaTons)}</td>
+                <td className="n" data-l="Zavoddan, tonna">{fmtT(r.zavodTons)}</td>
+                <td className={`n big ${isDiff(r) ? 'bad' : ''}`} data-l="Farqi">{Math.abs(r.diff) < 0.01 ? "yo'q" : `${r.diff > 0 ? '+' : ''}${fmtT(r.diff)}`}</td>
+                <td className={`n ${r.birjaSumma ? '' : 'e'}`} data-l="Birja summasi">{r.birjaSumma ? fmt(r.birjaSumma) : '—'}</td>
+                <td data-l="Holati"><div className="rt-w">{r.closed ? <span className="ok">Yopilgan</span> : <span className={isDiff(r) ? 'bad' : ''}>{state(r)}</span>}</div></td>
+                <td className="a"><div className="rb-b">
+                  <button onClick={() => setDetail(r.key)}>Ko'rish</button>
+                  {r.closed ? <button className="q" onClick={() => reopenBirjaTicket(r.ticket)}>Qayta ochish</button>
+                    : r.canClose && <button onClick={() => { if (window.confirm(`${r.ticket} tiketi yopilsinmi?\n\nBirjadan ${fmtT(r.birjaTons)} tonna, zavoddan ${fmtT(r.zavodTons)} tonna. Farqi yo'q.`)) closeBirjaTicket(r.ticket); }}>Yopish</button>}
+                </div></td>
+              </tr>
+            ))}
           </tbody>
+          <tfoot><tr><td>{view.length} ta tiket</td><td className="n" data-l="Birjadan, tonna">{fmtT(view.reduce((s, r) => s + r.birjaTons, 0))}</td><td className="n" data-l="Zavoddan, tonna">{fmtT(view.reduce((s, r) => s + r.zavodTons, 0))}</td><td className="n" data-l="Farqi">{fmtT(view.reduce((s, r) => s + r.diff, 0))}</td><td className="n" data-l="Birja summasi">{fmt(view.reduce((s, r) => s + r.birjaSumma, 0))}</td><td colSpan={2} /></tr></tfoot>
         </table>
       )}
       <Paginator total={view.length} page={curPage} setPage={setPage} pageSize={PAGE_SIZE} />
-    </div>
-  );
-}
 
-function Stat({ label, value, color, bg, big, onClick }) {
-  return (
-    <div onClick={onClick} style={{
-      padding: '9px 16px', background: bg, borderLeft: `5px solid ${color}`, borderRadius: 6,
-      minWidth: 130, cursor: onClick ? 'pointer' : 'default',
-    }}>
-      <div style={{ fontSize: 11, color: '#666', marginBottom: 2 }}>{label}</div>
-      <div style={{ fontSize: big ? 22 : 18, fontWeight: 'bold', color, fontFamily: 'monospace' }}>{value}</div>
-    </div>
-  );
-}
+      {/* Fayl: ustunlarni moslash va ko'rish */}
+      {sheet && (
+        <Modal title="Birja fayli" wide="xl" onClose={() => setSheet(null)}>
+          <p>Dastur ustunlarni o'zi topdi. Pastdagi ro'yxatda tiket va tonna to'g'ri turganini ko'ring, xato bo'lsa boshqa ustunni tanlang.</p>
+          <div className="ld-p">
+            {[['ticket', 'Tiket raqami'], ['tons', 'Tonna'], ['date', 'Sana'], ['marka', 'Marka'], ['price', 'Narx'], ['summa', 'Summa']].map(([k, label]) => (
+              <label key={k}>{label}
+                <select value={mapCols[k]} onChange={e => setMapCols({ ...mapCols, [k]: Number(e.target.value) })}>
+                  <option value={-1}>Yo'q</option>
+                  {sheet.headers.map((h, i) => <option key={i} value={i}>{h || `${i + 1}-ustun`}</option>)}
+                </select>
+              </label>
+            ))}
+          </div>
+          {(mapCols.ticket < 0 || mapCols.tons < 0) && <p className="bad">Tiket raqami va tonna qaysi ustunda ekanini tanlang.</p>}
+          {badRows.length > 0 && goodRows > 0 && <p className="bad">{badRows.length} ta qatorda tiket raqami yoki tonna yo'q, ular qo'shilmaydi.</p>}
+          <div className="pg-go">
+            {goodRows > 0 && <button className="btn" onClick={doImport}>{goodRows} ta qatorni qo'shish</button>}
+            <button className="btn q" onClick={() => setSheet(null)}>Bekor qilish</button>
+          </div>
+          {parsed.length > 0 && <table className="tb">
+            <thead><tr><th>Tiket</th><th>Sana</th><th>Marka</th><th className="n">Tonna</th><th className="n">Narx</th><th className="n">Summa</th></tr></thead>
+            <tbody>{parsed.slice(0, 60).map((r, i) => (
+              <tr key={i}><td className={`h ${r.ticket ? '' : 'bad'}`}>{r.ticket || "Raqami yo'q"}</td><td data-l="Sana">{r.date || '—'}</td><td data-l="Marka">{r.marka || '—'}</td><td className={`n ${r.tons > 0 ? '' : 'bad'}`} data-l="Tonna">{fmtT(r.tons)}</td><td className="n" data-l="Narx">{r.price ? fmt(r.price) : '—'}</td><td className="n" data-l="Summa">{r.summa ? fmt(r.summa) : '—'}</td></tr>
+            ))}</tbody>
+          </table>}
+          {parsed.length > 60 && <p>Yana {parsed.length - 60} ta qator bor.</p>}
+        </Modal>
+      )}
 
-function Side({ title, color, children }) {
-  return (
-    <div style={{ flex: 1, minWidth: 280 }}>
-      <div style={{ fontWeight: 'bold', fontSize: 12, color, marginBottom: 5 }}>{title}</div>
-      {children}
+      {cur && (
+        <Modal title={`${cur.ticket} tiketi`} wide onClose={() => setDetail(null)}>
+          <p className={isDiff(cur) ? 'bad' : ''}>{state(cur)}.</p>
+          <h2 className="rt-h">Birjadan olingan, {fmtT(cur.birjaTons)} tonna</h2>
+          {cur.birja.length === 0 ? <p>Birja faylida bu tiket yo'q.</p> : (
+            <table className="tb">
+              <thead><tr><th>Sana</th><th>Marka</th><th className="n">Tonna</th><th className="n">Summa</th><th /></tr></thead>
+              <tbody>{cur.birja.map(b => (
+                <tr key={b.id}><td className="h">{b.date || '—'}</td><td data-l="Marka">{b.marka || '—'}</td><td className="n big" data-l="Tonna">{fmtT(b.tons)}</td><td className="n" data-l="Summa">{fmt(b.summa || b.tons * b.price)}</td>
+                  <td className="a"><div className="rb-b"><button className="q" onClick={() => { if (window.confirm("Birjaning shu qatori o'chirilsinmi?")) deleteBirjaRow(b.id); }}>O'chirish</button></div></td></tr>
+              ))}</tbody>
+            </table>
+          )}
+          <h2 className="rt-h">Zavoddan kelgan, {fmtT(cur.zavodTons)} tonna</h2>
+          {cur.recv.length === 0 ? <p>Yuk kelmagan. Yuk kelgan bo'lsa, "Olingan tonna"da shu yukka tiket raqamini yozing.</p> : (
+            <table className="tb">
+              <thead><tr><th>Mashina</th><th>Sana</th><th>Marka</th><th className="n">Tonna</th></tr></thead>
+              <tbody>{cur.recv.map(x => <tr key={x.id}><td className="h">{x.vehicleNo || 'Raqamsiz'}{x.pending && <small className="bad">tekshirilmagan</small>}</td><td data-l="Sana">{x.date || '—'}</td><td data-l="Marka">{x.brand || x.cementType || '—'}</td><td className="n big" data-l="Tonna">{fmtT(x.tons)}</td></tr>)}</tbody>
+            </table>
+          )}
+          {cur.birja.length > 1 && <div className="pg-go rt-g"><button className="btn q bad" onClick={() => { if (window.confirm(`${cur.ticket} tiketining birjadagi HAMMA qatori o'chirilsinmi?\n\nZavoddan kelgan yuklarga tegilmaydi.`)) { deleteBirjaTicket(cur.key); setDetail(null); } }}>Birja qatorlarini o'chirish</button></div>}
+        </Modal>
+      )}
     </div>
   );
 }

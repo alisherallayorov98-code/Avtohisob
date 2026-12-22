@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { api } from '../api';
 import { sameCust, custRows, custFields, findCust, custKey, sameName, uniqueNames } from '../lib/customerRef';
+import { ticketKey } from '../lib/birjaRecon';
 import { debtAfterPrice } from '../lib/loadControl';
 import { parseNum } from '../lib/parseNum';
 import { planDebtPayment, planAdvanceSpend } from '../lib/debtAllocation';
@@ -1870,18 +1871,18 @@ export function DataProvider({ children }) {
   const deleteBirjaRow = (id) => setBirjaRows(p => p.filter(r => r.id !== id));
   // Tiketning barcha birja qatorlarini o'chirish (noto'g'ri fayl yuklansa)
   const deleteBirjaTicket = (key) => {
-    const k = String(key || '').toUpperCase();
-    setBirjaRows(p => p.filter(r => String(r.ticket || '').trim().toUpperCase().replace(/[\s\-_.,/\\]+/g, '') !== k));
-    setBirjaClosed(p => p.filter(c => String(c.ticket || '').toUpperCase().replace(/[\s\-_.,/\\]+/g, '') !== k));
+    const k = ticketKey(key); // solishtirish bilan bir xil kalit (kirill "А" = lotin "A")
+    setBirjaRows(p => p.filter(r => ticketKey(r.ticket) !== k));
+    setBirjaClosed(p => p.filter(c => ticketKey(c.ticket) !== k));
   };
   const closeBirjaTicket = (ticket) => setBirjaClosed(p => {
-    const k = String(ticket || '').trim().toUpperCase();
-    if (p.some(c => String(c.ticket || '').trim().toUpperCase() === k)) return p;
+    const k = ticketKey(ticket);
+    if (p.some(c => ticketKey(c.ticket) === k)) return p;
     return [...p, { ticket: String(ticket || '').trim(), closedAt: Date.now(), worker: currentWorker }];
   });
   const reopenBirjaTicket = (ticket) => setBirjaClosed(p => {
-    const k = String(ticket || '').trim().toUpperCase();
-    return p.filter(c => String(c.ticket || '').trim().toUpperCase() !== k);
+    const k = ticketKey(ticket);
+    return p.filter(c => ticketKey(c.ticket) !== k);
   });
 
   const addDriverTariff    = (name) => setDriverTariffs(p => [...p, { id: uid(), name: name.trim(), prices: [] }]);
