@@ -1,5 +1,5 @@
 import {
-  isEkoStaging, isLoopbackHost, parseDatabaseUrl, checkStagingDb, sensitiveEnvKeys, scrubSensitiveEnv,
+  isEkoStaging, isLoopbackHost, parseDatabaseUrl, checkStagingDb, sensitiveEnvKeys, scrubSensitiveEnv, lockEnv,
 } from './stagingGuard'
 
 const OK_ENV = {
@@ -145,5 +145,21 @@ describe('sensitiveEnvKeys / scrubSensitiveEnv', () => {
     expect(env.EKO_STAGING).toBe('1')
     expect(env.EKO_FIELD_BOT_TOKEN).toBeUndefined()
     expect(scrubSensitiveEnv(env)).toBe(0)
+  })
+})
+
+describe('lockEnv', () => {
+  it('begona kalit yozilmaydi, .env.staging kalitlari qayta yozilmaydi, oddiy kalitlar yoziladi', () => {
+    const raw: Record<string, string | undefined> = { DATABASE_URL: 'staging-url', PORT: '3101' }
+    const env = lockEnv(raw, ['DATABASE_URL'])
+    env.TELEGRAM_BOT_TOKEN = 'haqiqiy-token'       // Prisma .env'dan qaytarib kiritmoqchi
+    env.ESKIZ_PASSWORD = 'x'
+    env.DATABASE_URL = 'boshqa-baza'               // override qilmoqchi
+    env.SOMETHING_NEW = 'ok'
+    expect(env.TELEGRAM_BOT_TOKEN).toBeUndefined()
+    expect(env.ESKIZ_PASSWORD).toBeUndefined()
+    expect(env.DATABASE_URL).toBe('staging-url')
+    expect(env.SOMETHING_NEW).toBe('ok')
+    expect(raw.TELEGRAM_BOT_TOKEN).toBeUndefined()
   })
 })

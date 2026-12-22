@@ -81,3 +81,19 @@ export function scrubSensitiveEnv(env: Record<string, string | undefined>): numb
   for (const k of keys) delete env[k]
   return keys.length
 }
+
+/**
+ * `env`ni o'rab oladi: (1) integratsiya kalitlariga o'xshash YANGI kalitlar yozilmaydi, (2) `protectedKeys`
+ * (`.env.staging`dan kelganlar) qayta yozilmaydi. Nega: Prisma klienti ishga tushganda `backend/.env`ni o'qib,
+ * yetishmayotgan o'zgaruvchilarni (bot tokenlari...) `process.env`ga qaytarib kiritadi — tozalash yetarli emas.
+ * Xato tashlamaydi: taqiqlangan yozuv jimgina e'tiborsiz qoladi (kutubxona yiqilmasin).
+ */
+export function lockEnv<T extends Record<string, string | undefined>>(env: T, protectedKeys: string[]): T {
+  const locked = new Set(protectedKeys)
+  return new Proxy(env, {
+    set(target, key, value) {
+      if (typeof key === 'string' && (locked.has(key) || SENSITIVE_KEY.test(key))) return true
+      return Reflect.set(target, key, value)
+    },
+  })
+}
