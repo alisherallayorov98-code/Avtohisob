@@ -12,7 +12,7 @@ export async function withOrgLock<T>(
 ): Promise<T> {
   return (prisma as any).$transaction(
     async (tx: any) => {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`eko:${scope}:${orgId}`}))`
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`eko:${scope}:${orgId}`}))`
       return fn(tx)
     },
     { timeout: timeoutMs, maxWait: 10_000 },
