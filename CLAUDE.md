@@ -150,9 +150,12 @@ ro'yxati/tombstone birlashtirish — PUL YO'QOLMASLIGI) ishlatadi; o'qish→birl
 bilan qulflanadi (`store.mutateState`). Audit (`lib/audit.ts`, jadval `sement_audit`): orqaga sana/o'chirish/summa kamaytirish bayroqlari.
 Xavfli amallar (`/sa/accounts/:acc/wipe|delete`): confirmPhrase (`TOZALASH` / `O'CHIRISH`) + confirmAccount + OLDINDAN majburiy zaxira
 (`sement_backups`). `server.ts`da `/api/sement` umumiy limiter va 1mb json parserdan OLDIN ulanadi (holat 25mb gacha, o'z limiteri).
+**Robot tahlilchi** (`/sement/robot`, faqat admin): `lib/robot/` — `rules.js` (qoidalar, topilma saqlanmaydi — yozuv tuzatilsa o'zi yo'qoladi),
+`answers.js` (tayyor savollar), `base.js` (kelish narxi, foyda); tashqi AI YO'Q, brauzerda hisoblanadi; "Yashirish" 30 kun `appSettings.robotHidden`.
+Yangi tekshiruv kerak bo'lsa — yangi qoida + test.
 Frontend — eski JSX o'zgarishsiz ko'chirilgan (`allowJs`), `router.jsx` (absolyut yo'llarga `/sement` qo'shadi), `storage.js`
 (localStorage kalitlari `sement:` bilan), CSS `.sement-root` ichida. `lib/*.test.js` — `node --test` bilan (jestda EMAS):
-`cd frontend && node --test src/modules/sement/lib/*.test.js`. 1-versiyada YO'Q: Telegram botlar (zayavka, xabarnoma, haydovchi), SMS,
+`cd frontend && node --test src/modules/sement/lib/*.test.js src/modules/sement/lib/robot/*.test.js`. 1-versiyada YO'Q: Telegram botlar (zayavka, xabarnoma, haydovchi), SMS,
 server resurslari sahifasi — `api.js`da stub; ular har tashkilot uchun alohida bot tokeni talab qiladi (alohida dizayn kerak).
 Eski mijozning ma'lumoti KO'CHIRILMAGAN (modul bo'sh boshlanadi); `C:\SEMENT\backend\data` va `.env` repoga/serverga tushmasin.
 

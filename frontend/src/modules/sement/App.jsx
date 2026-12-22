@@ -12,6 +12,7 @@ import Layout        from './Layout';
 import Reports       from './pages/Reports';
 import Audit         from './pages/Audit';
 import SelfAudit     from './pages/SelfAudit';
+import Robot         from './pages/Robot';
 import Monitoring    from './pages/Monitoring';
 import Distribution  from './pages/Distribution';
 import MapPage       from './pages/MapPage';
@@ -97,6 +98,7 @@ function App() {
               <Route path="/map"            element={<MapPage />} />
               <Route path="/day_balance"    element={<DayBalance     lang={lang} />} />
               <Route path="/audit"          element={<Audit />} />
+              <Route path="/robot"          element={<Robot />} />
               <Route path="/tekshiruv"      element={<SelfAudit />} />
               <Route path="/settings"       element={<Settings       lang={lang} />} />
             </Routes>

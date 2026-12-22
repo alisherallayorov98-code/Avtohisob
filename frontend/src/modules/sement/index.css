@@ -251,3 +251,61 @@ button.sh-go:last-child:not(.sh-li *) { margin-top:12px; }
 .sement-root small { font-size:max(12px,.55em); }
 .sement-root [style*="monospace"] { font-family:inherit !important; }
 .sement-root [style*="rgb(255, 255, 0)"] { background:var(--soft) !important; }
+
+/* ═══ Robot tahlilchi (.rb) ═══════════════════════════════════════════════ */
+.sh-robot { display:flex; align-items:center; gap:14px; width:100%; text-align:left; border:0; border-radius:14px; background:#e8f0f9; color:var(--ink); padding:14px 16px; margin-bottom:6px; cursor:pointer; }
+.sh-robot:hover { background:#dbe8f6; }
+.sh-robot svg { color:var(--acc); flex:none; }
+.sh-robot div { flex:1; min-width:0; }
+.sh-robot b { font-size:16px; font-weight:600; }
+.sh-robot small { display:block; margin-left:0; font-size:14px; color:var(--mid); }
+.rb { font-size:15px; max-width:1000px; }
+.rb h2 { font-size:19px; font-weight:600; letter-spacing:-.02em; margin:36px 0 12px; }
+.rb h2 small { font-size:14px; font-weight:400; color:var(--mid); margin-left:10px; letter-spacing:0; }
+.rb .bad { color:var(--bad); }
+.rb-say { font-size:clamp(20px,2.4vw,26px); letter-spacing:-.02em; line-height:1.35; margin:0 0 24px; }
+.rb-say b { font-weight:600; }
+.rb-q { background:var(--soft); border-radius:16px; padding:18px 20px 20px; }
+.rb-q h2 { margin:0 0 12px; }
+.rb-chips { display:flex; flex-wrap:wrap; gap:8px; }
+.rb-chips button { min-height:44px; padding:9px 16px; border:1px solid #d6d8da; border-radius:12px; background:#fff; color:var(--ink); font-size:15px; cursor:pointer; text-align:left; }
+.rb-chips button:hover { border-color:var(--ink); }
+.rb-chips .on { background:var(--ink); border-color:var(--ink); color:#fff; }
+.rb-a { background:#fff; border-radius:12px; padding:18px 20px; margin-top:12px; }
+.rb-a > p { font-size:20px; font-weight:600; letter-spacing:-.02em; line-height:1.35; margin:0; }
+.rb-a dl { margin:10px 0 0; }
+.rb-a dl div { display:flex; justify-content:space-between; gap:16px; padding:10px 0; border-bottom:1px solid var(--line); }
+.rb-a dt small, .rb-i small { display:block; margin-left:0; font-size:14px; color:var(--mid); line-height:1.4; margin-top:2px; }
+.rb-a dd { margin:0; font-weight:600; white-space:nowrap; }
+.rb-a > small { display:block; color:var(--mid); font-size:14px; margin-top:12px; }
+.rb-a > .sh-go { margin-top:14px; }
+.rb-f { border:1px solid #d6d8da; border-radius:16px; padding:18px 20px 8px; margin-bottom:12px; }
+.rb-f.xato { background:#fdf3f2; border-color:#eec8c4; }
+.rb-f header { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }
+.rb-f h3 { font-size:17px; font-weight:600; margin:0; }
+.rb-f.xato h3 { color:var(--bad); }
+.rb-f header p { margin:3px 0 0; color:var(--mid); line-height:1.45; max-width:64ch; }
+.rb-f header button.sh-go.sh-go { flex:none; margin-top:0; }
+.rb-i { display:flex; align-items:center; gap:16px; padding:12px 0; border-top:1px solid var(--line); }
+.rb-f header + .rb-i { margin-top:14px; }
+.rb-f.xato .rb-i { border-color:#f0d8d5; }
+.rb-t { flex:1; min-width:0; overflow-wrap:anywhere; }
+.rb-i b { font-weight:600; }
+.rb-i > span { font-weight:600; white-space:nowrap; }
+.rb-n { border:0; background:none; padding:0; font-size:15px; font-weight:600; color:var(--acc); cursor:pointer; text-align:left; }
+.rb-n:hover { text-decoration:underline; }
+.rb-b { display:flex; gap:8px; flex:none; }
+.rb-b button { min-height:40px; padding:7px 12px; border:1px solid #d6d8da; border-radius:9px; background:#fff; font-size:14px; font-weight:600; color:var(--ink); cursor:pointer; }
+.rb-b button:hover { border-color:var(--ink); }
+.rb-b .q { border-color:transparent; background:none; font-weight:400; color:var(--mid); }
+.rb-more { border:0; background:none; min-height:44px; padding:0; font-size:15px; font-weight:600; color:var(--acc); cursor:pointer; }
+.rb-foot { color:var(--mid); margin:20px 0 0; }
+@media (max-width:640px) {
+  .rb-f { padding:16px 16px 6px; }
+  .rb-f header { flex-direction:column; gap:12px; }
+  .rb-i { flex-wrap:wrap; gap:8px 12px; }
+  .rb-i:not(.solo) .rb-t { flex-basis:100%; }
+  .rb-i.solo { flex-wrap:nowrap; }
+  .rb-b { margin-left:auto; }
+  .rb h2 small { display:block; margin:2px 0 0; }
+}

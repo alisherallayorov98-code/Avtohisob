@@ -46,6 +46,7 @@ export const MENU_GROUPS: MenuGroup[] = [
   },
   {
     key: 'nazorat', latn: 'Nazorat', cyrl: 'Назорат', items: [
+      { path: '/robot', latn: 'Robot tahlilchi', cyrl: 'Робот таҳлилчи', roles: [A], hint: ["Robot hamma yozuvni o'zi tekshiradi va nimaga qarash kerakligini aytadi.", 'Робот ҳамма ёзувни ўзи текширади ва нимага қараш кераклигини айтади.'] },
       { path: '/reports', latn: 'Hisobotlar', cyrl: 'Ҳисоботлар', roles: [A], hint: ['Kunni tanlang: qancha sotdik, qancha pul keldi va ketdi.', 'Кунни танланг: қанча сотдик, қанча пул келди ва кетди.'] },
       { path: '/audit', latn: 'Kim nima qildi', cyrl: 'Ким нима қилди', roles: [A], hint: ["Xodimlar nimani qo'shdi, o'zgartirdi yoki o'chirdi.", 'Ходимлар нимани қўшди, ўзгартирди ёки ўчирди.'] },
       { path: '/tekshiruv', latn: 'Xatolarni tekshirish', cyrl: 'Хатоларни текшириш', roles: [A], hint: ["Hisob-kitobda xato bormi — dastur o'zi tekshiradi.", 'Ҳисоб-китобда хато борми — дастур ўзи текширади.'] },

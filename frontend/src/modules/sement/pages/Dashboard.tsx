@@ -2,15 +2,15 @@
 // Bosh sahifa: "nima qilaman" (katta tugmalar) → "bugun nima bo'ldi" → "hozir nimam bor" → "nimaga qarash kerak".
 // Raqamlar lib/homeData.js da (testlangan), hisobotlar bilan bir xil manbadan. Har bir raqam bosiladi.
 import { useMemo, useState } from 'react'
-import { ArrowDownLeft, ArrowUpRight, Truck, Scale, PackagePlus, Factory, ChevronRight, type LucideIcon } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, Truck, Scale, PackagePlus, Factory, ChevronRight, Bot, type LucideIcon } from 'lucide-react'
 import { useNavigate } from '../router'
 import { useData } from '../context/DataContext'
 import CustomerCard from '../components/CustomerCard'
 import BalanceBreakdown from '../components/BalanceBreakdown'
 import { customerSummaryAll } from '../lib/customerSummary'
 import { activityStatus } from '../lib/monitoring'
-import { auditState, auditSummary } from '../lib/auditState'
 import { homeData } from '../lib/homeData'
+import { runRobot } from '../lib/robot/rules'
 import { canOpen } from '../menu'
 
 const fmt = (n: any) => Math.round(Number(n || 0)).toLocaleString('ru-RU').replace(/,/g, ' ')
@@ -31,10 +31,8 @@ export default function Dashboard() {
   const [pick, setPick] = useState<number | null>(null)
 
   const h = homeData(data)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const audit = useMemo(() => (isAdmin ? auditSummary(auditState(data)) : { xato: 0 }), [
-    isAdmin, data.salesRows, data.debtRows, data.advanceRows, data.cashRows, data.bankRows, data.clickRows, data.recvRows, data.skladRows,
-  ])
+  const robot = useMemo(() => (isAdmin ? runRobot(data, { hidden: data.appSettings?.robotHidden || {} }) : null), [isAdmin, data])
+  const auditErr = robot ? robot.findings.filter((f: any) => f.code.startsWith('audit-') && f.level === 'xato').length : 0
   const quiet = useMemo(() => {
     const stat = customerSummaryAll(data)
     const days = Number(data.appSettings?.monitorDays) || 14
@@ -60,7 +58,7 @@ export default function Dashboard() {
   const oldSum = h.oldDebtors.reduce((s: number, d: any) => s + d.sum, 0)
   const attention = ([
     canMoney && h.money < 0 && { key: 'minus', text: 'Kassada pul minusga tushgan', sub: "Biror kirim yozilmay qolgan bo'lishi mumkin", btn: "Ko'rish", to: '/gen_info', bad: true },
-    audit.xato > 0 && { key: 'audit', text: `Hisobda ${audit.xato} ta xato topildi`, btn: "Ko'rish", to: '/tekshiruv', bad: true },
+    auditErr > 0 && { key: 'audit', text: `Hisobda ${auditErr} ta xato topildi`, btn: "Ko'rish", to: '/tekshiruv', bad: true },
     data.totalCementBalance <= 0 && data.recvRows.length > 0 && { key: 'nostock', text: 'Omborda sement qolmagan', btn: 'Sement keldi', to: '/recv_tons', bad: true },
     data.totalCementBalance > 0 && h.stock.daysLeft !== null && h.stock.daysLeft <= 5 && { key: 'stock', text: `Sement ${h.stock.daysLeft < 1 ? 'bugun tugaydi' : `${h.stock.daysLeft} kunga yetadi`}`, sub: `Kuniga o'rtacha ${fmtT(h.stock.perDay)} tonna ketyapti`, btn: 'Qoldiqni ko\'rish', to: '/gen_info?tab=cement' },
     h.oldDebtors.length > 0 && { key: 'old', text: `${h.oldDebtors.length} ta mijoz bir oydan beri qarzini to'lamagan`, sub: `Jami ${fmt(oldSum)} so'm`, btn: 'Qarzlar', to: '/debts' },
@@ -140,6 +138,13 @@ export default function Dashboard() {
       <div className="sh-two">
         <section>
           <h2>Diqqat qiling</h2>
+          {robot && robot.findings.length > 0 && (
+            <button className="sh-robot" onClick={() => navigate('/robot')}>
+              <Bot size={24} strokeWidth={1.7} />
+              <div><b>Robot {robot.findings.length} ta narsa topdi</b><small>{robot.xato > 0 ? `${robot.xato} tasi shoshilinch` : "Shoshilinchi yo'q"}</small></div>
+              <ChevronRight size={19} />
+            </button>
+          )}
           {attention.length === 0 ? <p className="sh-ok">Hammasi joyida. Hozir shoshilinch ish yo'q.</p> : attention.map(a => (
             <div key={a.key} className="sh-li">
               <div><b className={a.bad ? 'bad' : ''}>{a.text}</b>{a.sub && <small>{a.sub}</small>}</div>
