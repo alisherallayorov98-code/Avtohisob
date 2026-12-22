@@ -59,7 +59,7 @@ function App() {
   // ALMASHTIRILIB, o'sha yozuvlar hech qanday ogohlantirishsiz yo'qolardi.
   // Endi kirish bloklanadi: yo'qotilgan ma'lumotdan ko'ra kutish yaxshiroq.
   if (!hydrated) {
-    return <ConnectionBlock themeColor={appSettings.themeColor} onLogout={logout} />;
+    return <ConnectionBlock onLogout={logout} />;
   }
 
   return (

@@ -1,147 +1,60 @@
-// ─────────────────────────────────────────────────────────────────────────────
-// Umumiy qidiruv — bitta oynadan butun dastur bo'ylab izlaydi:
-//   mijoz ismi / telefon / manzil, qarz/avans/sotuv izohlari va summalari,
-//   telegram zakazlari, olingan tonna (mashina raqami).
-// Mijoz topilsa — uning to'liq kartochkasi (CustomerCard) ochiladi.
-// ─────────────────────────────────────────────────────────────────────────────
-import { useState, useMemo } from 'react';
+// Umumiy qidiruv (tepada). Mijoz topilsa kartochkasi, mashina topilsa Olingan tonnadagi qatori ochiladi.
+// Mantiq lib/search.js da.
+import { useMemo, useState } from 'react';
 import { useNavigate } from '../router';
 import { useData } from '../context/DataContext';
+import { searchAll } from '../lib/search';
+import { canOpen } from '../menu';
 import CustomerCard from './CustomerCard';
-import { custKey, custRows } from '../lib/customerRef';
 
-const fmt = (n) => Number(n || 0).toLocaleString('ru-RU').replace(/,/g, ' ');
+const fmt  = (n) => Number(n || 0).toLocaleString('ru-RU').replace(/,/g, ' ');
 
 export default function GlobalSearch() {
   const navigate = useNavigate();
-  const {
-    customers, debtRows, advanceRows, salesRows, soldRows, tgOrders, recvRows,
-  } = useData();
+  const data = useData();
+  const { customers, debtRows, advanceRows, salesRows, soldRows, skladRows, tgOrders, recvRows, currentUser } = data;
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState(false);
+  const [card, setCard] = useState(null);
+  const [at, setAt] = useState(0);
 
-  const [q, setQ]         = useState('');
-  const [open, setOpen]   = useState(false);
-  const [card, setCard]   = useState(null); // tanlangan mijoz nomi
+  const res = useMemo(() => (open ? searchAll({ customers, debtRows, advanceRows, salesRows, soldRows, skladRows, tgOrders, recvRows }, q) : null),
+    [open, q, customers, debtRows, advanceRows, salesRows, soldRows, skladRows, tgOrders, recvRows]);
+  const trucks = res && canOpen('/recv_tons', currentUser?.role || '') ? res.trucks : [];
+  const close = () => { setOpen(false); setAt(0); };
+  const rows = res ? [
+    ...res.customers.map(c => ({ key: 'c' + c.name, run: () => { setCard(c.name); close(); }, main: c.name, sub: [c.own ? c.phone : c.why, !c.inBase && "bazada yo'q"].filter(Boolean).join(', '), side: c.debt > 0 ? `${fmt(c.debt)} so'm qarz` : '', bad: true })),
+    ...trucks.map(r => ({ key: 't' + r.id, truck: true, run: () => { navigate(`/recv_tons?focus=${r.id}`); close(); setQ(''); }, main: r.vehicleNo || 'Raqamsiz mashina', sub: [r.source, r.brand].filter(Boolean).join(', '), side: `${r.tons} tonna, ${r.date}` })),
+  ] : [];
+  const cur = Math.min(at, rows.length - 1);
+  const firstTruck = rows.findIndex(r => r.truck);
 
-  const query = q.trim().toLowerCase();
-
-  const results = useMemo(() => {
-    if (query.length < 2) return [];
-    const has = (v) => String(v || '').toLowerCase().includes(query);
-
-    // 1) Barcha mijozlarni yig'ish (mijozlar bazasi + tranzaksiyalardan).
-    // Kalit — normallashtirilgan ism: "Ali aka" va "ali aka " ikki qator bo'lib
-    // chiqmasin. Bazadagi mijoz ustuvor (uning id'si va telefoni bor).
-    const byKey = new Map();
-    customers.forEach(c => byKey.set(custKey(c.name), c));
-    [debtRows, advanceRows, salesRows, soldRows, tgOrders].forEach(arr =>
-      arr.forEach(r => {
-        const k = custKey(r.customer);
-        if (k && !byKey.has(k)) byKey.set(k, { name: String(r.customer).trim() });
-      })
-    );
-
-    const custResults = [];
-    for (const ref of byKey.values()) {
-      const registered = ref.id != null;
-      const name = ref.name;
-      // Nom/telefon/manzil mosmi?
-      let match = has(name) || has(ref.phone) || has(ref.address);
-      // Yoki shu mijozning qarz/avans/sotuv izohi yoki summasi mosmi?
-      if (!match) {
-        match =
-          custRows(debtRows, ref).some(r => has(r.note) || has(r.amount)) ||
-          custRows(advanceRows, ref).some(r => has(r.note) || has(r.amount)) ||
-          custRows([...salesRows, ...soldRows], ref).some(r => has(r.note) || has(r.tons) || has(r.pricePerTon)) ||
-          custRows(tgOrders, ref).some(o => has(o.note) || has(o.tons));
-      }
-      if (match) {
-        const qoldiqQarz = custRows(debtRows, ref)
-          .reduce((s, r) => s + Math.max(0, Number(r.amount || 0) - Number(r.paid || 0)), 0);
-        custResults.push({ name, phone: ref.phone, qoldiqQarz, registered });
-      }
-    }
-    custResults.sort((a, b) => b.qoldiqQarz - a.qoldiqQarz);
-
-    // 2) Olingan tonna — mashina raqami / zavod bo'yicha
-    const recvResults = recvRows
-      .filter(r => has(r.vehicleNo) || has(r.source) || has(r.brand))
-      .slice(0, 5)
-      .map(r => ({ vehicleNo: r.vehicleNo, source: r.source, brand: r.brand, tons: r.tons, date: r.date }));
-
-    return { custResults: custResults.slice(0, 12), recvResults };
-  }, [query, customers, debtRows, advanceRows, salesRows, soldRows, tgOrders, recvRows]);
-
-  const hasResults = results.custResults?.length || results.recvResults?.length;
+  const onKey = (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setAt(Math.min(cur + 1, rows.length - 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setAt(Math.max(cur - 1, 0)); }
+    else if (e.key === 'Enter' && rows[cur]) { rows[cur].run(); e.currentTarget.blur(); }
+    else if (e.key === 'Escape') close();
+  };
 
   return (
-    <div style={{ position: 'relative' }}>
-      <input
-        value={q}
-        onChange={e => { setQ(e.target.value); setOpen(true); }}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 200)}
-        placeholder="🔍 Qidiruv: mijoz, telefon, mashina, summa..."
-        style={{ width: 320, padding: '7px 12px', fontSize: 13, border: 'none', borderRadius: 16, outline: 'none', fontFamily: 'inherit' }}
-      />
-
-      {open && query.length >= 2 && (
-        <div style={{
-          position: 'absolute', top: 38, left: 0, width: 420, maxHeight: 420, overflowY: 'auto',
-          background: '#fff', borderRadius: 6, boxShadow: '0 6px 24px rgba(0,0,0,0.25)', zIndex: 900, color: '#000',
-        }}>
-          {!hasResults && (
-            <div style={{ padding: 14, color: '#888', fontSize: 13, fontFamily: 'inherit' }}>Hech narsa topilmadi.</div>
-          )}
-
-          {results.custResults?.length > 0 && (
-            <div>
-              <Group>Mijozlar</Group>
-              {results.custResults.map(c => (
-                <button
-                  key={c.name}
-                  onMouseDown={() => { setCard(c.name); setOpen(false); }}
-                  style={rowStyle}
-                >
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span style={{ fontWeight: 'bold' }}>👤 {c.name}</span>
-                    {!c.registered && <span style={{ fontSize: 10, color: '#999', border: '1px solid #ddd', borderRadius: 3, padding: '0 4px' }}>bazada yo'q</span>}
-                    {c.phone && <span style={{ fontSize: 11, color: '#888' }}>📞 {c.phone}</span>}
-                  </span>
-                  {c.qoldiqQarz > 0 && <span style={{ fontSize: 12, color: '#dc2626', fontWeight: 'bold', fontFamily: 'monospace' }}>{fmt(c.qoldiqQarz)} so'm qarz</span>}
-                </button>
-              ))}
+    <div className="gs">
+      <input type="search" value={q} placeholder="Mijoz, telefon, mashina yoki summa" aria-label="Qidirish" autoComplete="off"
+        onChange={e => { setQ(e.target.value); setOpen(true); setAt(0); }} onFocus={() => setOpen(true)} onBlur={close} onKeyDown={onKey} />
+      {res && (
+        <div className="gs-l" onMouseDown={e => e.preventDefault()}>
+          {!rows.length && <p>Hech narsa topilmadi. Ismning bir qismini yoki telefonning oxirgi raqamlarini yozib ko'ring.</p>}
+          {rows.map((r, i) => (
+            <div key={r.key}>
+              {i === 0 && !r.truck && <h4>Mijozlar</h4>}
+              {i === firstTruck && <>{res.more > 0 && <p>Yana {res.more} ta mijoz bor. Aniqroq yozing.</p>}<h4>Zavoddan kelgan mashinalar</h4></>}
+              <button type="button" className={i === cur ? 'on' : ''} onClick={r.run}><span><b>{r.main}</b>{r.sub && <small>{r.sub}</small>}</span>{r.side && <em className={r.bad ? 'bad' : ''}>{r.side}</em>}</button>
             </div>
-          )}
-
-          {results.recvResults?.length > 0 && (
-            <div>
-              <Group>Olingan tonna (mashinalar)</Group>
-              {results.recvResults.map((r, i) => (
-                <button
-                  key={i}
-                  onMouseDown={() => { navigate('/recv_tons'); setOpen(false); setQ(''); }}
-                  style={rowStyle}
-                >
-                  <span><span style={{ fontWeight: 'bold' }}>🚛 {r.vehicleNo || '—'}</span> <span style={{ fontSize: 11, color: '#888' }}>{r.source} {r.brand}</span></span>
-                  <span style={{ fontSize: 12, color: '#555', fontFamily: 'monospace' }}>{r.tons} tn · {r.date}</span>
-                </button>
-              ))}
-            </div>
-          )}
+          ))}
+          {firstTruck < 0 && res.more > 0 && <p>Yana {res.more} ta mijoz bor. Aniqroq yozing.</p>}
+          {firstTruck >= 0 && res.moreTrucks > 0 && <p>Yana {res.moreTrucks} ta mashina bor. Aniqroq yozing.</p>}
         </div>
       )}
-
       {card && <CustomerCard name={card} onClose={() => setCard(null)} />}
     </div>
   );
-}
-
-const rowStyle = {
-  display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10,
-  width: '100%', textAlign: 'left', padding: '8px 12px', border: 'none', borderBottom: '1px solid #f1f5f9',
-  background: '#fff', cursor: 'pointer', fontSize: 13, fontFamily: 'inherit',
-};
-
-function Group({ children }) {
-  return <div style={{ padding: '6px 12px', fontSize: 11, fontWeight: 'bold', color: '#90a4ae', background: '#fafafa', textTransform: 'uppercase' }}>{children}</div>;
 }

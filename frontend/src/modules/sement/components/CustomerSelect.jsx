@@ -1,252 +1,57 @@
-/**
- * CustomerSelect — qayta ishlatiladigan mijoz autocomplete komponenti
- *
- * Props:
- *   value      : string           — joriy matn qiymati
- *   onChange   : (name) => void   — qiymat o'zgarganda
- *   placeholder: string
- *   style      : object           — input uchun qo'shimcha stil
- *   width      : number | string  — input kengligi (default 160)
- *   required   : bool
- *   accentColor: string           — highlight rangi (default '#283593')
- */
-
+// Mijozni yozib tanlash (haydovchi va xodim ham topiladi). Bazada yo'q nomni shu yerdan qo'shsa bo'ladi.
 import { useState } from 'react';
 import Modal from './Modal';
+import Pick from './Pick';
 import { useData } from '../context/DataContext';
-import { sameName } from '../lib/customerRef';
+import { nameKey, sameName } from '../lib/customerRef';
 
-export default function CustomerSelect({
-  value = '',
-  onChange,
-  placeholder = 'Mijoz',
-  style = {},
-  width = 160,
-  required = false,
-  accentColor = '#283593',
-  inputId,
-}) {
+const fmt = (n) => Number(n || 0).toLocaleString('ru-RU').replace(/,/g, ' ');
+
+export default function CustomerSelect({ value = '', onChange, placeholder = 'Mijoz', style, width = 160, required = false, inputId }) {
   const { customers, addCustomer, drivers = [], workers = [], advanceBalanceOf } = useData();
+  const [form, setForm] = useState(null); // yangi mijoz oynasi
+  const q = nameKey(value), phone = value.replace(/[\s+()-]/g, '');
+  const has = (...v) => v.some(x => nameKey(x).includes(q)) || (/^\d{3,}$/.test(phone) && v.some(x => String(x || '').replace(/[\s+()-]/g, '').includes(phone)));
+  const items = q.length < 2 ? [] : [
+    ...customers.filter(c => has(c.name, c.phone)).slice(0, 8).map(c => {
+      // Avansi ko'rinib turadi: bo'lmasa xodim avansi bor mijozga naqd yoki qarzga yozib yuboradi
+      const adv = advanceBalanceOf ? advanceBalanceOf(c.name) : 0;
+      return { key: 'c' + c.id, name: c.name, sub: c.phone || '', tag: adv > 0 ? `avansi ${fmt(adv)}` : '' };
+    }),
+    ...drivers.filter(d => has(d.name, d.carNumber, d.vehicleNo, d.phone)).slice(0, 4).map(d => ({ key: 'd' + d.id, name: d.name, sub: `haydovchi ${d.carNumber || d.vehicleNo || ''}`.trim() })),
+    ...workers.filter(w => has(w.name, w.phone)).slice(0, 4).map(w => ({ key: 'w' + w.id, name: w.name, sub: 'xodim' })),
+  ];
+  const isNew = q.length >= 2 && ![...customers, ...drivers, ...workers].some(x => sameName(x.name, value));
 
-  const [open,    setOpen]    = useState(false);
-  const [modal,   setModal]   = useState(false);
-  const [newCust, setNewCust] = useState({ name: '', phone: '', address: '', note: '' });
-
-  // ── Suggestion hisoblash ─────────────────────────────────────────────────
-  const query = value.trim();
-
-  const allEntries = query.length >= 2 ? [
-    ...customers.filter(c =>
-      c.name.toLowerCase().includes(query.toLowerCase()) ||
-      (c.phone || '').includes(query)
-    // Avans qoldig'i ro'yxatda ko'rinadi: xodim 400+ mijozning avansini yoddan
-    // bilmaydi va avansi bor mijozga jimgina naqd/nasiya yozib yuborardi.
-    ).slice(0, 8).map(c => ({
-      key: 'c' + c.id, name: c.name, sub: c.phone || '',
-      badge: '👤', badgeColor: '#0b5cad',
-      advance: advanceBalanceOf ? advanceBalanceOf(c.name) : 0,
-    })),
-
-    ...drivers.filter(d =>
-      d.name.toLowerCase().includes(query.toLowerCase()) ||
-      (d.carNumber || '').toLowerCase().includes(query.toLowerCase()) ||
-      (d.phone || '').includes(query)
-    ).slice(0, 4).map(d => ({ key: 'd' + d.id, name: d.name, sub: d.carNumber || d.phone || '', badge: '🚚', badgeColor: '#4e342e' })),
-
-    ...workers.filter(w =>
-      w.name.toLowerCase().includes(query.toLowerCase()) ||
-      (w.phone || '').includes(query)
-    ).slice(0, 4).map(w => ({ key: 'w' + w.id, name: w.name, sub: w.role || w.phone || '', badge: '👷', badgeColor: '#d97706' })),
-  ] : [];
-
-  const suggestions = allEntries;
-
-  // Yozilgan nom bazada bormi?
-  const allNames = [...customers, ...drivers, ...workers];
-  const exactMatch = allNames.some(x => sameName(x.name, query));
-  const isNewName  = query.length >= 2 && !exactMatch;
-
-  const highlight = (text, q) => {
-    if (!q || q.length < 2) return text;
-    const idx = text.toLowerCase().indexOf(q.toLowerCase());
-    if (idx === -1) return text;
-    return (
-      <>
-        {text.slice(0, idx)}
-        <mark style={{ background: '#fff176', padding: 0 }}>{text.slice(idx, idx + q.length)}</mark>
-        {text.slice(idx + q.length)}
-      </>
-    );
-  };
-
-  const select = (name) => {
-    onChange(name);
-    setOpen(false);
-  };
-
-  const handleNewCust = (e) => {
+  const save = (e) => {
     e.preventDefault();
     e.stopPropagation(); // oyna tashqi forma ichida: usiz tashqi forma (sotuv, kirim) ham yuborilib ketadi
-    if (!newCust.name) return;
-    // Faqat "+998" qolgan bo'lsa (raqam kiritilmagan) — bo'sh deb saqlaymiz
-    const phone = newCust.phone.trim() === '+998' ? '' : newCust.phone.trim();
-    // addCustomer bir xil nomli mijoz bo'lsa YANGI yaratmaydi, mavjudini
-    // qaytaradi. Uni tanlab davom etamiz — ilgari bu yerda dublikat paydo
-    // bo'lishi mumkin edi va nom bo'yicha bog'lanish buzilardi.
-    const c = addCustomer({ ...newCust, phone });
+    if (!form.name.trim()) return;
+    // Bir xil nomli mijoz bo'lsa addCustomer yangisini ochmaydi, borini qaytaradi
+    const c = addCustomer({ ...form, phone: form.phone.trim() === '+998' ? '' : form.phone.trim() });
     if (!c) return;
-    if (c.name !== newCust.name.trim()) {
-      alert(`"${newCust.name.trim()}" bazada "${c.name}" nomi bilan bor — o'sha tanlandi.`);
-    }
+    if (c.name !== form.name.trim()) alert(`"${form.name.trim()}" bazada "${c.name}" nomi bilan bor. O'sha tanlandi.`);
     onChange(c.name);
-    setNewCust({ name: '', phone: '+998 ', address: '', note: '' });
-    setModal(false);
+    setForm(null);
   };
-
-  const openModal = () => {
-    // Telefon avtomatik +998 bilan boshlanadi (har savdoda vaqt tejaydi).
-    // Boshqa davlat raqami uchun foydalanuvchi +998 ni o'chirib tashlashi mumkin.
-    setNewCust({ name: value, phone: '+998 ', address: '', note: '' });
-    setOpen(false);
-    setModal(true);
-  };
-
-  const inputStyle = {
-    padding: '3px 6px',
-    fontFamily: 'inherit',
-    fontSize: 12,
-    border: '2px inset #ffffff',
-    width,
-    ...style,
-  };
+  const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }));
 
   return (
     <>
-      {/* ── Input + "+" tugmasi ────────────────────────────────────────────── */}
-      <div className="cs" style={{ display: 'flex', alignItems: 'center', gap: 2, position: 'relative' }}>
-        <div className="cs-i" style={{ position: 'relative' }}>
-          <input
-            id={inputId}
-            value={value}
-            onChange={e => { onChange(e.target.value); setOpen(true); }}
-            onFocus={() => setOpen(true)}
-            onBlur={() => setTimeout(() => setOpen(false), 200)}
-            placeholder={placeholder}
-            style={inputStyle}
-            required={required}
-            autoComplete="off"
-          />
-
-          {/* ── Dropdown ──────────────────────────────────────────────────── */}
-          {open && (
-            <div className="cs-l" style={{
-              position: 'absolute', top: '100%', left: 0, zIndex: 500,
-              background: '#fff', border: '1px solid #aaa',
-              borderRadius: 3, minWidth: 230,
-              maxHeight: 200, overflowY: 'auto',
-              boxShadow: '0 4px 12px rgba(0,0,0,0.2)',
-            }}>
-              {/* Qidiruv natijalari */}
-              {suggestions.length > 0 ? (
-                suggestions.map(entry => (
-                  <div
-                    key={entry.key}
-                    onMouseDown={() => select(entry.name)}
-                    style={{
-                      padding: '5px 10px', cursor: 'pointer',
-                      borderBottom: '1px solid #f1f5f9',
-                      display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                    }}
-                    onMouseEnter={e => e.currentTarget.style.background = '#f5f5f5'}
-                    onMouseLeave={e => e.currentTarget.style.background = '#fff'}
-                  >
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                      <span style={{ fontSize: 14 }}>{entry.badge}</span>
-                      <b style={{ color: entry.badgeColor, fontSize: 13 }}>
-                        {highlight(entry.name, query)}
-                      </b>
-                    </span>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 6, marginLeft: 8, whiteSpace: 'nowrap' }}>
-                      {entry.advance > 0 && (
-                        <span title="Ishlatilmagan avans" style={{
-                          background: '#e0f7fa', color: '#00838f', border: '1px solid #4dd0e1',
-                          borderRadius: 10, padding: '1px 7px', fontSize: 10, fontWeight: 'bold',
-                        }}>
-                          🅰️ {Number(entry.advance).toLocaleString('ru-RU').replace(/,/g, ' ')}
-                        </span>
-                      )}
-                      {entry.sub && <span style={{ color: '#888', fontSize: 10 }}>{entry.sub}</span>}
-                    </span>
-                  </div>
-                ))
-              ) : (
-                <div style={{ padding: '8px 10px', color: '#aaa', fontSize: 12, fontStyle: 'italic' }}>
-                  {query.length < 2 ? 'Izlash uchun kamida 2 ta harf yozing…' : 'Topilmadi'}
-                </div>
-              )}
-
-              {/* Divider + yangi qo'shish (yozilgan nom bilan) */}
-              <div
-                onMouseDown={openModal}
-                style={{
-                  padding: '6px 10px', cursor: 'pointer',
-                  background: '#e8eaf6', borderTop: '1px solid #c5cae9',
-                  color: accentColor, fontWeight: 'bold', fontSize: 12,
-                  display: 'flex', alignItems: 'center', gap: 6,
-                }}
-                onMouseEnter={e => e.currentTarget.style.background = '#c5cae9'}
-                onMouseLeave={e => e.currentTarget.style.background = '#e8eaf6'}
-              >
-                <span style={{ fontSize: 16 }}>+</span>
-                {isNewName ? <>"{query}" ni yangi mijoz sifatida saqlash</> : "Yangi mijoz qo'shish"}
-              </div>
-            </div>
-          )}
-
-          {/* ── Inline saqlash tugmasi (yangi nom yozilganda pastdan chiqadi) ── */}
-          {isNewName && !open && (
-            <button
-              type="button"
-              onClick={openModal}
-              style={{
-                position: 'absolute', top: '100%', left: 0, marginTop: 2, zIndex: 400,
-                padding: '4px 10px', fontSize: 12, fontWeight: 'bold', cursor: 'pointer',
-                background: '#e8f5e9', color: '#166534', border: '1px solid #15803d',
-                borderRadius: 4, whiteSpace: 'nowrap',
-              }}
-            >
-              💾 "{query}" ni saqlash
-            </button>
-          )}
-        </div>
-
-        {/* ── "+" tugmasi (tashqaridagi) ──────────────────────────────────── */}
-        <button
-          type="button"
-          title="Yangi mijoz qo'shish"
-          aria-label="Yangi mijoz qo'shish"
-          className="cs-b"
-          onClick={openModal}
-          style={{
-            padding: '3px 7px', fontSize: 14, fontWeight: 'bold',
-            background: accentColor, color: '#fff',
-            border: 'none', cursor: 'pointer', borderRadius: 2,
-            lineHeight: 1,
-          }}
-        >+</button>
-      </div>
-
-      {/* ── Yangi mijoz modali (Portal orqali — forma ichma-ich bo'lmasligi uchun) ── */}
-      {modal && (
-        <Modal title="Yangi mijoz" onClose={() => setModal(false)}>
-          <form onSubmit={handleNewCust}>
+      <Pick value={value} onChange={onChange} items={items} placeholder={placeholder} required={required} width={width} style={style} inputId={inputId}
+        hint={q.length < 2 ? 'Ismning 2 ta harfini yozing.' : "Bunday mijoz yo'q."} isNew={isNew}
+        addLabel={isNew ? `"${value.trim()}" ni yangi mijoz qilib qo'shish` : "Yangi mijoz qo'shish"} saveLabel={`"${value.trim()}" ni saqlash`}
+        onAdd={() => setForm({ name: isNew ? value.trim() : '', phone: '+998 ', address: '', note: '' })} />
+      {form && (
+        <Modal title="Yangi mijoz" onClose={() => setForm(null)}>
+          <form onSubmit={save}>
             <div className="ld-p">
-              <label className="c">Ismi<input value={newCust.name} onChange={e => setNewCust({ ...newCust, name: e.target.value })} required autoFocus /></label>
-              <label>Telefon<input value={newCust.phone} inputMode="tel" onChange={e => setNewCust({ ...newCust, phone: e.target.value })} /></label>
-              <label className="c">Manzil<input value={newCust.address} onChange={e => setNewCust({ ...newCust, address: e.target.value })} /></label>
-              <label className="c">Izoh<input value={newCust.note} onChange={e => setNewCust({ ...newCust, note: e.target.value })} /></label>
+              <label className="c">Ismi<input value={form.name} onChange={set('name')} required autoFocus /></label>
+              <label>Telefon<input value={form.phone} inputMode="tel" onChange={set('phone')} /></label>
+              <label className="c">Manzil<input value={form.address} onChange={set('address')} /></label>
+              <label className="c">Izoh<input value={form.note} onChange={set('note')} /></label>
             </div>
-            <div className="pg-go"><button type="submit" className="btn">Saqlash</button><button type="button" className="btn q" onClick={() => setModal(false)}>Bekor qilish</button></div>
+            <div className="pg-go"><button type="submit" className="btn">Saqlash</button><button type="button" className="btn q" onClick={() => setForm(null)}>Bekor qilish</button></div>
           </form>
         </Modal>
       )}
