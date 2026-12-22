@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useData } from '../context/DataContext';
 import { canOpen } from '../menu';
+import { useLocation } from '../router';
 import { findCust } from '../lib/customerRef';
 import { COLORS, mapCustomers, radiusOf, toneOf } from '../lib/mapView';
 import CustomerCard from '../components/CustomerCard';
@@ -115,6 +116,12 @@ export default function MapPage() {
   }, [L, form?.at]);
 
   const openForm = (name = '') => { setForm({ name, at: null }); top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  // ?mijoz=<id>: kartochkadagi "Joyini belgilash" shu mijoz tanlangan holda ochadi (key — xaritaning o'zida qayta bosilsa ham)
+  const loc = useLocation();
+  useEffect(() => {
+    const id = new URLSearchParams(loc.search).get('mijoz'), c = id && customers.find(x => String(x.id) === id);
+    if (c) openForm(c.name);
+  }, [loc.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const here = () => {
     if (!navigator.geolocation) { alert('Bu telefon yoki kompyuter turgan joyini ayta olmaydi. Xaritadan bosing.'); return; }
     navigator.geolocation.getCurrentPosition(

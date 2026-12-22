@@ -475,6 +475,7 @@ button.sh-go:last-child:not(.sh-li *) { margin-top:12px; }
 .sm-modal .ak p { text-align:center; color:var(--ink); }
 .ak table { width:100%; border-collapse:collapse; font-size:13px; }
 .ak th, .ak td { border:1px solid #c9ccce; padding:6px 8px; text-align:left; }
+.ak h3 { font-size:15px; font-weight:600; margin:20px 0 8px; }
 .ak .n { text-align:right; white-space:nowrap; }
 .ak tfoot td { font-weight:600; }
 .ak .sign { display:flex; justify-content:space-between; margin-top:28px; }

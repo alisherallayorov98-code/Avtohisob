@@ -4,6 +4,7 @@
 //   exportToExcel({ filename, sheetName, columns, rows, title })
 // Ustun kengligi avtomatik, sarlavha qatori (ixtiyoriy) qalin emas — oddiy klassik.
 // ─────────────────────────────────────────────────────────────────────────────
+import { aktView } from './aktView.js';
 import * as XLSX from 'xlsx';
 import { ticketOf } from './saleTicket.js';
 
@@ -65,14 +66,13 @@ export function exportAktSverka(customerName, { sales, debts, advs = [], summary
 
   // Qoldiq QAYSI SANADAN boshlanganini ko'rsatamiz — mijozga akt
   // yuborilganda "bu qaysi kundagi qarz?" degan savol chiqmasligi uchun.
-  const debtsSorted = [...(debts || [])].sort((a, b) => (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0));
-  const oldestUnpaid = debtsSorted.find(r => Math.max(0, Number(r.amount || 0) - Number(r.paid || 0)) > 0);
+  const since = aktView({ sales, debts, advs }).since;
 
   // 1-varaq: Umumiy ma'lumot
   const infoAoa = [
     [`AKT-SVERKA: ${customerName}`],
     [`Tuzilgan sana: ${new Date().toLocaleDateString('ru-RU')}`],
-    ...(oldestUnpaid?.date ? [[`Qoldiq qarz ${oldestUnpaid.date} sanasidan boshlab hisoblangan`]] : []),
+    ...(since ? [[`Qoldiq qarz ${since} sanasidan boshlab hisoblangan`]] : []),
     [],
     ['Ko\'rsatkich', 'Qiymat'],
     ['Jami xarid (so\'m)', summary.totalXarid],
