@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Routes, Route } from './router';
 import { useData } from './context/DataContext';
 import { useAutoArchive } from './hooks/useAutoArchive';
+import StockCount from './pages/StockCount';
 import ConnectionBlock from './components/ConnectionBlock';
 
 // Pages
@@ -81,6 +82,7 @@ function App() {
                   amalga oshiriladi — alohida ro'yxat ortiqcha edi. */}
               <Route path="/recv_tons"      element={<RecvTons       lang={lang} />} />
               <Route path="/egasiz"         element={<Loads />} />
+              <Route path="/sanash"         element={<StockCount />} />
               <Route path="/supplier_debts" element={<SupplierDebts />} />
               <Route path="/birja"          element={<Birja />} />
               <Route path="/debts"          element={<Debts          lang={lang} />} />

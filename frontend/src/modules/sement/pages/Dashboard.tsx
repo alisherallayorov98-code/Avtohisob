@@ -12,6 +12,7 @@ import { activityStatus } from '../lib/monitoring'
 import { homeData } from '../lib/homeData'
 import { runRobot } from '../lib/robot/rules'
 import { openLoads } from '../lib/loadControl'
+import { openCounts } from '../lib/stockCount'
 import { canOpen } from '../menu'
 
 const fmt = (n: any) => Math.round(Number(n || 0)).toLocaleString('ru-RU').replace(/,/g, ' ')
@@ -35,6 +36,7 @@ export default function Dashboard() {
   const robot = useMemo(() => (isAdmin ? runRobot(data, { hidden: data.appSettings?.robotHidden || {} }) : null), [isAdmin, data])
   const auditErr = robot ? robot.findings.filter((f: any) => f.code.startsWith('audit-') && f.level === 'xato').length : 0
   // eslint-disable-next-line react-hooks/exhaustive-deps
+  const counts: any[] = openCounts(data, data.whOf)
   const lost: any[] = useMemo(() => openLoads(data), [data.recvRows, data.salesRows, data.soldRows, data.skladRows, data.cementOpening])
   const lostLate = lost.filter(x => x.days >= 1).length
   const quiet = useMemo(() => {
@@ -63,6 +65,7 @@ export default function Dashboard() {
   const attention = ([
     canMoney && h.money < 0 && { key: 'minus', text: 'Kassada pul minusga tushgan', sub: "Biror kirim yozilmay qolgan bo'lishi mumkin", btn: "Ko'rish", to: '/gen_info', bad: true },
     lost.length > 0 && { key: 'lost', text: `${lost.length} ta yuk hech kimga yozilmagan`, sub: `Jami ${fmtT(lost.reduce((s, x) => s + x.left, 0))} tonna${lostLate ? `, ${lostLate} tasi kechikkan` : ', bugun kelgan'}`, btn: 'Yozish', to: '/egasiz', bad: lostLate > 0 },
+    isAdmin && counts.length > 0 && { key: 'count', text: `Sanashda sement ${counts.every(x => x.diff < 0) ? 'kam' : counts.every(x => x.diff > 0) ? 'ortiq' : "to'g'ri kelmay"} chiqdi`, sub: counts.map(x => `${x.row.name}: ${fmtT(Math.abs(x.diff))} tonna ${x.diff < 0 ? 'kam' : 'ortiq'}`).join(', '), btn: "Ko'rish", to: '/sanash', bad: counts.some(x => x.diff < 0) },
     auditErr > 0 && { key: 'audit', text: `Hisobda ${auditErr} ta xato topildi`, btn: "Ko'rish", to: '/tekshiruv', bad: true },
     data.totalCementBalance <= 0 && data.recvRows.length > 0 && { key: 'nostock', text: 'Omborda sement qolmagan', btn: 'Sement keldi', to: '/recv_tons', bad: true },
     data.totalCementBalance > 0 && h.stock.daysLeft !== null && h.stock.daysLeft <= 5 && { key: 'stock', text: `Sement ${h.stock.daysLeft < 1 ? 'bugun tugaydi' : `${h.stock.daysLeft} kunga yetadi`}`, sub: `Kuniga o'rtacha ${fmtT(h.stock.perDay)} tonna ketyapti`, btn: 'Qoldiqni ko\'rish', to: '/gen_info?tab=cement' },

@@ -85,3 +85,27 @@ describe('computePut', () => {
     expect(r.next.cash_rows).toEqual([])
   })
 })
+
+describe('ombor sanash va yangi bo\'limlar', () => {
+  const old = () => ({ workers: [], cash_rows: [], count_rows: [{ id: 1, actual: 5, book: 7, fixTons: null }, { id: 2, actual: 9, book: 7, fixTons: 2 }] })
+  test("eski versiyadagi client bo'limni yubormasa, yozuvlar yo'qolmaydi", async () => {
+    const r: any = await computePut(base({ oldState: old(), body: { workers: [], cash_rows: [{ id: 3 }] } }))
+    expect(r.next.count_rows).toHaveLength(2)
+    expect(r.next.cash_rows).toHaveLength(1)
+  })
+  test("omborchi: yangisini qo'shadi, eskisini o'zgartirolmaydi, o'chirolmaydi, to'g'rilay olmaydi", async () => {
+    const r: any = await computePut(base({
+      role: 'omborchi', oldState: old(),
+      body: { __deleted: [{ key: 'count_rows', id: 2 }], count_rows: [{ id: 1, actual: 7, book: 7, fixTons: -2 }, { id: 5, actual: 3, book: 4, fixTons: -1 }] },
+    }))
+    expect(r.next.count_rows.map((x: any) => [x.id, x.actual, x.fixTons])).toEqual([[1, 5, null], [2, 9, 2], [5, 3, null]])
+    expect(r.next.__deleted).toBeUndefined()
+  })
+  test("admin to'g'rilaydi va jurnalga tushadi", async () => {
+    const o = old(), r: any = await computePut(base({ oldState: o, body: { workers: [], count_rows: [{ id: 1, actual: 5, book: 7, fixTons: -2 }] } }))
+    expect(r.next.count_rows).toHaveLength(1)
+    const log = diffState(o, r.next, { name: 'Admin', role: 'admin' }).filter(e => e.coll === 'count_rows')
+    expect(log.map(e => e.action).sort()).toEqual(['delete', 'update'])
+    expect(log.find(e => e.action === 'update')!.changes[0].field).toBe('fixTons')
+  })
+})

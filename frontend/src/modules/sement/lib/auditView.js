@@ -1,6 +1,6 @@
 // "Kim nima qildi" jurnalini oddiy so'zga aylantirish (sof).
 const DID = { create: "Qo'shdi", update: "O'zgartirdi", delete: "O'chirdi" };
-const FIELD = { amount: 'Summa', date: 'Sana', tons: 'Tonna', pricePerTon: 'Narx', paid: "To'langan", role: 'Lavozim', password: 'Parol', status: 'Holat', customer: 'Mijoz', desc: 'Izoh' };
+const FIELD = { amount: 'Summa', date: 'Sana', tons: 'Tonna', pricePerTon: 'Narx', paid: "To'langan", role: 'Lavozim', password: 'Parol', status: 'Holat', customer: 'Mijoz', desc: 'Izoh', fixTons: "Qoldiqni to'g'rilash, tonna", actual: 'Sanalgani' };
 const ROLE = { admin: 'rahbar', kassir: 'kassir', sotuvchi: 'sotuvchi', omborchi: 'omborchi' };
 const MONEY = ['amount', 'pricePerTon', 'paid'];
 

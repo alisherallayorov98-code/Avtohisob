@@ -1,5 +1,6 @@
 import { forgetPasswords } from '../lib/password';
 import { createContext, useContext, useState, useEffect, useRef } from 'react';
+import { fixSum, kgPlace } from '../lib/stockCount';
 import { api } from '../api';
 import { sameCust, custRows, custFields, findCust, custKey, sameName, uniqueNames } from '../lib/customerRef';
 import { ticketKey } from '../lib/birjaRecon';
@@ -1301,7 +1302,13 @@ export function DataProvider({ children }) {
     const skladTons = (_skladKgByRecvId[r.id] || 0) / 1000;
     return s + Math.max(0, Number(r.tons || 0) - skladTons);
   }, 0);
-  const totalCementBalance = Number(cementOpening.tons) + _ulgurjiRecvTons - totalSoldTons - totalSalesTons;
+  // ── Ombor sanash ──────────────────────────────────────────────────────────
+  // Sanashning o'zi qoldiqni O'ZGARTIRMAYDI. Rahbar "Qoldiqni to'g'rilash"ni bossa,
+  // farq `fixTons` bo'lib yoziladi va qoldiqqa qo'shiladi (lib/stockCount.js).
+  const [countRows, setCountRows] = useState(() => load('count_rows', []));
+  useEffect(() => save('count_rows', countRows), [countRows]);
+  const cementFixTons = fixSum(countRows, p => String(p).startsWith('wh:'));
+  const totalCementBalance = Number(cementOpening.tons) + _ulgurjiRecvTons - totalSoldTons - totalSalesTons + cementFixTons;
 
   const addSkladKirim = (recvRowId, kg, desc, cementType) => {
     const kgN = Number(kg) || 0;
@@ -1368,7 +1375,7 @@ export function DataProvider({ children }) {
     return row;
   };
 
-  const totalSkladKg = skladRows.reduce((s, r) => s + Number(r.kg || 0), 0);
+  const totalSkladKg = skladRows.reduce((s, r) => s + Number(r.kg || 0), 0) + fixSum(countRows, p => String(p).startsWith('kg:')) * 1000;
 
   // Sklad sotuvini tahrirlash. Tahrir oynasi mijozni almashtirishga ruxsat
   // beradi — bog'langan qarz va kassa yozuvi ham o'sha mijozga o'tishi kerak,
@@ -1412,7 +1419,7 @@ export function DataProvider({ children }) {
   const skladKgByType = Object.fromEntries(
     cementTypes.map(type => [
       type,
-      (skladRows || []).filter(r => r.cementType === type).reduce((s, r) => s + Number(r.kg || 0), 0)
+      (skladRows || []).filter(r => r.cementType === type).reduce((s, r) => s + Number(r.kg || 0), 0) + fixSum(countRows, p => p === kgPlace(type)) * 1000
     ])
   );
   // Turi ko'rsatilmagan yozuvlar hech qaysi turga tushmaydi — natijada turlar
@@ -1433,9 +1440,31 @@ export function DataProvider({ children }) {
     const sales = salesRows.filter(r => whOf(r) === w.id).reduce((s, r) => s + Number(r.tons || 0), 0);
     const sold  = soldRows.filter(r => whOf(r) === w.id).reduce((s, r) => s + Number(r.tons || 0), 0);
     const opening = w.id === defaultWhId ? Number(cementOpening.tons || 0) : 0;
-    return { id: w.id, name: w.name, opening, recv, out: sales + sold, balance: opening + recv - sales - sold };
+    // O'chirilgan ombordagi to'g'rilash ham yozuvlar kabi standart omborga o'tadi
+    const fix = fixSum(countRows, p => String(p).startsWith('wh:') && whOf({ warehouseId: p.slice(3) }) === w.id);
+    return { id: w.id, name: w.name, opening, recv, fix, out: sales + sold, balance: opening + recv - sales - sold + fix };
   });
   const cementBalanceOf = (whId) => (cementByWarehouse.find(w => w.id === whId) || {}).balance ?? 0;
+
+  // Dasturdagi qoldiq shu paytda yozib qo'yiladi: keyingi savdolar farqni o'zgartirmasin
+  const addCountRow = ({ place, name, actual, note = '' }) => {
+    const n = Number(actual);
+    if (!(n >= 0) || !isFinite(n)) return null;
+    const isWh = String(place).startsWith('wh:'), key = String(place).slice(3);
+    const book = isWh ? cementBalanceOf(key) : Number(skladKgByType[key] || 0) / 1000;
+    const ts = uid();
+    const row = {
+      id: ts, createdAt: ts, date: new Date().toLocaleDateString('ru-RU'), worker: currentWorker, place, name,
+      book: Math.round(book * 1000) / 1000, actual: Math.round(n * 1000) / 1000, note,
+      pend: isWh ? recvRows.filter(r => r.pending && whOf(r) === key).map(r => r.id) : [], fixTons: null,
+    };
+    setCountRows(p => [...p, row]);
+    return row;
+  };
+  // Faqat rahbar (server ham tekshiradi). tons = null — to'g'rilash bekor
+  const fixCountRow = (id, tons) => setCountRows(p => p.map(r => (r.id === id
+    ? { ...r, fixTons: tons, fixAt: tons == null ? null : Date.now(), fixBy: tons == null ? '' : currentWorker } : r)));
+  const deleteCountRow = (id) => setCountRows(p => p.filter(r => r.id !== id));
 
   const [bankIncomeRows, setBankIncomeRows] = useState(() => load('bank_income_rows', []));
   useEffect(() => save('bank_income_rows', bankIncomeRows), [bankIncomeRows]);
@@ -2098,6 +2127,7 @@ export function DataProvider({ children }) {
     tickets:            setTickets,
     birja_rows:         setBirjaRows,
     birja_closed:       setBirjaClosed,
+    count_rows:         setCountRows,
   };
 
   // Holatning joriy "suratini" yig'ish (serverga shu jo'natiladi)
@@ -2139,6 +2169,7 @@ export function DataProvider({ children }) {
     tickets:            tickets,
     birja_rows:         birjaRows,
     birja_closed:       birjaClosed,
+    count_rows:         countRows,
   };
 
   // Holatdagi har bir qatorli bo'lim uchun id to'plami
@@ -2311,7 +2342,7 @@ export function DataProvider({ children }) {
     // qolib, boshqa qurilmada ochilganda yo'qolib ketardi.
     warehouses, driverTariffs, cementTypes, brandTypeMap,
     // Birja importi/yopilishi ham shu yerda bo'lishi SHART (snapshot'dagi har bo'lim kabi).
-    birjaRows, birjaClosed,
+    birjaRows, birjaClosed, countRows,
   ]);
 
   // 2b) Saqlanmagan o'zgarish bilan sahifani yopishdan ogohlantirish.
@@ -2388,6 +2419,8 @@ export function DataProvider({ children }) {
     // Skladlar (omborlar)
     warehouses, addWarehouse, updateWarehouse, deleteWarehouse, whOf, whName, defaultWhId,
     cementByWarehouse, cementBalanceOf,
+    // Ombor sanash
+    countRows, addCountRow, fixCountRow, deleteCountRow, cementFixTons,
     // 7. Kirim
     incomeRows, addIncomeRow, deleteIncomeRow,
     // 8. Chiqim

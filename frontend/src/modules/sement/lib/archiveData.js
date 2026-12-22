@@ -288,6 +288,21 @@ export const SECTIONS = [
     ],
   },
   {
+    key: 'sanash', sheet: 'Ombor sanash',
+    rows: d => d.countRows || [], date: r => r.date,
+    columns: [
+      { header: 'Sana',              get: r => str(r.date) },
+      { header: 'Vaqt',              get: r => timeOf(r.createdAt) },
+      { header: 'Ombor',             get: r => str(r.name) },
+      { header: 'Dasturda (tn)',     get: r => num(r.book) },
+      { header: 'Sanalgani (tn)',    get: r => num(r.actual) },
+      { header: "To'g'rilangan (tn)", get: r => (r.fixTons == null ? '' : num(r.fixTons)) },
+      { header: 'Izoh',              get: r => str(r.note) },
+      { header: 'Xodim',             get: r => str(r.worker) },
+      { header: 'ID',                get: r => str(r.id) },
+    ],
+  },
+  {
     key: 'kunlik_ish', sheet: 'Kunlik ish',
     rows: d => d.dailyWorkRows || [], date: r => r.date,
     columns: [

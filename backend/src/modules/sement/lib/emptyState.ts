@@ -11,7 +11,7 @@ export const EMPTY_STATE: Record<string, any> = {
   cement_opening: { date: '', tons: 0 },
   sales_rows: [], sold_rows: [], recv_rows: [], sklad_rows: [],
   debt_rows: [], advance_rows: [], supplier_payments: [], salary_payments: [],
-  tg_orders: [], daily_work_rows: [], driver_trips: [], tickets: [],
+  tg_orders: [], daily_work_rows: [], driver_trips: [], tickets: [], count_rows: [],
 }
 export const REF_STATE: Record<string, any> = { customers: [], suppliers: [], drivers: [] }
 

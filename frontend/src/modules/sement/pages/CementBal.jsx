@@ -8,7 +8,7 @@ const fmt = (n) => (Math.round(Number(n || 0) * 100) / 100).toLocaleString('ru-R
 
 export default function CementBal() {
   const navigate = useNavigate();
-  const { cementOpening, totalCementBalance, totalRecvTons, totalSoldTons, totalSalesTons, cementByWarehouse, skladRows, totalSkladKg, pendingRecvTons, currentUser } = useData();
+  const { cementOpening, totalCementBalance, totalRecvTons, totalSoldTons, totalSalesTons, cementByWarehouse, skladRows, totalSkladKg, pendingRecvTons, currentUser, cementFixTons } = useData();
   const role = currentUser?.role || '';
   const sold = Number(totalSoldTons || 0) + Number(totalSalesTons || 0);
   // Kilolab sotishga ajratilgan sement tonnalab qoldiqdan chiqadi — alohida ko'rsatilmasa hisob to'g'ri kelmaydi
@@ -20,6 +20,7 @@ export default function CementBal() {
     ["Boshida bor edi", Number(cementOpening.tons || 0), cementOpening.date || '', null],
     ['Zavoddan oldik', Number(totalRecvTons || 0), '', '/recv_tons'],
     ['Sotdik', -sold, '', '/distribution'],
+    ...(cementFixTons ? [["Sanab to'g'riladik", cementFixTons, '', '/sanash']] : []),
     ...(toKg > 0.0001 ? [['Kilolab sotishga ajratdik', -toKg, `shundan ${fmt(kgLeft)} tonna qoldi`, '/kassir']] : []),
   ];
 
@@ -34,6 +35,7 @@ export default function CementBal() {
 
       <div className="pg-bar">
         {canOpen('/recv_tons', role) && pending > 0.0001 && <button className="btn" onClick={() => navigate('/recv_tons')}>Kelgan yukni tasdiqlash</button>}
+        {canOpen('/sanash', role) && <button className="btn q" onClick={() => navigate('/sanash')}>Omborni sanash</button>}
         <ExcelExport filename="Sement_qoldigi" sheetName="Sement" title="Sement qoldig'i"
           columns={[{ header: 'Nima', key: 'k' }, { header: 'Tonna', key: 'v' }]}
           rows={[...rows.map(([k, v]) => ({ k, v })), { k: 'Tonnalab sotishga qoldi', v: Number(totalCementBalance || 0) }, { k: 'Kilolab sotishga qoldi', v: kgLeft }, { k: 'Hammasi', v: total }, ...cementByWarehouse.map(w => ({ k: `Ombor: ${w.name}`, v: Number(w.balance || 0) }))]} />
@@ -57,7 +59,7 @@ export default function CementBal() {
         <table className="tb nar">
           <thead><tr><th>Ombor</th><th className="n">Keldi</th><th className="n">Ketdi</th><th className="n">Qoldi, tonna</th></tr></thead>
           <tbody>{cementByWarehouse.map(w => (
-            <tr key={w.id}><td className="h">{w.name}</td><td className="n" data-l="Keldi">{fmt(w.recv + w.opening)}</td><td className="n" data-l="Ketdi">{fmt(w.out)}</td><td className={`n big ${w.balance < 0 ? 'bad' : ''}`} data-l="Qoldi">{fmt(w.balance)}</td></tr>
+            <tr key={w.id}><td className="h">{w.name}</td><td className="n" data-l="Keldi">{fmt(w.recv + w.opening)}</td><td className="n" data-l="Ketdi">{fmt(w.out)}{w.fix ? <small>sanab to'g'rilandi {w.fix > 0 ? '+' : '−'}{fmt(Math.abs(w.fix))}</small> : null}</td><td className={`n big ${w.balance < 0 ? 'bad' : ''}`} data-l="Qoldi">{fmt(w.balance)}</td></tr>
           ))}</tbody>
         </table>
       </>}

@@ -37,6 +37,7 @@ const COLLECTIONS: Record<string, string> = {
   supplier_payments:  "Zavodga to'lov",
   sklad_rows:         'Chakana sklad (kg)',
   tickets:            'Tiket',
+  count_rows:         'Ombor sanash',
 };
 
 // Pul chiqishi bilan bog'liq (yuqori xavf) to'plamlar.
@@ -87,7 +88,7 @@ export const parseDate = (s: any): number => {
 
 // Bir yozuvda muhim maydonlardagi o'zgarishlar
 function fieldChanges(oldR: any, newR: any) {
-  const fields = ['amount', 'date', 'tons', 'pricePerTon', 'paid', 'role', 'password', 'status', 'customer', 'desc'];
+  const fields = ['amount', 'date', 'tons', 'pricePerTon', 'paid', 'role', 'password', 'status', 'customer', 'desc', 'actual', 'fixTons'];
   const ch: { field: string; from: any; to: any }[] = [];
   for (const f of fields) {
     if (String(oldR[f] ?? '') !== String(newR[f] ?? '')) {

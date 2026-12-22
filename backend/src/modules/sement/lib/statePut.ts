@@ -53,7 +53,9 @@ export async function computePut(args: {
   const oldWorkers: any[] = Array.isArray(oldState.workers) ? oldState.workers : []
 
   const baseVersion = Number(body.__baseVersion || 0)
-  const tombstones = mergeTombstones(oldState.__deleted, body.__deleted)
+  // Ombor sanashini faqat admin o'chiradi
+  const deleted = role !== 'admin' && Array.isArray(body.__deleted) ? body.__deleted.filter((t: any) => t?.key !== 'count_rows') : body.__deleted
+  const tombstones = mergeTombstones(oldState.__deleted, deleted)
   delete body.__baseVersion
   delete body.__updatedAt
 
@@ -71,6 +73,9 @@ export async function computePut(args: {
 
   // Xodimlarni tasodifan yo'q qilishdan himoya
   if (!Array.isArray(body.workers) && oldWorkers.length) body.workers = oldWorkers
+
+  // Clientda umuman yo'q bo'lim (sahifasi eski versiyada ochiq qolgan xodim) — o'chirish emas, eskisi qoladi
+  for (const [k, v] of Object.entries(oldState)) if (body[k] === undefined) body[k] = v
 
   // Ichki (xizmat) kalitlari (`__...`) faqat serverdan
   for (const k of Object.keys(body)) if (k.startsWith('__')) delete body[k]
@@ -94,6 +99,13 @@ export async function computePut(args: {
     for (const k of ADMIN_ONLY_KEYS) {
       if (oldState[k] !== undefined) body[k] = oldState[k]
       else delete body[k]
+    }
+    // Ombor sanash: xodim faqat YANGI sanash qo'shadi. Yozilganini o'zgartirolmaydi, qoldiqni to'g'rilay olmaydi
+    if (Array.isArray(body.count_rows)) {
+      const old: any[] = Array.isArray(oldState.count_rows) ? oldState.count_rows : []
+      const ids = new Set(old.map((r: any) => r?.id))
+      const fresh = body.count_rows.filter((r: any) => r && r.id !== undefined && !ids.has(r.id))
+      body.count_rows = [...old, ...fresh.map((r: any) => ({ ...r, fixTons: null, fixAt: null, fixBy: '' }))]
     }
   } else if (Array.isArray(body.workers)) {
     // Admin: GET parolni olib tashlagani uchun eski hash saqlanadi; yangi ochiq parol hash qilinadi

@@ -156,6 +156,9 @@ Yangi tekshiruv kerak bo'lsa — yangi qoida + test.
 **Egasiz yuklar** (`/sement/egasiz`): `lib/loadControl.js` — zavoddan kelgan yuk mijozga yozilishi (`salesRows.recvId`) yoki `recvRows.toStock` bo'lishi shart
 (yuklarning 90% dan ko'pi omborga tushmay to'g'ri mijozga ketadi); bog'lanmagan sotuv avval ombordan ketgan deb olinadi. Shu yerda: zavod fayli solishtiruvi
 (`matchImport` — qayta yuklash ikkilantirmaydi, tuzatilgan narx/tonna so'raladi) va zavod narxi tuzatish (`components/PriceFix.jsx`, `fixSalePrice` — to'lovli qarz joyida).
+**Ombor sanash** (`/sement/sanash`, admin+omborchi): `lib/stockCount.js` — sanash (`count_rows`) qoldiqni O'ZGARTIRMAYDI, faqat admin `fixTons` bilan to'g'rilaydi
+(qoldiq formulalariga `fixSum` orqali qo'shiladi); sanashdan keyin eski sanaga kiritilgan yozuv farqni o'zi kichraytiradi, to'g'rilangan bo'lsa "qayta to'g'rilash" so'raladi.
+Server: admin bo'lmagan xodim faqat yangi sanash qo'shadi; client yubormagan bo'lim o'chmaydi (`statePut.ts`).
 Frontend — eski JSX o'zgarishsiz ko'chirilgan (`allowJs`), `router.jsx` (absolyut yo'llarga `/sement` qo'shadi), `storage.js`
 (localStorage kalitlari `sement:` bilan), CSS `.sement-root` ichida. `lib/*.test.js` — `node --test` bilan (jestda EMAS):
 `cd frontend && node --test src/modules/sement/lib/*.test.js src/modules/sement/lib/robot/*.test.js`. 1-versiyada YO'Q: Telegram botlar (zayavka, xabarnoma, haydovchi), SMS,

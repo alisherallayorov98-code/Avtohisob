@@ -104,6 +104,7 @@ export function buildParts(type, d) {
           count: (d.salesRows || []).length, to: '/recv_tons' },
         { label: 'Eski savdo', value: -(d.soldRows || []).reduce((s, r) => s + Number(r.tons || 0), 0),
           count: (d.soldRows || []).length, to: '/sold_tons' },
+        ...(Number(d.cementFixTons || 0) !== 0 ? [{ label: "Sanab to'g'rilangan", value: Number(d.cementFixTons), to: '/sanash' }] : []),
         ...(Number(d.totalSkladKg || 0) !== 0 ? [{ label: 'Kilolab sotiladigan qismi', value: Number(d.totalSkladKg) / 1000, to: '/kassir?tab=sotuv' }] : []),
       ],
     };

@@ -8,6 +8,7 @@ import { isTransferRow } from '../transferRow.js';
 import { debtorsOf, stockOf } from '../homeData.js';
 import { nameKey } from '../customerRef.js';
 import { openLoads } from '../loadControl.js';
+import { openCounts, reasonOf } from '../stockCount.js';
 import { DAY, num, money, tn, dayStart, daysAgo, custId, costFinder, allSalesOf, saleSumOf, rowTs } from './base.js';
 
 const LEVEL_RANK = { xato: 0, ogoh: 1, maslahat: 2 };
@@ -120,6 +121,11 @@ function loadsLost(data, now) {
   }));
   return { code: 'loads-lost', level: 'xato', title: 'Yuk kelgan, lekin hech kimga yozilmagan', why: "Mijozga ketgan bo'lsa, qarzi yozilmagan: pulini hech kim so'ramaydi. Yuk kimga ketganini aniqlang.", to: '/egasiz', btn: 'Yozish', items };
 }
+function stockCounts(data) {
+  const whOf = data.whOf || (r => r.warehouseId || 'main');
+  const items = openCounts(data, whOf).map(({ row, diff, redo }) => ({ key: String(row.id), text: `${row.name}: ${tn(Math.abs(diff))} tonna ${diff < 0 ? 'kam' : 'ortiq'}`, sub: `${row.date} kuni ${row.worker || 'xodim'} sanagan. ${redo ? "To'g'rilangandan keyin eski kunga yozuv kiritilgan, qoldiqni qayta to'g'rilang." : reasonOf(row, diff, data, whOf)?.text || ''}` }));
+  return { code: 'count-diff', level: items.some(x => / kam$/.test(x.text)) ? 'xato' : 'ogoh', title: "Omborni sanaganda qoldiq to'g'ri kelmadi", why: "Sababini toping: yozilmagan savdo yoki yo'qolgan sement bo'lishi mumkin.", to: '/sanash', btn: "Ko'rish", items };
+}
 function recvChecks(data, now) {
   const noPrice = [], pending = [], twice = [], seen = new Map();
   (data.recvRows || []).forEach(r => {
@@ -188,7 +194,7 @@ function journal(entries, now) {
 export function runRobot(data, { now = Date.now(), entries = [], hidden = {} } = {}) {
   const audit = auditState(data).map(f => ({ code: `audit-${f.code}`, level: f.level, title: f.title, why: '', to: '/tekshiruv', btn: 'Batafsil', items: [].concat(f.detail || []).map(d => ({ key: String(d), text: String(d) })) }));
   const all = [
-    loadsLost(data, now), ...audit, journal(entries, now),
+    loadsLost(data, now), stockCounts(data), ...audit, journal(entries, now),
     ...saleChecks(data, now), saleTwice(data, now),
     debtAgain(data, now), debtOld(data, now), debtOneBig(data, now), debtAndAdvance(data, now), debtNoPhone(data, now),
     stockLow(data, now), ...recvChecks(data, now), ...tickets(data, now), ...factory(data, now),
