@@ -2945,6 +2945,49 @@ model EkoHisobInsightTask {
   @@map("ekohisob_insight_tasks")
 }
 
+// ── EkoHisob ishonchlilik qatlami (0A) ───────────────────────────────────────
+// Yetakchi ijarasi: PM2 cluster'da cron va Telegram polling FAQAT bitta jarayonda ishlashi uchun.
+// Muddat DB soati (now()) bilan hisoblanadi — shuning uchun Timestamptz. Ijara so'rovi — leaderLease.ts.
+model EkoHisobLeaderLease {
+  name      String   @id
+  holderId  String
+  expiresAt DateTime @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@map("ekohisob_leader_leases")
+}
+
+// Cron ishlarining oxirgi holati ("Tizim holati" sahifasi). lastError ≤ 500 belgi, PII yo'q.
+model EkoHisobJobStatus {
+  name           String    @id
+  lastStartedAt  DateTime? @db.Timestamptz(3)
+  lastFinishedAt DateTime? @db.Timestamptz(3)
+  lastOk         Boolean?
+  lastError      String?
+  lastHolder     String?
+  runs           Int       @default(0)
+
+  @@map("ekohisob_job_status")
+}
+
+// Pul yaxlitligi tekshiruvi natijasi (har tashkilot, har ishga tushish). status: ok | findings | error.
+// counts — { tekshiruv: soni }, sample — birinchi 200 topilma (id va raqamlar; ism/telefon/STIR SAQLANMAYDI).
+// 90 kundan eskilari har ishga tushishda o'chiriladi (faqat shu jadval).
+model EkoHisobIntegrityRun {
+  id         String   @id @default(uuid())
+  runId      String
+  orgId      String
+  startedAt  DateTime @db.Timestamptz(3)
+  finishedAt DateTime @db.Timestamptz(3)
+  status     String
+  counts     Json
+  sample     Json
+  error      String?
+
+  @@index([orgId, startedAt(sort: Desc)])
+  @@map("ekohisob_integrity_runs")
+}
+
 // ── Mashina texnik parvarishi (preventive care) ──────────────────────────────
 // Davriy vazifalar: havo filtrini tozalash, xodovoy smazka va h.k. Admin yaratadi,
 // keyingi bosqichda bot haydovchiga belgilangan kunlarda eslatadi (rasm/video isboti).
