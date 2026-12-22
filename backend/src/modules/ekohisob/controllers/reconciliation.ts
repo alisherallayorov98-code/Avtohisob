@@ -11,7 +11,7 @@ import { EkoRequest } from '../middleware/ekoAuth'
 import { buildReconciliation, amountInWords, reconciliationVerdict, ReconResult } from '../lib/reconciliation'
 import { canAccessEntity } from '../lib/ekoScope'
 import { isValidIsoDate } from '../lib/uzt'
-import { getOrgSettings } from '../services/orgSettings'
+import { getRequisites } from '../services/requisites'
 import { loadReconciliationDocs } from '../services/reconciliationLoader'
 import { uzDate, uzDateTime, uzMonth } from '../lib/dateFormat'
 import { esc, PRINT_BASE_CSS } from '../lib/printDoc'
@@ -95,7 +95,7 @@ export async function getReconciliation(req: EkoRequest, res: Response, next: Ne
     const { from, to, bad } = periodFromQuery(req)
     if (bad) { res.status(400).json({ success: false, error: BAD_PERIOD }); return }
     const recon = await buildForEntity(entity, from, to)
-    const settings = await getOrgSettings(req.ekoUser!.orgId)
+    const settings = await getRequisites(req.ekoUser!.orgId, entity.districtId)
 
     // Kim kiritgani — bir tumanda bir necha inspektor ishlaganda kerak bo'ladi.
     // FK yo'q (eski yozuvlarda mavjud bo'lmagan id bo'lishi mumkin), shuning
@@ -143,7 +143,7 @@ export async function printReconciliation(req: EkoRequest, res: Response, next: 
     const { from, to, bad } = periodFromQuery(req)
     if (bad) { res.status(400).send(BAD_PERIOD); return }
     const recon = await buildForEntity(entity, from, to)
-    const s = await getOrgSettings(req.ekoUser!.orgId)
+    const s = await getRequisites(req.ekoUser!.orgId, entity.districtId)
 
     res.setHeader('Content-Type', 'text/html; charset=utf-8')
     res.send(renderHtml({ entity, recon, s }))
@@ -387,7 +387,7 @@ export async function downloadReconciliation(req: EkoRequest, res: Response, nex
     const { from, to, bad } = periodFromQuery(req)
     if (bad) { res.status(400).json({ success: false, error: BAD_PERIOD }); return }
     const recon = await buildForEntity(entity, from, to)
-    const s = await getOrgSettings(req.ekoUser!.orgId)
+    const s = await getRequisites(req.ekoUser!.orgId, entity.districtId)
     const showBalance = recon.mode === 'full'
 
     const wb = new ExcelJS.Workbook()

@@ -4386,3 +4386,23 @@ model EkoHisobClearanceCert {
   @@index([entityId])
   @@map("ekohisob_clearance_certs")
 }
+
+// Tuman (filial) bo'yicha alohida korxona rekvizitlari — yozuv bo'lmasa umumiy (EkoHisobOrgSettings).
+model EkoHisobDistrictRequisites {
+  districtId      String   @id
+  orgId           String
+  orgOfficialName String?
+  orgStir         String?
+  orgAddress      String?
+  orgPhone        String?
+  orgBankAccount  String?
+  orgBankName     String?
+  orgMfo          String?
+  orgDirector     String?
+  orgAccountant   String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([orgId])
+  @@map("ekohisob_district_requisites")
+}

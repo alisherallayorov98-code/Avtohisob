@@ -12,7 +12,7 @@ import { withOrgLock } from '../lib/orgLock'
 import { clearanceVerdict, ClearanceVerdict, lastDayOfMonth, previousMonth } from '../lib/clearance'
 import { esc, PRINT_BASE_CSS } from '../lib/printDoc'
 import { loadEntityDebts } from '../services/entityDebtLoader'
-import { getOrgSettings } from '../services/orgSettings'
+import { getRequisites, requisitesResolver } from '../services/requisites'
 
 /** Bir ommaviy chop etishda eng ko'pi bilan (brauzer ko'taradigan hajm) */
 const BULK_MAX = 300
@@ -76,8 +76,9 @@ function publicBaseUrl(): string {
 }
 
 async function renderCerts(items: any[], orgId: string, note = ''): Promise<string> {
-  const s: any = await getOrgSettings(orgId)
+  const requisitesFor = await requisitesResolver(orgId)
   const pages = await Promise.all(items.map(async ({ cert, entity }) => {
+    const s: any = requisitesFor(entity.districtId)
     const url = `${publicBaseUrl()}/ekohisob/malumotnoma/${cert.verifyToken}`
     const qr = await QRCode.toDataURL(url, { margin: 0, width: 220 })
     const req = [
@@ -204,7 +205,7 @@ export async function verifyClearance(req: Request, res: Response, next: NextFun
       const d = (await loadEntityDebts([entity], cert.orgId)).get(entity.id)!
       stillClear = !d.unpaidMonths.some(m => m <= cert.throughMonth)
     }
-    const s: any = await getOrgSettings(cert.orgId)
+    const s: any = await getRequisites(cert.orgId, entity?.districtId)
     res.json({
       success: true,
       data: {

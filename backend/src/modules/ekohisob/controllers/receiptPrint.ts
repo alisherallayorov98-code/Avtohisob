@@ -6,7 +6,7 @@
 // Ctrl+P → "PDF saqlash" bilan bir xil natija beradi, telefonda ham ishlaydi.
 
 import { Request, Response, NextFunction } from 'express'
-import { getOrgSettings } from '../services/orgSettings'
+import { getRequisites } from '../services/requisites'
 import QRCode from 'qrcode'
 import rateLimit from 'express-rate-limit'
 import { prisma } from '../../../lib/prisma'
@@ -106,7 +106,7 @@ export async function printReceipt(req: EkoRequest, res: Response, next: NextFun
     const qr = await QRCode.toDataURL(verifyUrl, { margin: 0, width: 220 })
 
     res.setHeader('Content-Type', 'text/html; charset=utf-8')
-    const org = await getOrgSettings(user.orgId)
+    const org = await getRequisites(user.orgId, receipt.entity?.districtId)
     res.send(renderReceiptHtml({ receipt, qr, verifyUrl, org }))
   } catch (err) { next(err) }
 }
@@ -197,10 +197,10 @@ function renderReceiptHtml({ receipt, qr, verifyUrl, org }: { receipt: any; qr: 
  * tekshirgach kimga murojaat qilishni bilishi uchun. Bu korxona rekvizitlari (hujjatda ham bosiladi),
  * mijoz (to'lovchi) ma'lumoti emas. Sozlama yo'q bo'lsa null.
  */
-async function loadIssuerPublic(orgId: string | null | undefined): Promise<{ name: string | null; phone: string | null }> {
+async function loadIssuerPublic(orgId: string | null | undefined, districtId?: string | null): Promise<{ name: string | null; phone: string | null }> {
   if (!orgId) return { name: null, phone: null }
   try {
-    const s = await getOrgSettings(orgId)
+    const s = await getRequisites(orgId, districtId)
     return { name: s.orgOfficialName ?? null, phone: s.orgPhone ?? s.contactPhone ?? null }
   } catch {
     return { name: null, phone: null }
@@ -230,7 +230,7 @@ function verifyPayload(receipt: any, issuer: { name: string | null; phone: strin
 
 const VERIFY_SELECT = {
   receiptNumber: true, amount: true, month: true, issuedAt: true, voidedAt: true, orgId: true,
-  entity: { select: { name: true } },
+  entity: { select: { name: true, districtId: true } },
 }
 
 /**
@@ -248,7 +248,7 @@ export async function verifyReceiptByToken(req: Request, res: Response, next: Ne
     const receipt = await (prisma as any).ekoHisobReceipt.findUnique({
       where: { verifyToken: token }, select: VERIFY_SELECT,
     })
-    res.json({ success: true, data: receipt ? verifyPayload(receipt, await loadIssuerPublic(receipt.orgId)) : { valid: false } })
+    res.json({ success: true, data: receipt ? verifyPayload(receipt, await loadIssuerPublic(receipt.orgId, receipt.entity?.districtId)) : { valid: false } })
   } catch (err) { next(err) }
 }
 
@@ -271,7 +271,7 @@ export async function verifyReceipt(req: Request, res: Response, next: NextFunct
         const byToken = await (prisma as any).ekoHisobReceipt.findUnique({
           where: { verifyToken: param }, select: VERIFY_SELECT,
         })
-        res.json({ success: true, data: byToken ? verifyPayload(byToken, await loadIssuerPublic(byToken.orgId)) : { valid: false } })
+        res.json({ success: true, data: byToken ? verifyPayload(byToken, await loadIssuerPublic(byToken.orgId, byToken.entity?.districtId)) : { valid: false } })
         return
       }
       res.status(400).json({ success: false, error: "Kvitansiya raqami formati noto'g'ri" })
@@ -290,6 +290,6 @@ export async function verifyReceipt(req: Request, res: Response, next: NextFunct
       res.json({ success: true, data: { valid: false, ambiguous: true } })
       return
     }
-    res.json({ success: true, data: verifyPayload(found[0], await loadIssuerPublic(found[0].orgId)) })
+    res.json({ success: true, data: verifyPayload(found[0], await loadIssuerPublic(found[0].orgId, found[0].entity?.districtId)) })
   } catch (err) { next(err) }
 }

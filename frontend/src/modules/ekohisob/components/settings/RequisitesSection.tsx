@@ -7,7 +7,7 @@ import type { RequisiteKey, SectionProps } from './types'
 
 interface RequisiteField { key: RequisiteKey; label: string; placeholder: string; wide?: boolean }
 
-const FIELDS: RequisiteField[] = [
+export const FIELDS: RequisiteField[] = [
   { key: 'orgOfficialName', label: 'Rasmiy nomi', placeholder: '"Toshkent Tozalik" MChJ', wide: true },
   { key: 'orgStir', label: 'STIR', placeholder: '123456789' },
   { key: 'orgPhone', label: 'Telefon', placeholder: '712001020' },
@@ -41,7 +41,7 @@ export default function RequisitesSection({ data, onSaved }: SectionProps) {
     <Card flush>
       <CardHeader
         title="Korxona rekvizitlari"
-        hint="Akt sverka va fakturada xizmat ko'rsatuvchi tomon sifatida chiqadi. To'ldirilmasa hujjat rasmiy kuchga ega bo'lmaydi."
+        hint="Kvitansiya, akt sverka va ma'lumotnomada chiqadi. Tumanga alohida rekvizit kiritilmagan bo'lsa, shu ishlatiladi."
         actions={<Button variant="primary" size="sm" loading={saving} disabled={!dirty} onClick={save}>Saqlash</Button>}
       />
       <CardBody className="space-y-4">

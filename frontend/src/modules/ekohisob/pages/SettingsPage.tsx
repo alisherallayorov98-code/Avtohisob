@@ -4,6 +4,7 @@ import ekoApi from '../lib/ekoApi'
 import { ekoKeys } from '../lib/queries'
 import { errMsg } from '../lib/ekoErrors'
 import RequisitesSection from '../components/settings/RequisitesSection'
+import DistrictRequisitesSection from '../components/settings/DistrictRequisitesSection'
 import SmsSection from '../components/settings/SmsSection'
 import EscalationSection from '../components/settings/EscalationSection'
 import PaymentSection from '../components/settings/PaymentSection'
@@ -53,7 +54,7 @@ export default function SettingsPage() {
           <Card flush><ErrorState title={errMsg(q.error)} onRetry={() => q.refetch()} /></Card>
         ) : (
           <>
-            {section === 'requisites' && <RequisitesSection data={q.data} onSaved={reload} />}
+            {section === 'requisites' && <div className="space-y-4"><RequisitesSection data={q.data} onSaved={reload} /><DistrictRequisitesSection /></div>}
             {section === 'sms' && <SmsSection data={q.data} onSaved={reload} />}
             {section === 'escalation' && <EscalationSection data={q.data} onSaved={reload} />}
             {section === 'payment' && <PaymentSection data={q.data} onSaved={reload} />}
