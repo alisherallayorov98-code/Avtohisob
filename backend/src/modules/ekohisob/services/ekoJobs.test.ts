@@ -239,9 +239,10 @@ describe('EKO_JOBS ro\'yxati va scheduler bilan moslik', () => {
     'manager-digest',
     'plan-evening',
     'plan-morning',
+    'integrity',
   ]
 
-  it('11 ta ish, nomlar takrorlanmaydi va rejadagi nomlar bilan bir xil', () => {
+  it('12 ta ish, nomlar takrorlanmaydi va rejadagi nomlar bilan bir xil', () => {
     const names = EKO_JOBS.map(j => j.name)
     expect(new Set(names).size).toBe(names.length)
     expect([...names].sort()).toEqual([...EXPECTED].sort())

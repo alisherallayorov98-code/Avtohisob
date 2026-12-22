@@ -12,6 +12,7 @@ import { buildReconciliation, amountInWords, reconciliationVerdict, ReconResult 
 import { canAccessEntity } from '../lib/ekoScope'
 import { isValidIsoDate } from '../lib/uzt'
 import { getOrgSettings } from '../services/orgSettings'
+import { loadReconciliationDocs } from '../services/reconciliationLoader'
 import { uzDate, uzDateTime, uzMonth } from '../lib/dateFormat'
 
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US').replace(/,/g, ' ')
@@ -47,41 +48,25 @@ async function loadEntity(req: EkoRequest, id: string) {
   return { entity }
 }
 
-/** Hujjatlarni yig'ib akt sverkani quradi. */
+/**
+ * Hujjatlarni yig'ib akt sverkani quradi. Hujjatlar `loadReconciliationDocs` dan keladi — pul yaxlitligi
+ * tekshiruvi (integrityService, D) ham AYNAN shuni ishlatadi, shuning uchun ikki joyda ikki xil yuklovchi yo'q.
+ */
 async function buildForEntity(entity: any, from: string | null, to: string | null): Promise<ReconResult> {
-  const [charges, payments, talons] = await Promise.all([
-    entity.billingMode === 'monthly_fixed'
-      ? (prisma as any).ekoHisobCharge.findMany({
-          where: { entityId: entity.id },
-          select: { month: true, expectedAmount: true },
-          orderBy: { month: 'asc' },
-        })
-      : Promise.resolve([]),
-    (prisma as any).ekoHisobPayment.findMany({
-      where: { entityId: entity.id },
-      select: { paidAt: true, amount: true, month: true, note: true, receipt: { select: { receiptNumber: true } } },
-      orderBy: { paidAt: 'asc' },
-    }),
-    entity.billingMode === 'talon'
-      ? (prisma as any).ekoHisobTalon.findMany({
-          where: { entityId: entity.id },
-          select: { date: true, amount: true, volume: true, note: true },
-          orderBy: { date: 'asc' },
-        })
-      : Promise.resolve([]),
-  ])
+  const docs = (await loadReconciliationDocs(entity.orgId, [{ id: entity.id, billingMode: entity.billingMode }]))
+    .get(entity.id)!
 
   return buildReconciliation({
     from, to,
     billingMode: entity.billingMode,
-    charges,
-    talons,
-    payments: payments.map((p: any) => ({
+    charges: docs.charges.map(c => ({ month: c.month, expectedAmount: c.expectedAmount })),
+    talons: docs.talons.map(t => ({ date: t.date, amount: t.amount, volume: t.volume, note: t.note })),
+    payments: docs.payments.map(p => ({
       paidAt: p.paidAt,
       amount: p.amount,
       month: p.month,
       note: p.note,
-      receiptNumber: p.receipt?.receiptNumber ?? null,
+      receiptNumber: p.receiptNumber,
     })),
   })
 }

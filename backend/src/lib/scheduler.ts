@@ -42,6 +42,7 @@ import { runAutoSmsReminders } from '../modules/ekohisob/services/autoSms'
 import { runAutoTriageAllOrgs } from '../modules/ekohisob/services/insightsService'
 import { ekoJob, safeErrorText } from '../modules/ekohisob/services/ekoJobs'
 import { startEkoLeaderLease } from '../modules/ekohisob/services/leaderLease'
+import { runIntegrityAllOrgs } from '../modules/ekohisob/services/integrityService'
 import { cleanupWorkmon } from '../services/workmonService'
 
 // EkoHisob: tashkilotlarning qarz darajasini yangilash.
@@ -326,6 +327,10 @@ export function startScheduler() {
   cron.schedule('0 2 * * *', ekoJob('charges-daily', async () => {
     await autoGenerateMonthlyCharges()
   }))
+
+  // EkoHisob: pul yaxlitligi tekshiruvi — har kuni 03:00 UZT (tun, yuk kam). Faqat O'QIYDI va natijani saqlaydi:
+  // hech narsa avtomatik tuzatilmaydi. Farq yoki xato bo'lsa egaga (ops kanal) bitta xabar ketadi.
+  cron.schedule('0 3 * * *', ekoJob('integrity', runIntegrityAllOrgs), { timezone: 'Asia/Tashkent' })
 
   // Egaga kunlik operatsion xulosa (Telegram) — 08:00 UZT (03:00 UTC).
   // Sozlanmagan bo'lsa (OPS_ALERT_BOT_TOKEN yo'q) — jim, hech narsa qilmaydi.

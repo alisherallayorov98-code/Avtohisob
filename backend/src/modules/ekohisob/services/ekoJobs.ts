@@ -33,6 +33,7 @@ export const EKO_JOBS: EkoJobDef[] = [
   { name: 'manager-digest', label: 'Boshliqqa kunlik xulosa', cadenceHours: 50 }, // yakshanba tushib qoladi
   { name: 'plan-evening', label: 'Kechki reja eslatmasi', cadenceHours: 26 },
   { name: 'plan-morning', label: 'Ertalabki reja eslatmasi', cadenceHours: 26 },
+  { name: 'integrity', label: 'Pul yaxlitligi tekshiruvi', cadenceHours: 26 },
 ]
 
 // ───────────────────────────── Xato matni ─────────────────────────────
