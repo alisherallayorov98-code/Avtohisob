@@ -26,6 +26,15 @@ describe('buildConfigRows', () => {
     }
   })
 
+  it('staging rejimi yoqilgan — birinchi qatorda qizil ogohlantirish; yoqilmagan bo\'lsa qator YO\'Q', () => {
+    const on = buildConfigRows({ ...GOOD, stagingMode: true })
+    expect(on[0].key).toBe('staging')
+    expect(on[0].level).toBe('bad')
+    expect(on[0].todo).toContain('EKO_STAGING')
+    expect(on.slice(1).map(r => r.key)).toEqual(['eko_jwt', 'sms', 'field_bot', 'web_app', 'soliq', 'ops'])
+    expect(buildConfigRows({ ...GOOD, stagingMode: false }).some(r => r.key === 'staging')).toBe(false)
+  })
+
   it("EKO_JWT_SECRET yo'q — sariq (JWT_SECRET'ga tushadi), matnda o'zgaruvchi nomi va eski sessiyalar haqida ogohlantirish", () => {
     const r = row(buildConfigRows({ ...GOOD, ekoJwtSet: false, ekoJwtLength: 0 }), 'eko_jwt')
     expect(r.level).toBe('warn')

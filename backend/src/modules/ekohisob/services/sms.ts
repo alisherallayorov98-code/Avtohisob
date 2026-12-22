@@ -8,6 +8,7 @@
 // Xato turlari (errorType): config | auth | transient | permanent — lib/smsBudget.ts.
 
 import { classifyHttpFailure, SmsErrorType } from '../lib/smsBudget'
+import { isEkoStaging } from '../lib/stagingGuard'
 
 const ESKIZ_BASE = 'https://notify.eskiz.uz/api'
 const REQUEST_TIMEOUT_MS = 10_000
@@ -90,6 +91,10 @@ export async function sendSms(phone: string, message: string): Promise<SmsResult
   const normalized = normalizePhone(phone)
   if (!normalized) return { ok: false, error: "Telefon raqami noto'g'ri", errorType: 'permanent' }
 
+  // STAGING: tashqariga HECH QACHON so'rov ketmaydi. Muvaffaqiyat simulyatsiya qilinadi (dedup/byudjet/jurnal
+  // production'dagidek ishlasin); jurnalda providerMsgId='staging' bo'ladi.
+  if (isEkoStaging()) return { ok: true, msgId: 'staging' }
+
   const t = await getToken()
   if (!('token' in t)) return { ok: false, error: t.error, errorType: t.errorType }
   let token = t.token
@@ -123,5 +128,6 @@ export async function sendSms(phone: string, message: string): Promise<SmsResult
 
 /** SMS xizmati sozlanganmi (kalit bor-yo'qligi) — UI uchun. */
 export function isSmsConfigured(): boolean {
+  if (isEkoStaging()) return true // simulyatsiya: gateway oqimi to'liq yuradi
   return !!(process.env.ESKIZ_EMAIL && process.env.ESKIZ_PASSWORD)
 }

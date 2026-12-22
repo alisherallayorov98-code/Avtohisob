@@ -46,10 +46,21 @@ export interface ConfigFacts {
   /** production'da http:// — so'rovlar rad etiladi */
   soliqInsecure: boolean
   opsConfigured: boolean
+  /** EKO_STAGING=1 — SMS/Telegram yuborilmaydi (faqat sinov kompyuterida bo'lishi kerak) */
+  stagingMode?: boolean
 }
 
 export function buildConfigRows(f: ConfigFacts): StatusRow[] {
   const rows: StatusRow[] = []
+
+  // STAGING: haqiqiy serverda tasodifan yoqilsa SMS jimgina "yuborilgandek" yoziladi va botlar o'chadi.
+  if (f.stagingMode) {
+    rows.push({
+      key: 'staging', label: 'STAGING rejimi', level: 'bad',
+      value: "EKO_STAGING=1 — SMS va Telegram YUBORILMAYDI (simulyatsiya)",
+      todo: "Sinov kompyuterida bu to'g'ri. Haqiqiy serverda bo'lsa — `.env`dan EKO_STAGING'ni olib tashlab, backendni qayta ishga tushiring.",
+    })
+  }
 
   // EKO_JWT_SECRET
   if (!f.ekoJwtSet) {

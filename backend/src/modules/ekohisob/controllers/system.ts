@@ -28,6 +28,7 @@ import { safeErrorText, readEkoJobStatuses } from '../services/ekoJobs'
 import { getLastIntegrityRun, runIntegrityForOrg } from '../services/integrityService'
 import { readEkoLeaseInfo } from '../services/leaderLease'
 import { isSmsConfigured } from '../services/sms'
+import { isEkoStaging } from '../lib/stagingGuard'
 import { isSoliqConfigured } from '../services/soliqClient'
 
 /** Qo'lda tekshiruv orasidagi eng kam vaqt (cron bilan DB orqali, jarayon ichida xotira orqali ham tekshiriladi). */
@@ -64,6 +65,7 @@ function configFacts(): ConfigFacts {
     soliqConfigured: isSoliqConfigured(),
     soliqInsecure: isInsecureSoliqUrl(process.env.SOLIQ_API_URL, process.env.NODE_ENV),
     opsConfigured: opsAlertStatus() === 'yoqilgan',
+    stagingMode: isEkoStaging(),
   }
 }
 

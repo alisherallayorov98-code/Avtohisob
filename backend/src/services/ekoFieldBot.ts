@@ -28,6 +28,7 @@ import {
   errorKeyboard, entityCardKeyboard, notpaidReasonKeyboard, notpaidExtraKeyboard, entityButtons,
 } from './ekoBot/keyboards'
 import { newPayDraft, setAmount, setMonth, beginSubmit, finishSubmit, failSubmit, PayDraft } from './ekoBot/payFlow'
+import { isEkoStaging } from '../modules/ekohisob/lib/stagingGuard'
 import { REASONS, presetDate, parsePromiseText, validateVisit, VisitDraft } from './ekoBot/visitFlow'
 import { buildDailyPage, buildDistrictReport, buildInspectorShort } from './ekoBot/reports'
 import {
@@ -50,7 +51,7 @@ export function getEkoFieldBot(): TelegramBot | null { return ekoFieldBot }
 
 /** Eko bot orqali xabar yuborish (eslatma cron uchun). Bot o'chiq bo'lsa — false. */
 export async function sendEkoMessage(chatId: string, text: string): Promise<boolean> {
-  if (!ekoFieldBot) return false
+  if (isEkoStaging() || !ekoFieldBot) return false // staging: Telegram'ga hech narsa ketmaydi
   try {
     await ekoFieldBot.sendMessage(chatId, text, { parse_mode: 'HTML' })
     return true
@@ -1053,6 +1054,10 @@ function registerEkoHandlers(b: TelegramBot) {
 }
 
 export async function initEkoFieldBot(): Promise<void> {
+  if (isEkoStaging()) {
+    console.warn('[EkoBot] STAGING rejimi (EKO_STAGING=1) — dala-bot ishga tushmaydi.')
+    return
+  }
   const token = process.env.EKO_FIELD_BOT_TOKEN
   if (!token) {
     console.warn("EKO_FIELD_BOT_TOKEN belgilanmagan — EkoHisob dala-bot o'chirilgan.")

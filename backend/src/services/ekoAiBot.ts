@@ -14,6 +14,7 @@ import { createModelClient } from '../modules/ekohisob/ai/model'
 import { isAiRole } from '../modules/ekohisob/ai/policy'
 import { synthesizeSpeech } from '../modules/ekohisob/ai/tts'
 import { pollWhileLeader } from '../modules/ekohisob/services/leaderLease'
+import { isEkoStaging } from '../modules/ekohisob/lib/stagingGuard'
 
 const db = prisma as any
 let bot: TelegramBot | null = null
@@ -46,6 +47,7 @@ const keyboard = (id: string) => ({
 })
 
 export async function initEkoAiBot(): Promise<void> {
+  if (isEkoStaging()) return // staging: AI-bot ham, tashqi model chaqiruvlari ham yo'q
   if (!isAiEnabled()) return // standart: o'chiq, hech narsa yozilmaydi
   const loaded = loadAiConfig()
   if (!loaded.ok) {
