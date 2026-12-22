@@ -67,12 +67,14 @@ export type EkoAuditAction =
   | 'insight.task_assign'
   | 'insight.task_close'
   | 'insight.task_reopen'
+  | 'integrity.run'
 
 export interface EkoAuditEntry {
   action: EkoAuditAction
   targetType:
     | 'payment' | 'talon' | 'entity' | 'charge' | 'settings' | 'kpi'
     | 'user' | 'blacklist' | 'district' | 'mahalla' | 'soliq' | 'receipt' | 'report' | 'visit' | 'insight'
+    | 'system'
   targetId?: string | null
   /** tashkilot nomi — yozuv o'chirilgandan keyin ham o'qilsin */
   targetName?: string | null

@@ -8,10 +8,11 @@ import SmsSection from '../components/settings/SmsSection'
 import EscalationSection from '../components/settings/EscalationSection'
 import PaymentSection from '../components/settings/PaymentSection'
 import BotSection from '../components/settings/BotSection'
+import SystemStatusCard from '../components/settings/SystemStatusCard'
 import type { SettingsData } from '../components/settings/types'
 import { Page, PageHeader, Tabs, Card, ErrorState, SkeletonList } from '../ui'
 
-type Section = 'requisites' | 'sms' | 'escalation' | 'payment' | 'bot'
+type Section = 'requisites' | 'sms' | 'escalation' | 'payment' | 'bot' | 'system'
 
 /** Sozlamalar: bo'limlarga bo'lingan, har bo'limning O'Z "Saqlash" tugmasi bor. */
 export default function SettingsPage() {
@@ -39,10 +40,14 @@ export default function SettingsPage() {
           { value: 'escalation', label: 'Eskalatsiya' },
           { value: 'payment', label: "To'lov" },
           { value: 'bot', label: 'Telegram' },
+          { value: 'system', label: 'Tizim holati' },
         ]}
       />
       <div role="tabpanel" aria-labelledby={`set-${section}`}>
-        {q.isLoading ? (
+        {section === 'system' ? (
+          // Sozlamalar so'rovidan mustaqil: u yiqilganda ham tizim holati ko'rinadi (tashxis uchun)
+          <SystemStatusCard />
+        ) : q.isLoading ? (
           <Card flush><SkeletonList rows={5} /></Card>
         ) : q.isError || !q.data ? (
           <Card flush><ErrorState title={errMsg(q.error)} onRetry={() => q.refetch()} /></Card>

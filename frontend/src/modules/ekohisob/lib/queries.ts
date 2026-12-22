@@ -31,6 +31,7 @@ export const ekoKeys = {
   kpi: ['eko', 'kpi'] as const,
   audit: ['eko', 'audit'] as const,
   settings: ['eko', 'settings'] as const,
+  system: ['eko', 'system'] as const,
 }
 
 const REF_STALE = 10 * 60 * 1000 // spravochnik 10 daqiqa

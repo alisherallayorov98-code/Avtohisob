@@ -68,6 +68,7 @@ import {
 import {
   getSettings, updateSettings, previewSmsTemplate, getBlacklistSuggestions,
 } from '../controllers/settings'
+import { getSystemStatus, getIntegrity, runIntegrity } from '../controllers/system'
 
 const router = Router()
 
@@ -279,6 +280,15 @@ settingsRouter.put('/', updateSettings)
 settingsRouter.post('/sms-preview', previewSmsTemplate)
 settingsRouter.get('/blacklist-suggestions', getBlacklistSuggestions)
 router.use('/settings', requireEkoAuth, requireEkoAdmin, settingsRouter)
+
+// ── Tizim holati va pul yaxlitligi tekshiruvi — faqat admin ──────────────────
+// status: sozlamalar (faqat mantiqiy qiymat), yetakchi jarayon, cron ishlari. integrity: o'z korxonasining
+// oxirgi natijasi; run — 10 daqiqada bir marta, hech narsani o'zgartirmaydi.
+const systemRouter = Router()
+systemRouter.get('/status', getSystemStatus)
+systemRouter.get('/integrity', getIntegrity)
+systemRouter.post('/integrity/run', runIntegrity)
+router.use('/system', requireEkoAuth, requireEkoAdmin, systemRouter)
 
 // ── Bot linking ───────────────────────────────────────────────────────────────
 router.post('/bot/link-token', requireEkoAuth, requireEkoAdmin, generateLinkToken)
