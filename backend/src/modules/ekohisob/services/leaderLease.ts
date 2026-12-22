@@ -333,16 +333,63 @@ function getDefaultLease(): LeaderLease {
   return defaultLease
 }
 
+/** `process`ning faqat `exit` qismi — testda soxta obyekt beriladi. */
+export interface ExitTarget {
+  exit: (code?: number) => never
+}
+
+/**
+ * `target.exit`ni `pending` tugaguncha (ko'pi bilan `maxWaitMs`) kechiktiradi, so'ng ASL `exit`ni SO'RALGAN kod bilan
+ * chaqiradi (birinchi so'ralgan kod saqlanadi). Nima uchun kerak: server.ts'ning shutdown'i
+ * `server.close → prisma.$disconnect() → process.exit(0)` — band bo'lmagan serverda bu bir necha ms, ijara DELETE'i esa
+ * (dinamik import va Prisma qatlamlari ortida) undan kech qoladi: jarayon ijarani bo'shatmay chiqib ketar va yangi
+ * jarayon 90 s dan ortiq kutardi (haqiqiy ikki jarayon bilan sinab topilgan). `exit`ga hech kim murojaat qilmasa, hech
+ * narsa o'zgarmaydi: `exit` shunchaki asl holiga qaytadi.
+ */
+export function holdExitUntil(target: ExitTarget, pending: Promise<unknown>, maxWaitMs: number): void {
+  const realExit = target.exit
+  let requested = false
+  let code: number | undefined
+  let done = false
+
+  const timer = setTimeout(() => finish(), maxWaitMs)
+  if (typeof timer.unref === 'function') timer.unref() // exit so'ralmasa, taymer jarayon chiqishini ushlab turmasin
+
+  function finish(): void {
+    if (done) return
+    done = true
+    clearTimeout(timer)
+    target.exit = realExit
+    if (requested) realExit.call(target, code)
+  }
+
+  target.exit = ((c?: number) => {
+    if (!requested) {
+      requested = true
+      code = c
+      if (typeof timer.ref === 'function') timer.ref() // exit kutilmoqda — chegara taymeri jarayonni ushlab tursin
+    }
+    return undefined as never
+  }) as ExitTarget['exit']
+
+  pending.then(finish, finish)
+}
+
 function hookSignals(): void {
   if (signalsHooked) return
   signalsHooked = true
-  // server.ts'ning o'z SIGTERM/SIGINT ishlovchisi bor (jarayonni o'zi tugatadi) — bu yerda process.exit YO'Q,
-  // faqat ijarani bo'shatishga urinamiz, shunda yangi jarayon 90 s kutmaydi.
+  let releasing = false
+  // server.ts'ning o'z SIGTERM/SIGINT ishlovchisi bor (jarayonni o'zi tugatadi) — bu yerda process.exit'ni CHAQIRMAYMIZ:
+  // faqat ijarani bo'shatamiz va exit'ni shu tugaguncha (≤ 2,5 s) ushlab turamiz (holdExitUntil), shunda yangi jarayon
+  // 90 s kutmaydi. Ishlovchi OLDINGA qo'yiladi (prepend): ijara so'rovi server.ts'nikidan oldin yo'lga chiqsin.
   const release = () => {
-    void defaultLease?.shutdown()
+    if (releasing || !defaultLease) return
+    releasing = true
+    const done = defaultLease.shutdown().catch(() => undefined)
+    holdExitUntil(process as unknown as ExitTarget, done, RELEASE_TIMEOUT_MS + 500)
   }
-  process.once('SIGTERM', release)
-  process.once('SIGINT', release)
+  process.prependListener('SIGTERM', release)
+  process.prependListener('SIGINT', release)
 }
 
 /** Jarayonning ijara identifikatori: `host:pid:tasodifiy8`. Jarayon ichida o'zgarmaydi. */

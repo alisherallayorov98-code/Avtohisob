@@ -7,6 +7,7 @@
  */
 import { createLeaderLease, type LeaseExec, type LeaderLease } from './leaderLease'
 import { ekoHolderId, isEkoLeader, onEkoLeadership, pollWhileLeader, startEkoLeaderLease } from './leaderLease'
+import { holdExitUntil, type ExitTarget } from './leaderLease'
 
 const NAME = 'ekohisob-main'
 const INTERVAL = 30_000
@@ -594,6 +595,109 @@ describe('pollWhileLeader — bot polling faqat yetakchida', () => {
       () => off,
     )
     expect(result).toBe(off)
+  })
+})
+
+describe("holdExitUntil — process.exit ijara bo'shatilguncha kechiktiriladi", () => {
+  // Sabab: server.ts `server.close → $disconnect → process.exit(0)` band bo'lmagan serverda bir necha ms'da chiqib ketadi,
+  // ijara DELETE'i esa undan kech qoladi (haqiqiy ikki jarayon bilan topilgan) — ijara bo'shamay yangi jarayon 90 s kutardi.
+  const flush = () => new Promise<void>(resolve => setImmediate(resolve))
+
+  function fake() {
+    const calls: Array<number | undefined> = []
+    const real = ((c?: number) => {
+      calls.push(c)
+      return undefined as never
+    }) as ExitTarget['exit']
+    const target: ExitTarget = { exit: real }
+    return { target, calls, real }
+  }
+
+  function deferred() {
+    let resolve!: () => void
+    let reject!: (e: unknown) => void
+    const promise = new Promise<void>((res, rej) => {
+      resolve = res
+      reject = rej
+    })
+    return { promise, resolve, reject }
+  }
+
+  it("bo'shatish tugamaguncha exit o'tmaydi; tugagach ASL exit so'ralgan kod bilan BIR marta chaqiriladi", async () => {
+    const { target, calls, real } = fake()
+    const d = deferred()
+    holdExitUntil(target, d.promise, 2_500)
+
+    target.exit(0) // server.ts: process.exit(0)
+    await flush()
+    expect(calls).toEqual([]) // ijara hali bo'shamadi — chiqmaymiz
+
+    d.resolve()
+    await flush()
+    expect(calls).toEqual([0])
+    expect(target.exit).toBe(real) // asl funksiya tiklandi
+  })
+
+  it("birinchi so'ralgan chiqish kodi saqlanadi; keyingi so'rov uni o'zgartirmaydi", async () => {
+    const { target, calls } = fake()
+    const d = deferred()
+    holdExitUntil(target, d.promise, 2_500)
+
+    target.exit(0)
+    target.exit(1)
+    d.resolve()
+    await flush()
+    expect(calls).toEqual([0])
+  })
+
+  it("exit kodsiz so'ralsa (process.exitCode ishlatiladi) — kod undefined bilan o'tkaziladi", async () => {
+    const { target, calls } = fake()
+    const d = deferred()
+    holdExitUntil(target, d.promise, 2_500)
+
+    target.exit()
+    d.resolve()
+    await flush()
+    expect(calls).toEqual([undefined])
+  })
+
+  it("exit so'ralmasa: faqat asl holat tiklanadi, exit CHAQIRILMAYDI", async () => {
+    const { target, calls, real } = fake()
+    const d = deferred()
+    holdExitUntil(target, d.promise, 2_500)
+    expect(target.exit).not.toBe(real) // kutish davrida o'ralgan
+
+    d.resolve()
+    await flush()
+    expect(calls).toEqual([])
+    expect(target.exit).toBe(real)
+  })
+
+  it("bo'shatish xato bilan tugasa ham exit o'tkaziladi (jarayon osilib qolmaydi)", async () => {
+    const { target, calls } = fake()
+    const d = deferred()
+    holdExitUntil(target, d.promise, 2_500)
+
+    target.exit(0)
+    d.reject(new Error('connection refused'))
+    await flush()
+    expect(calls).toEqual([0])
+  })
+
+  it("bo'shatish qotib qolsa — maxWaitMs dan keyin exit baribir o'tkaziladi", async () => {
+    jest.useFakeTimers()
+    try {
+      const { target, calls } = fake()
+      holdExitUntil(target, new Promise<void>(() => undefined), 2_500)
+
+      target.exit(0)
+      await jest.advanceTimersByTimeAsync(2_400)
+      expect(calls).toEqual([])
+      await jest.advanceTimersByTimeAsync(200)
+      expect(calls).toEqual([0])
+    } finally {
+      jest.useRealTimers()
+    }
   })
 })
 
