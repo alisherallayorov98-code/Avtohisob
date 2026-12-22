@@ -8,7 +8,7 @@ import { openClearance } from '../lib/clearancePrint'
 import { ekoKeys } from '../lib/queries'
 import {
   Badge, BadgeTone, Banner, Button, DebtAgeStrip, DebtAgeMonth, ErrorState, Menu, Modal, MoneyText,
-  SkeletonList, f,
+  SkeletonList, f, useConfirm,
 } from '../ui'
 import PaymentList, { PaymentListItem } from './payments/PaymentList'
 import { useCancelPayment } from './payments/useCancelPayment'
@@ -77,6 +77,7 @@ function stripMonths(rows: TimelineRow[]): DebtAgeMonth[] {
 
 export default function EntityLedgerModal({ entityId, entityName, onClose, onAddPayment, isAdmin, readOnly }: Props) {
   const [invoiceBusy, setInvoiceBusy] = useState(false)
+  const confirm = useConfirm()
 
   const ledger = useQuery<LedgerData>({
     queryKey: [...ekoKeys.payments, 'ledger', entityId],
@@ -127,10 +128,15 @@ export default function EntityLedgerModal({ entityId, entityName, onClose, onAdd
             items={[
               { key: 'inv', label: invoiceBusy ? 'Yuklanmoqda...' : 'Faktura (Excel)', icon: <Download className="w-4 h-4" />, disabled: invoiceBusy, onSelect: downloadInvoice },
               { key: 'akt', label: 'Akt sverka', icon: <Scale className="w-4 h-4" />, onSelect: () => openReconciliation(entityId) },
-              ...(readOnly ? [] : [{ key: 'clear', label: "Qarzi yo'qligi haqida ma'lumotnoma", icon: <BadgeCheck className="w-4 h-4" />, onSelect: () => openClearance(entityId, Boolean(isAdmin)) }]),
             ]}
             trigger={p => <Button {...p} icon={<FileText className="w-4 h-4" aria-hidden />}>Hujjatlar</Button>}
           />
+          {!readOnly && (
+            <Button icon={<BadgeCheck className="w-4 h-4" aria-hidden />} title="Qarzi yo'qligi haqida ma'lumotnoma"
+              onClick={() => openClearance(entityId, Boolean(isAdmin), confirm)}>
+              Qarzi yo'q spravka
+            </Button>
+          )}
           {!readOnly && (
             <Button variant="primary" className="flex-1" icon={<Plus className="w-4 h-4" aria-hidden />} onClick={onAddPayment}>
               To'lov qo'shish

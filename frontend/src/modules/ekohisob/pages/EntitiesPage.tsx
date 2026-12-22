@@ -7,7 +7,7 @@ import ekoApi from '../lib/ekoApi'
 import { errMsg } from '../lib/ekoErrors'
 import { invalidateEko } from '../lib/queries'
 import PaymentModal, { EntityBasic } from '../components/PaymentModal'
-import { openClearanceBulk } from '../lib/clearancePrint'
+import { openClearance, openClearanceBulk } from '../lib/clearancePrint'
 import EntityLedgerModal from '../components/EntityLedgerModal'
 import ServiceProofModal from '../components/ServiceProofModal'
 import TalonModal from '../components/TalonModal'
@@ -101,7 +101,7 @@ export default function EntitiesPage({ readOnly = false, isAdmin = false }: { re
 
   const menuItems = [
     { key: 'xlsx', label: exporting ? 'Yuklanmoqda...' : 'Excelga yuklash', icon: <Download className="w-4 h-4" />, disabled: exporting, onSelect: exportExcel },
-    ...(isAdmin ? [{ key: 'import', label: "Excel'dan import", icon: <Upload className="w-4 h-4" />, onSelect: () => navigate('import') }, { key: 'clear', label: "Qarzi yo'qlarga ma'lumotnoma", icon: <Printer className="w-4 h-4" />, onSelect: openClearanceBulk }] : []),
+    ...(isAdmin ? [{ key: 'import', label: "Excel'dan import", icon: <Upload className="w-4 h-4" />, onSelect: () => navigate('import') }, { key: 'clear', label: "Qarzi yo'qlarga ma'lumotnoma", icon: <Printer className="w-4 h-4" />, onSelect: () => openClearanceBulk(confirm) }] : []),
   ]
 
   return (
@@ -140,6 +140,7 @@ export default function EntitiesPage({ readOnly = false, isAdmin = false }: { re
           onOpen={e => setCard({ id: e.id, edit: false })}
           actions={e => entityRowActions(e, {
             readOnly, smsBusyId,
+            onClearance: x => openClearance(x.id, Boolean(isAdmin), confirm),
             onPay: x => setPayEntity(toBasic(x)),
             onCard: (x, edit) => setCard({ id: x.id, edit }),
             onLedger: setLedger, onTalons: setTalons, onProof: setProof,

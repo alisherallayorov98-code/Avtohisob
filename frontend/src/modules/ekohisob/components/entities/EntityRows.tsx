@@ -1,5 +1,6 @@
 import {
   Wallet, Pencil, FileText, CalendarDays, ShieldCheck, MapPin, MessageSquare, AlertCircle, Eye,
+  BadgeCheck,
 } from 'lucide-react'
 import {
   Badge, BillingBadge, Column, DebtAgeStrip, DebtAgeMonth, DebtBadge, MoneyText, RowActions, MenuItem, f,
@@ -17,6 +18,7 @@ export interface EntityRowHandlers {
   onLocation: (e: Entity) => void
   onSms: (e: Entity) => void
   onBlacklist: (e: Entity) => void
+  onClearance: (e: Entity) => void
 }
 
 /** Qatorda BITTA holat belgisi: faol bo'lsa qarz darajasi, aks holda faollik holati. */
@@ -109,6 +111,9 @@ export function entityRowActions(e: Entity, h: EntityRowHandlers) {
   items.push({ key: 'open', label: 'Kartochka', icon: <Eye className="w-4 h-4" />, onSelect: () => h.onCard(e, false) })
   if (!h.readOnly) {
     items.push({ key: 'edit', label: 'Tahrirlash', icon: <Pencil className="w-4 h-4" />, onSelect: () => h.onCard(e, true) })
+  }
+  if (!h.readOnly && (e.status === 'active' || e.status === 'blacklisted')) {
+    items.push({ key: 'clearance', label: "Qarzi yo'q spravka", icon: <BadgeCheck className="w-4 h-4" />, onSelect: () => h.onClearance(e) })
   }
   items.push(e.billingMode === 'talon'
     ? { key: 'talons', label: 'Talonlar', icon: <FileText className="w-4 h-4" />, onSelect: () => h.onTalons(e) }
