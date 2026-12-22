@@ -45,7 +45,7 @@ export default function Layout({ lang, setLang, role, userName, onLogout, appNam
 
   const allowed = (i: MenuItem) => canOpen(i.path, role)
   const groups = MENU_GROUPS.map(g => ({ ...g, items: g.items.filter(allowed) })).filter(g => g.items.length > 0)
-  const page = ALL_ITEMS.find(i => i.path === pathname)
+  const page = canOpen(pathname, role) ? ALL_ITEMS.find(i => i.path === (pathname.replace(/\/+$/, '') || '/')) : undefined
   const isHome = pathname === '/' || pathname === '/login'
 
   // Ctrl+K — qidiruv maydoniga

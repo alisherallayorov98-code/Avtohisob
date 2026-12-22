@@ -26,7 +26,7 @@ export default function BalanceBreakdown({ type, onClose }) {
   const parts = built.parts.filter(p => p.opening || Number(p.value));
   const go = (to) => { onClose(); navigate(to); };
   // "Eski savdo" menyuda yo'q, lekin sahifasi bor
-  const link = (p) => (p.opening ? canOpen('/settings', role) && ['/settings?tab=opening', 'Tuzatish'] : p.to && (p.to === '/sold_tons' || canOpen(p.to, role)) && [p.to, "Ko'rish"]);
+  const link = (p) => (p.opening ? canOpen('/settings', role) && ['/settings?tab=opening', 'Tuzatish'] : p.to && canOpen(p.to, role) && [p.to, "Ko'rish"]);
 
   return (
     <>

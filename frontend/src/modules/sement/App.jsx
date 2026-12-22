@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Routes, Route } from './router';
+import { Routes, Route, useLocation, useNavigate } from './router';
+import { canOpen, pageExists } from './menu';
 import { useData } from './context/DataContext';
 import { useAutoArchive } from './hooks/useAutoArchive';
 import StockCount from './pages/StockCount';
@@ -37,7 +38,20 @@ import Kassir       from './pages/Kassir';
 import Tiketlar     from './pages/Tiketlar';
 import Drivers      from './pages/Drivers';
 
+// Ruxsatsiz sahifa: manzil qo'lda yozilsa ham ochilmaydi. Yangi sahifa menu.ts ga yozilmasa, hech kimga ochilmaydi.
+function NoAccess({ path }) {
+  const navigate = useNavigate();
+  return (
+    <div className="pg">
+      <p className="rb-say">{pageExists(path) ? 'Bu sahifa sizga ochilmagan.' : "Bunday sahifa yo'q."}</p>
+      <p>{pageExists(path) ? 'Kerak bo\'lsa, rahbaringizga ayting.' : "Manzil noto'g'ri yozilgan bo'lishi mumkin."}</p>
+      <div className="pg-go ks-e"><button className="btn" onClick={() => navigate('/')}>Bosh sahifaga o'tish</button></div>
+    </div>
+  );
+}
+
 function App() {
+  const { pathname } = useLocation();
   const [lang, setLang] = useState('latn');
   const data = useData();
   const { currentUser, token, logout, appSettings, backendOnline, hydrated, dirty } = data;
@@ -70,7 +84,7 @@ function App() {
       onLogout={logout} appName={appSettings.appName || 'Sementchi'}
       backendOnline={backendOnline} dirty={dirty} archive={archive}
     >
-            <Routes>
+            {!canOpen(pathname, currentUser.role) ? <NoAccess path={pathname} /> : <Routes>
               <Route path="/"               element={<Dashboard />} />
               <Route path="/login"          element={<Dashboard />} />
               <Route path="/gen_info"       element={<UmumiyMalumot  lang={lang} />} />
@@ -105,7 +119,7 @@ function App() {
               <Route path="/robot"          element={<Robot />} />
               <Route path="/tekshiruv"      element={<SelfAudit />} />
               <Route path="/settings"       element={<Settings       lang={lang} />} />
-            </Routes>
+            </Routes>}
     </Layout>
   );
 }

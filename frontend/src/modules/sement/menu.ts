@@ -61,9 +61,23 @@ export const SETTINGS_ITEM: MenuItem = { path: '/settings', latn: 'Sozlamalar', 
 
 export const ALL_ITEMS: MenuItem[] = [HOME_ITEM, SETTINGS_ITEM, ...MENU_GROUPS.flatMap(g => g.items)]
 
-// Sahifa ruxsati: menyudagi rol bilan bir xil ("kassir" = sotuvchi)
+// Menyuda yo'q, faqat eski yozuvga havola orqali ochiladigan sahifalar
+const HIDDEN_PAGES: Record<string, string[]> = { '/sold_tons': [A, S], '/income': [A], '/expense': [A] }
+
+const clean = (path: string) => path.split('?')[0].replace(/\/+$/, '') || '/'
+
+// Bunday sahifa umuman bormi
+export const pageExists = (path: string): boolean => {
+  const p = clean(path)
+  return p === '/login' || p in HIDDEN_PAGES || ALL_ITEMS.some(i => i.path === p)
+}
+
+// Sahifa ruxsati — YAGONA manba: menyu ham, havolalar ham, manzilni qo'lda yozish ham (App.jsx) shundan so'raydi.
+// "kassir" = sotuvchi. Bosh sahifa hammaga ochiq, aks holda xodim hech qayerga kira olmay qoladi.
 export function canOpen(path: string, role: string): boolean {
+  const p = clean(path)
+  if (p === '/' || p === '/login') return true
   const eff = role === 'kassir' ? 'sotuvchi' : role
-  const hit = ALL_ITEMS.find(i => i.path === path.split('?')[0])
-  return !!hit && (hit.roles.includes(eff) || hit.roles.includes(role))
+  const roles = HIDDEN_PAGES[p] || ALL_ITEMS.find(i => i.path === p)?.roles || []
+  return roles.includes(eff) || roles.includes(role)
 }

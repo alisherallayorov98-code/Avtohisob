@@ -159,6 +159,8 @@ Yangi tekshiruv kerak bo'lsa — yangi qoida + test.
 **Ombor sanash** (`/sement/sanash`, admin+omborchi): `lib/stockCount.js` — sanash (`count_rows`) qoldiqni O'ZGARTIRMAYDI, faqat admin `fixTons` bilan to'g'rilaydi
 (qoldiq formulalariga `fixSum` orqali qo'shiladi); sanashdan keyin eski sanaga kiritilgan yozuv farqni o'zi kichraytiradi, to'g'rilangan bo'lsa "qayta to'g'rilash" so'raladi.
 Server: admin bo'lmagan xodim faqat yangi sanash qo'shadi; client yubormagan bo'lim o'chmaydi (`statePut.ts`).
+**Sahifa ruxsati**: YAGONA manba `menu.ts` `canOpen` (menyu, havolalar va `App.jsx` darvozasi shundan so'raydi); yangi sahifa menu.ts'ga yozilmasa hech kimga ochilmaydi
+(test `lib/access.test.js`). Bu faqat ekran himoyasi — `GET /state` hamma xodimga butun holatni beradi.
 Frontend — eski JSX o'zgarishsiz ko'chirilgan (`allowJs`), `router.jsx` (absolyut yo'llarga `/sement` qo'shadi), `storage.js`
 (localStorage kalitlari `sement:` bilan), CSS `.sement-root` ichida. `lib/*.test.js` — `node --test` bilan (jestda EMAS):
 `cd frontend && node --test src/modules/sement/lib/*.test.js src/modules/sement/lib/robot/*.test.js`. 1-versiyada YO'Q: Telegram botlar (zayavka, xabarnoma, haydovchi), SMS,
