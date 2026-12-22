@@ -134,6 +134,9 @@ Pul yaxlitligi: `lib/integrity.ts` (sof, 9 tekshiruv A1–F) + `services/integri
 Akt-sverka va tekshiruv BIR yuklovchidan oladi (`services/reconciliationLoader.ts`); yangi pul qoidasi/jadvali qo'shilsa — yangi tekshiruv ham qo'shing.
 "Tizim holati" (Sozlamalar tabi, faqat admin): `lib/systemStatus.ts` (sof) + `controllers/system.ts` (`/api/ekohisob/system/status|integrity|integrity/run`); env QIYMATI qaytarilmaydi, qo'lda tekshiruv 10 daqiqada 1 marta + audit.
 
+**EkoHisob staging va E2E (0B)**: `EKO_STAGING=1` — SMS simulyatsiya (`providerMsgId='staging'`), botlar o'chiq; ishga tushirgich `backend/scripts/eko-staging-server.ts` (faqat localhost tarmog'i, `.env.staging`, `server.ts` o'zgarmagan), anonimlashtirish `eko-staging-anonymize.ts` (yangi EkoHisob matn ustuni `lib/anonymize.ts` `FIELD_POLICY`ga qo'shilmasa test yiqiladi).
+To'lov taqsimoti fixture `lib/__fixtures__/allocation-cases.json` backend (jest) va frontend (`npx vitest run`) uchun umumiy; E2E `frontend/e2e/` (`npm run e2e`, CI'da YO'Q). Yo'riqnoma `docs/ekohisob-staging.md`.
+
 **Sement moduli** (5-biznes: sement savdosi, eski mustaqil SEMENT dasturidan; backend `backend/src/modules/sement`, frontend
 `frontend/src/modules/sement`, `/sement/*`, alohida kirish `/sement/login` = tashkilot + xodim + parol, sayt egasi paneli `/sement/sa` —
 AutoHisob `super_admin` o'z email/paroli bilan). Modeli ATAYLAB eski: tashkilotning BUTUN holati bitta JSON (`sement_accounts.state`),
