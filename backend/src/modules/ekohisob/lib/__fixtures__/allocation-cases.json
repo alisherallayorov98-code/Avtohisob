@@ -1,0 +1,165 @@
+{
+  "_izoh": "To'lovni oylarga taqsimlash: BITTA haqiqat manbai. Backend (paymentAllocation.allocatePayment) ham, frontend (paymentMath.previewAllocation/advanceOf/totalDebt) ham shu fayldagi kutilgan natijaga mos kelishi shart. Natijalar QO'LDA hisoblangan (kod ishlatilmagan). Qoida: tanlangan oy -> eng eski qarz (oy o'sish tartibi) -> ortgani avans (tanlangan oyga qo'shiladi). Natija tartibi: tanlangan oy birinchi, qolganlari oy bo'yicha o'sish tartibida. Qarz <= 0 yozuvlari e'tiborga olinmaydi; bir oy ikki marta kelsa qarzlar yig'iladi.",
+  "_maydonlar": {
+    "frontendSkip": "UI shu kirishni yarata olmaydi (masalan summa parseAmount orqali butun bo'ladi) — frontend testida o'tkazib yuboriladi, sabab yoziladi",
+    "knownFrontendDivergence": "frontend hozir kutilgan natijani bermaydi (bilingan farq) — frontend testida it.fails; tuzatilgach bayroqni olib tashlang"
+  },
+  "cases": [
+    {
+      "name": "qarzsiz tashkilot — hammasi avans",
+      "amount": 100000, "selectedMonth": "2026-03", "debts": [],
+      "expected": { "allocations": [{ "month": "2026-03", "amount": 100000 }], "advance": 100000, "appliedToOlder": 0, "totalDebt": 0 }
+    },
+    {
+      "name": "tanlangan oy qarzidan kam",
+      "amount": 40000, "selectedMonth": "2026-03", "debts": [{ "month": "2026-03", "debt": 100000 }],
+      "expected": { "allocations": [{ "month": "2026-03", "amount": 40000 }], "advance": 0, "appliedToOlder": 0, "totalDebt": 100000 }
+    },
+    {
+      "name": "tanlangan oy qarziga teng",
+      "amount": 100000, "selectedMonth": "2026-03", "debts": [{ "month": "2026-03", "debt": 100000 }],
+      "expected": { "allocations": [{ "month": "2026-03", "amount": 100000 }], "advance": 0, "appliedToOlder": 0, "totalDebt": 100000 }
+    },
+    {
+      "name": "ortiqcha summa eng eski qarzdan yopiladi",
+      "amount": 250000, "selectedMonth": "2026-03",
+      "debts": [{ "month": "2026-01", "debt": 100000 }, { "month": "2026-02", "debt": 100000 }, { "month": "2026-03", "debt": 100000 }],
+      "expected": { "allocations": [{ "month": "2026-03", "amount": 100000 }, { "month": "2026-01", "amount": 100000 }, { "month": "2026-02", "amount": 50000 }], "advance": 0, "appliedToOlder": 150000, "totalDebt": 300000 }
+    },
+    {
+      "name": "hamma qarz yopiladi, ortgani avans (tanlangan oyga qo'shiladi)",
+      "amount": 350000, "selectedMonth": "2026-03",
+      "debts": [{ "month": "2026-01", "debt": 100000 }, { "month": "2026-02", "debt": 100000 }, { "month": "2026-03", "debt": 100000 }],
+      "expected": { "allocations": [{ "month": "2026-03", "amount": 150000 }, { "month": "2026-01", "amount": 100000 }, { "month": "2026-02", "amount": 100000 }], "advance": 50000, "appliedToOlder": 200000, "totalDebt": 300000 }
+    },
+    {
+      "name": "tanlangan oyda qarz yo'q, eski qarz bor — avans qatori yo'q",
+      "amount": 150000, "selectedMonth": "2026-04",
+      "debts": [{ "month": "2026-01", "debt": 100000 }, { "month": "2026-02", "debt": 100000 }],
+      "expected": { "allocations": [{ "month": "2026-01", "amount": 100000 }, { "month": "2026-02", "amount": 50000 }], "advance": 0, "appliedToOlder": 150000, "totalDebt": 200000 }
+    },
+    {
+      "name": "tanlangan oyda qarz yo'q + eski qarz + avans — tanlangan oy BIRINCHI qatorda",
+      "amount": 250000, "selectedMonth": "2026-04",
+      "debts": [{ "month": "2026-01", "debt": 100000 }, { "month": "2026-02", "debt": 100000 }],
+      "knownFrontendDivergence": "frontend avans qatorini OXIRIDA qaytaradi ([01, 02, 04]); backend tanlangan oyni birinchi qo'yadi ([04, 01, 02]) — kvitansiya shu oy nomiga yoziladi",
+      "expected": { "allocations": [{ "month": "2026-04", "amount": 50000 }, { "month": "2026-01", "amount": 100000 }, { "month": "2026-02", "amount": 100000 }], "advance": 50000, "appliedToOlder": 200000, "totalDebt": 200000 }
+    },
+    {
+      "name": "bir oy ikki manbadan — qarzlar yig'iladi",
+      "amount": 120000, "selectedMonth": "2026-03",
+      "debts": [{ "month": "2026-03", "debt": 60000 }, { "month": "2026-03", "debt": 40000 }, { "month": "2026-01", "debt": 50000 }],
+      "expected": { "allocations": [{ "month": "2026-03", "amount": 100000 }, { "month": "2026-01", "amount": 20000 }], "advance": 0, "appliedToOlder": 20000, "totalDebt": 150000 }
+    },
+    {
+      "name": "nol summa",
+      "amount": 0, "selectedMonth": "2026-03", "debts": [{ "month": "2026-03", "debt": 100000 }],
+      "expected": { "allocations": [], "advance": 0, "appliedToOlder": 0, "totalDebt": 100000 }
+    },
+    {
+      "name": "manfiy summa — hech narsa yozilmaydi",
+      "amount": -5000, "selectedMonth": "2026-03", "debts": [{ "month": "2026-03", "debt": 100000 }],
+      "expected": { "allocations": [], "advance": 0, "appliedToOlder": 0, "totalDebt": 100000 }
+    },
+    {
+      "name": "kasr summa — butun qismi olinadi (so'm butun)",
+      "amount": 100000.7, "selectedMonth": "2026-03", "debts": [{ "month": "2026-03", "debt": 100000 }],
+      "frontendSkip": "UI summani parseAmount orqali butun songa aylantiradi (kasr kirita olmaydi)",
+      "expected": { "allocations": [{ "month": "2026-03", "amount": 100000 }], "advance": 0, "appliedToOlder": 0, "totalDebt": 100000 }
+    },
+    {
+      "name": "qarz yozuvlari 0 yoki manfiy — e'tiborga olinmaydi, yig'indi summadan oshmaydi",
+      "amount": 100000, "selectedMonth": "2026-03",
+      "debts": [{ "month": "2026-01", "debt": -50000 }, { "month": "2026-02", "debt": 0 }, { "month": "2026-03", "debt": 30000 }],
+      "frontendSkip": "server (computeOpenDebts) faqat musbat qarzni qaytaradi, UI manfiy qarzni olmaydi",
+      "expected": { "allocations": [{ "month": "2026-03", "amount": 100000 }], "advance": 70000, "appliedToOlder": 0, "totalDebt": 30000 }
+    },
+    {
+      "name": "katta summalar (2 mlrd)",
+      "amount": 2000000000, "selectedMonth": "2026-03",
+      "debts": [{ "month": "2026-03", "debt": 1500000000 }, { "month": "2026-01", "debt": 400000000 }],
+      "expected": { "allocations": [{ "month": "2026-03", "amount": 1600000000 }, { "month": "2026-01", "amount": 400000000 }], "advance": 100000000, "appliedToOlder": 400000000, "totalDebt": 1900000000 }
+    },
+    {
+      "name": "tanlangan oy eng eskisi — qolganlari undan keyin",
+      "amount": 150000, "selectedMonth": "2026-01",
+      "debts": [{ "month": "2026-01", "debt": 100000 }, { "month": "2026-02", "debt": 100000 }, { "month": "2026-03", "debt": 100000 }],
+      "expected": { "allocations": [{ "month": "2026-01", "amount": 100000 }, { "month": "2026-02", "amount": 50000 }], "advance": 0, "appliedToOlder": 50000, "totalDebt": 300000 }
+    },
+    {
+      "name": "tanlangan oy eng yangisi, qisman — eski qarzga tegilmaydi",
+      "amount": 80000, "selectedMonth": "2026-03",
+      "debts": [{ "month": "2026-01", "debt": 100000 }, { "month": "2026-03", "debt": 100000 }],
+      "expected": { "allocations": [{ "month": "2026-03", "amount": 80000 }], "advance": 0, "appliedToOlder": 0, "totalDebt": 200000 }
+    },
+    {
+      "name": "summa jami qarzga teng",
+      "amount": 300000, "selectedMonth": "2026-02",
+      "debts": [{ "month": "2026-01", "debt": 100000 }, { "month": "2026-02", "debt": 100000 }, { "month": "2026-03", "debt": 100000 }],
+      "expected": { "allocations": [{ "month": "2026-02", "amount": 100000 }, { "month": "2026-01", "amount": 100000 }, { "month": "2026-03", "amount": 100000 }], "advance": 0, "appliedToOlder": 200000, "totalDebt": 300000 }
+    },
+    {
+      "name": "jami qarzdan 1 so'm kam",
+      "amount": 299999, "selectedMonth": "2026-02",
+      "debts": [{ "month": "2026-01", "debt": 100000 }, { "month": "2026-02", "debt": 100000 }, { "month": "2026-03", "debt": 100000 }],
+      "expected": { "allocations": [{ "month": "2026-02", "amount": 100000 }, { "month": "2026-01", "amount": 100000 }, { "month": "2026-03", "amount": 99999 }], "advance": 0, "appliedToOlder": 199999, "totalDebt": 300000 }
+    },
+    {
+      "name": "jami 1 so'm",
+      "amount": 1, "selectedMonth": "2026-03", "debts": [{ "month": "2026-03", "debt": 100000 }],
+      "expected": { "allocations": [{ "month": "2026-03", "amount": 1 }], "advance": 0, "appliedToOlder": 0, "totalDebt": 100000 }
+    },
+    {
+      "name": "qarzlar tartibsiz kelsa ham eng eskisidan yopiladi",
+      "amount": 25, "selectedMonth": "2026-03",
+      "debts": [{ "month": "2026-03", "debt": 10 }, { "month": "2026-01", "debt": 10 }, { "month": "2026-02", "debt": 10 }],
+      "expected": { "allocations": [{ "month": "2026-03", "amount": 10 }, { "month": "2026-01", "amount": 10 }, { "month": "2026-02", "amount": 5 }], "advance": 0, "appliedToOlder": 15, "totalDebt": 30 }
+    },
+    {
+      "name": "yil chegarasi: 2025-12 < 2026-01",
+      "amount": 150, "selectedMonth": "2026-02",
+      "debts": [{ "month": "2026-01", "debt": 100 }, { "month": "2025-12", "debt": 100 }],
+      "expected": { "allocations": [{ "month": "2025-12", "amount": 100 }, { "month": "2026-01", "amount": 50 }], "advance": 0, "appliedToOlder": 150, "totalDebt": 200 }
+    },
+    {
+      "name": "faqat tanlangan oy qarzi, summa undan ko'p — ortgani avans",
+      "amount": 150000, "selectedMonth": "2026-03", "debts": [{ "month": "2026-03", "debt": 100000 }],
+      "expected": { "allocations": [{ "month": "2026-03", "amount": 150000 }], "advance": 50000, "appliedToOlder": 0, "totalDebt": 100000 }
+    },
+    {
+      "name": "ko'p oy, har birida 1 so'm",
+      "amount": 3, "selectedMonth": "2026-04",
+      "debts": [{ "month": "2026-01", "debt": 1 }, { "month": "2026-02", "debt": 1 }, { "month": "2026-03", "debt": 1 }, { "month": "2026-04", "debt": 1 }],
+      "expected": { "allocations": [{ "month": "2026-04", "amount": 1 }, { "month": "2026-01", "amount": 1 }, { "month": "2026-02", "amount": 1 }], "advance": 0, "appliedToOlder": 2, "totalDebt": 4 }
+    },
+    {
+      "name": "tanlangan oyda aniq 0 qarz yozuvi, eski qarz bor",
+      "amount": 50000, "selectedMonth": "2026-03",
+      "debts": [{ "month": "2026-03", "debt": 0 }, { "month": "2026-01", "debt": 100000 }],
+      "expected": { "allocations": [{ "month": "2026-01", "amount": 50000 }], "advance": 0, "appliedToOlder": 50000, "totalDebt": 100000 }
+    },
+    {
+      "name": "tanlangan oyda qisman qarz, boshqa qarz yo'q, summa ko'p",
+      "amount": 120000, "selectedMonth": "2026-03", "debts": [{ "month": "2026-03", "debt": 20000 }],
+      "expected": { "allocations": [{ "month": "2026-03", "amount": 120000 }], "advance": 100000, "appliedToOlder": 0, "totalDebt": 20000 }
+    },
+    {
+      "name": "eski oy ikki marta (ikki manba) — yig'iladi",
+      "amount": 40000, "selectedMonth": "2026-03",
+      "debts": [{ "month": "2026-01", "debt": 30000 }, { "month": "2026-01", "debt": 20000 }],
+      "expected": { "allocations": [{ "month": "2026-01", "amount": 40000 }], "advance": 0, "appliedToOlder": 40000, "totalDebt": 50000 }
+    },
+    {
+      "name": "summa tanlangan oy qarziga teng, eski qarz ham bor — eskiga tegilmaydi",
+      "amount": 100000, "selectedMonth": "2026-03",
+      "debts": [{ "month": "2026-01", "debt": 100000 }, { "month": "2026-03", "debt": 100000 }],
+      "expected": { "allocations": [{ "month": "2026-03", "amount": 100000 }], "advance": 0, "appliedToOlder": 0, "totalDebt": 200000 }
+    },
+    {
+      "name": "tanlangan oy qarzsiz, eski qarz summadan kam, avans bor — avans tanlangan oyga",
+      "amount": 70, "selectedMonth": "2026-05", "debts": [{ "month": "2026-02", "debt": 20 }],
+      "knownFrontendDivergence": "avans qatori tartibi: frontend [02, 05], backend [05, 02]",
+      "expected": { "allocations": [{ "month": "2026-05", "amount": 50 }, { "month": "2026-02", "amount": 20 }], "advance": 50, "appliedToOlder": 20, "totalDebt": 20 }
+    }
+  ]
+}
