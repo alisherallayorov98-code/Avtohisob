@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus, MoreHorizontal, Download, Upload, Building2 } from 'lucide-react'
+import { Plus, MoreHorizontal, Download, Upload, Printer, Building2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import ekoApi from '../lib/ekoApi'
 import { errMsg } from '../lib/ekoErrors'
 import { invalidateEko } from '../lib/queries'
 import PaymentModal, { EntityBasic } from '../components/PaymentModal'
+import { openClearanceBulk } from '../lib/clearancePrint'
 import EntityLedgerModal from '../components/EntityLedgerModal'
 import ServiceProofModal from '../components/ServiceProofModal'
 import TalonModal from '../components/TalonModal'
@@ -100,7 +101,7 @@ export default function EntitiesPage({ readOnly = false, isAdmin = false }: { re
 
   const menuItems = [
     { key: 'xlsx', label: exporting ? 'Yuklanmoqda...' : 'Excelga yuklash', icon: <Download className="w-4 h-4" />, disabled: exporting, onSelect: exportExcel },
-    ...(isAdmin ? [{ key: 'import', label: "Excel'dan import", icon: <Upload className="w-4 h-4" />, onSelect: () => navigate('import') }] : []),
+    ...(isAdmin ? [{ key: 'import', label: "Excel'dan import", icon: <Upload className="w-4 h-4" />, onSelect: () => navigate('import') }, { key: 'clear', label: "Qarzi yo'qlarga ma'lumotnoma", icon: <Printer className="w-4 h-4" />, onSelect: openClearanceBulk }] : []),
   ]
 
   return (

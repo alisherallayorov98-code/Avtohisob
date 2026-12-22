@@ -12,6 +12,7 @@ import rateLimit from 'express-rate-limit'
 import { prisma } from '../../../lib/prisma'
 import { EkoRequest } from '../middleware/ekoAuth'
 import { uzDateTime, uzMonth, uzNum } from '../lib/dateFormat'
+import { esc, PRINT_BASE_CSS } from '../lib/printDoc'
 import { canAccessEntity } from '../lib/ekoScope'
 import { isValidVerifyToken, parseReceiptNumber } from '../lib/receiptNumber'
 
@@ -30,13 +31,6 @@ export const receiptVerifyLimiter = rateLimit({
 
 const fmtMonth = uzMonth
 const fmt = uzNum
-
-/** HTML ga qo'yiladigan matnni xavfsizlantiradi (tashkilot nomida < > bo'lishi mumkin) */
-function esc(s: unknown): string {
-  return String(s ?? '')
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-}
 
 /** Summani so'z bilan — kvitansiyada rasmiy talab */
 function amountInWords(n: number): string {
@@ -112,11 +106,12 @@ export async function printReceipt(req: EkoRequest, res: Response, next: NextFun
     const qr = await QRCode.toDataURL(verifyUrl, { margin: 0, width: 220 })
 
     res.setHeader('Content-Type', 'text/html; charset=utf-8')
-    res.send(renderReceiptHtml({ receipt, qr, verifyUrl }))
+    const org = await getOrgSettings(user.orgId)
+    res.send(renderReceiptHtml({ receipt, qr, verifyUrl, org }))
   } catch (err) { next(err) }
 }
 
-function renderReceiptHtml({ receipt, qr, verifyUrl }: { receipt: any; qr: string; verifyUrl: string }): string {
+function renderReceiptHtml({ receipt, qr, verifyUrl, org }: { receipt: any; qr: string; verifyUrl: string; org: any }): string {
   const paidAt = new Date(receipt.payment?.paidAt ?? receipt.issuedAt)
   return `<!doctype html>
 <html lang="uz">
@@ -125,60 +120,41 @@ function renderReceiptHtml({ receipt, qr, verifyUrl }: { receipt: any; qr: strin
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(receipt.receiptNumber)}</title>
 <style>
-  @page { size: A5; margin: 10mm; }
-  * { box-sizing: border-box; }
-  body {
-    font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-    margin: 0; padding: 12mm; color: #111; background: #f3f4f6;
-    -webkit-print-color-adjust: exact; print-color-adjust: exact;
-  }
-  .sheet {
-    max-width: 148mm; margin: 0 auto; background: #fff; padding: 10mm;
-    border: 1px solid #e5e7eb; border-radius: 6px;
-  }
-  h1 { font-size: 15pt; margin: 0 0 2mm; text-align: center; letter-spacing: .3px; }
-  .sub { text-align: center; color: #6b7280; font-size: 9pt; margin-bottom: 5mm; }
-  .num {
-    text-align: center; font-size: 12pt; font-weight: 700; color: #15803d;
-    border: 1.5px dashed #86efac; border-radius: 6px; padding: 2mm; margin-bottom: 5mm;
-  }
-  table { width: 100%; border-collapse: collapse; font-size: 10pt; }
-  td { padding: 1.6mm 0; vertical-align: top; }
-  td.k { color: #6b7280; width: 34%; }
-  td.v { font-weight: 600; }
-  .amount {
-    margin: 5mm 0; padding: 3mm; background: #f0fdf4; border-radius: 6px; text-align: center;
-  }
-  .amount .big { font-size: 17pt; font-weight: 800; color: #15803d; }
-  .amount .words { font-size: 8.5pt; color: #4b5563; margin-top: 1mm; font-style: italic; }
-  .foot { display: flex; gap: 4mm; align-items: center; margin-top: 6mm;
-          border-top: 1px solid #e5e7eb; padding-top: 4mm; }
-  .foot img { width: 24mm; height: 24mm; }
-  .foot .txt { font-size: 7.5pt; color: #6b7280; line-height: 1.4; }
-  .sign { margin-top: 6mm; display: flex; justify-content: space-between; font-size: 9pt; }
+  @page { size: A5; margin: 8mm; }
+  ${PRINT_BASE_CSS}
+  .btn, .sheet { max-width: 148mm; margin-left: auto; margin-right: auto; }
+  .sheet { padding: 8mm; font-size: 11pt; }
+  .org { text-align: center; border-bottom: 2px solid #000; padding-bottom: 2mm; margin-bottom: 3mm; font-size: 9.5pt; }
+  .org b { display: block; font-size: 12pt; text-transform: uppercase; }
+  h1 { font-size: 14pt; margin: 0; text-align: center; }
+  .sub { text-align: center; font-size: 9.5pt; margin-bottom: 3mm; }
+  .num { text-align: center; font-size: 13pt; font-weight: 700; border: 2px solid #000; padding: 1.5mm; margin-bottom: 3mm; }
+  .void { text-align: center; font-weight: 700; font-size: 13pt; border: 4px double #000; padding: 2mm; margin-bottom: 3mm; }
+  table { width: 100%; border-collapse: collapse; font-size: 10.5pt; }
+  td { padding: 1.3mm 0; vertical-align: top; border-bottom: 1px dotted #000; }
+  td.k { width: 34%; }
+  td.v { font-weight: 700; }
+  .amount { margin: 4mm 0; padding: 2.5mm; border: 2.5px solid #000; text-align: center; }
+  .amount .big { font-size: 18pt; font-weight: 700; }
+  .amount .words { font-size: 9.5pt; margin-top: 1mm; }
+  .sign { margin-top: 4mm; display: flex; justify-content: space-between; }
   .sign div { width: 45%; }
-  .line { border-bottom: 1px solid #9ca3af; height: 7mm; }
-  .cap { font-size: 7.5pt; color: #6b7280; text-align: center; margin-top: 1mm; }
-  .btn {
-    display: block; width: 100%; margin: 0 auto 5mm; max-width: 148mm;
-    padding: 3mm; font-size: 11pt; font-weight: 600; color: #fff; background: #16a34a;
-    border: 0; border-radius: 6px; cursor: pointer;
-  }
-  @media print {
-    body { background: #fff; padding: 0; }
-    .sheet { border: 0; border-radius: 0; padding: 0; max-width: none; }
-    .btn { display: none; }
-  }
+  .line { border-bottom: 1px solid #000; height: 8mm; }
+  .cap { font-size: 8.5pt; text-align: center; margin-top: 1mm; }
+  .foot { display: flex; gap: 4mm; align-items: center; margin-top: 4mm; border-top: 2px solid #000; padding-top: 3mm; }
+  .foot img { width: 24mm; height: 24mm; }
+  .foot .txt { font-size: 8.5pt; line-height: 1.35; word-break: break-all; }
 </style>
 </head>
 <body>
-<button class="btn" onclick="window.print()">🖨 Chop etish / PDF saqlash</button>
+<button class="btn" onclick="window.print()">Chop etish / PDF saqlash</button>
 <div class="sheet">
+  ${org.orgOfficialName ? `<div class="org"><b>${esc(org.orgOfficialName)}</b>${[org.orgStir && `STIR ${org.orgStir}`, org.orgPhone && `tel. ${org.orgPhone}`].filter(Boolean).map(esc).join(' · ')}</div>` : ''}
   <h1>TO'LOV KVITANSIYASI</h1>
   <div class="sub">Maishiy chiqindi olib chiqish xizmati</div>
   <div class="num">${esc(receipt.receiptNumber)}</div>
-  ${receipt.voidedAt ? `<div style="text-align:center;color:#b91c1c;font-weight:800;border:2px solid #b91c1c;border-radius:6px;padding:2mm;margin-bottom:4mm">
-    BEKOR QILINGAN — ${uzDateTime(receipt.voidedAt)}${receipt.voidReason ? `<div style="font-weight:500;font-size:9pt">${esc(receipt.voidReason)}</div>` : ''}
+  ${receipt.voidedAt ? `<div class="void">
+    BEKOR QILINGAN — ${uzDateTime(receipt.voidedAt)}${receipt.voidReason ? `<div style="font-weight:400;font-size:10pt">${esc(receipt.voidReason)}</div>` : ''}
   </div>` : ''}
 
   <table>

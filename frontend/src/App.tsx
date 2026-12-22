@@ -97,6 +97,7 @@ const EkoHisobLogin = lazy(() => import('./modules/ekohisob/EkoHisobLogin'))
 const EkoHisobApp = lazy(() => import('./modules/ekohisob/EkoHisobApp'))
 const TgApp = lazy(() => import('./modules/ekohisob/tg/TgApp'))
 const ReceiptVerifyPage = lazy(() => import('./modules/ekohisob/ReceiptVerifyPage'))
+const ClearanceVerifyPage = lazy(() => import('./modules/ekohisob/ClearanceVerifyPage'))
 const SavdoLogin = lazy(() => import('./modules/savdo/SavdoLogin'))
 const SaleVerifyPage = lazy(() => import('./modules/savdo/SaleVerifyPage'))
 const SavdoApp = lazy(() => import('./modules/savdo/SavdoApp'))
@@ -259,6 +260,7 @@ export default function App() {
         <Route path="/ekohisob/login" element={<EkoHisobLogin />} />
         {/* Kvitansiya QR kodi — ochiq sahifa, login'siz. '/*' dan OLDIN turishi shart. */}
         <Route path="/ekohisob/kvitansiya/:number" element={<ReceiptVerifyPage />} />
+        <Route path="/ekohisob/malumotnoma/:token" element={<ClearanceVerifyPage />} />
         <Route path="/ekohisob/*" element={<EkoHisobApp />} />
         <Route path="/savdo/hisob-faktura/:number" element={<SaleVerifyPage />} />
         <Route path="/savdo/login" element={<SavdoLogin />} />

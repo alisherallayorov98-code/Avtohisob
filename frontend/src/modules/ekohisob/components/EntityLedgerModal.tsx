@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { FileText, Plus, Scale, Download } from 'lucide-react'
+import { FileText, Plus, Scale, Download, BadgeCheck } from 'lucide-react'
 import toast from 'react-hot-toast'
 import ekoApi from '../lib/ekoApi'
 import { errMsg } from '../lib/ekoErrors'
+import { openClearance } from '../lib/clearancePrint'
 import { ekoKeys } from '../lib/queries'
 import {
   Badge, BadgeTone, Banner, Button, DebtAgeStrip, DebtAgeMonth, ErrorState, Menu, Modal, MoneyText,
@@ -126,6 +127,7 @@ export default function EntityLedgerModal({ entityId, entityName, onClose, onAdd
             items={[
               { key: 'inv', label: invoiceBusy ? 'Yuklanmoqda...' : 'Faktura (Excel)', icon: <Download className="w-4 h-4" />, disabled: invoiceBusy, onSelect: downloadInvoice },
               { key: 'akt', label: 'Akt sverka', icon: <Scale className="w-4 h-4" />, onSelect: () => openReconciliation(entityId) },
+              ...(readOnly ? [] : [{ key: 'clear', label: "Qarzi yo'qligi haqida ma'lumotnoma", icon: <BadgeCheck className="w-4 h-4" />, onSelect: () => openClearance(entityId, Boolean(isAdmin)) }]),
             ]}
             trigger={p => <Button {...p} icon={<FileText className="w-4 h-4" aria-hidden />}>Hujjatlar</Button>}
           />

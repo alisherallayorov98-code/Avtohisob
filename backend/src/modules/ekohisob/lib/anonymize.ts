@@ -47,6 +47,9 @@ export const FIELD_POLICY: Record<string, Record<string, FieldKind>> = {
   EkoHisobBotLink: { chatId: 'drop', tgUsername: 'drop', tgFirstName: 'drop', lang: 'drop' },
   EkoHisobReceipt: { receiptNumber: 'keep', voidReason: 'text', verifyToken: 'keep' },
   EkoHisobReceiptSeq: {},
+  EkoHisobClearanceCert: {
+    number: 'keep', throughMonth: 'keep', entityName: 'text', entityStir: 'digits', verifyToken: 'keep',
+  },
   EkoHisobLinkToken: { token: 'drop' },
   EkoHisobSmsLog: {
     phone: 'special', message: 'special', status: 'keep', providerMsgId: 'keep', error: 'digits',
@@ -106,6 +109,7 @@ export const MODEL_TABLE: Record<string, string> = {
   EkoHisobBotLink: 'ekohisob_bot_links',
   EkoHisobReceipt: 'ekohisob_receipts',
   EkoHisobReceiptSeq: 'ekohisob_receipt_seq',
+  EkoHisobClearanceCert: 'ekohisob_clearance_certs',
   EkoHisobLinkToken: 'ekohisob_link_tokens',
   EkoHisobSmsLog: 'ekohisob_sms_logs',
   EkoHisobPlan: 'ekohisob_plans',

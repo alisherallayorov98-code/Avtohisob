@@ -4368,3 +4368,21 @@ model SementAudit {
   @@index([slug, ts])
   @@map("sement_audit")
 }
+
+// Qarzdorlik yo'qligi to'g'risida ma'lumotnoma (berilgan paytdagi holat; FK yo'q — jurnal o'chmaydi)
+model EkoHisobClearanceCert {
+  id           String   @id @default(uuid())
+  orgId        String
+  entityId     String
+  number       String // "MLM-2026-00001"
+  throughMonth String // shu oy (YYYY-MM) oxirigacha qarz yo'q
+  entityName   String
+  entityStir   String?
+  issuedBy     String
+  issuedAt     DateTime @default(now())
+  verifyToken  String   @unique
+
+  @@unique([orgId, number])
+  @@index([entityId])
+  @@map("ekohisob_clearance_certs")
+}

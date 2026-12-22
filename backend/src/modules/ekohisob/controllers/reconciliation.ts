@@ -14,14 +14,10 @@ import { isValidIsoDate } from '../lib/uzt'
 import { getOrgSettings } from '../services/orgSettings'
 import { loadReconciliationDocs } from '../services/reconciliationLoader'
 import { uzDate, uzDateTime, uzMonth } from '../lib/dateFormat'
+import { esc, PRINT_BASE_CSS } from '../lib/printDoc'
 
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US').replace(/,/g, ' ')
 
-function esc(s: unknown): string {
-  return String(s ?? '')
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-}
 
 const DOC_LABEL: Record<string, string> = {
   charge: 'Hisob',
@@ -185,55 +181,41 @@ function renderHtml({ entity, recon, s }: { entity: any; recon: ReconResult; s: 
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Akt sverka — ${esc(entity.name)}</title>
 <style>
-  @page { size: A4; margin: 14mm; }
-  * { box-sizing: border-box; }
-  body { font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-         margin: 0; padding: 14mm; color: #111; background: #f3f4f6; font-size: 10.5pt; }
-  .sheet { max-width: 210mm; margin: 0 auto; background: #fff; padding: 12mm;
-           border: 1px solid #e5e7eb; border-radius: 6px; }
-  h1 { font-size: 14pt; text-align: center; margin: 0 0 1mm; letter-spacing: .3px; }
-  .sub { text-align: center; color: #6b7280; font-size: 9pt; margin-bottom: 6mm; }
-  .parties { display: flex; gap: 6mm; margin-bottom: 5mm; }
-  .party { flex: 1; border: 1px solid #e5e7eb; border-radius: 4px; padding: 3mm 4mm; }
-  .party h2 { font-size: 8pt; text-transform: uppercase; letter-spacing: .05em;
-              color: #6b7280; margin: 0 0 2mm; font-weight: 600; }
-  .party dl { margin: 0; font-size: 9pt; }
-  .party dt { color: #6b7280; float: left; clear: left; width: 26mm; }
-  .party dd { margin: 0 0 1mm 26mm; font-weight: 600; }
-  table { width: 100%; border-collapse: collapse; font-size: 9pt; margin-top: 2mm; }
-  th { background: #f3f4f6; font-size: 8pt; text-transform: uppercase; letter-spacing: .04em;
-       color: #4b5563; padding: 2mm; border: 1px solid #e5e7eb; text-align: left; }
-  td { padding: 1.8mm 2mm; border: 1px solid #e5e7eb; vertical-align: top; }
+  @page { size: A4; margin: 12mm; }
+  ${PRINT_BASE_CSS}
+  .btn, .sheet { max-width: 210mm; margin-left: auto; margin-right: auto; }
+  .sheet { padding: 12mm; font-size: 11pt; }
+  h1 { font-size: 14pt; text-align: center; margin: 0 0 1mm; }
+  .sub { text-align: center; font-size: 10pt; margin-bottom: 5mm; }
+  .parties { display: flex; gap: 4mm; margin-bottom: 4mm; }
+  .party { flex: 1; border: 1px solid #000; padding: 2.5mm 3mm; }
+  .party h2 { font-size: 10pt; text-transform: uppercase; margin: 0 0 1.5mm; border-bottom: 1px solid #000; padding-bottom: 1mm; }
+  .party dl { margin: 0; font-size: 9.5pt; }
+  .party dt { float: left; clear: left; width: 22mm; }
+  .party dd { margin: 0 0 .5mm 22mm; font-weight: 700; word-break: break-word; }
+  table { width: 100%; border-collapse: collapse; font-size: 9.5pt; margin-top: 2mm; }
+  th { font-size: 9pt; font-weight: 700; padding: 1.5mm; border: 1px solid #000; border-bottom-width: 2px; text-align: center; }
+  td { padding: 1.3mm 1.5mm; border: 1px solid #000; vertical-align: top; }
   td.c { white-space: nowrap; }
   td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  td.b { font-weight: 600; }
-  .dim { color: #9ca3af; font-size: 8pt; }
-  tr.open td { background: #fafafa; font-weight: 600; }
-  tr.total td { background: #f3f4f6; font-weight: 700; }
-  .verdict { margin-top: 5mm; padding: 3mm 4mm; background: #f9fafb;
-             border-left: 3px solid #16a34a; border-radius: 3px; font-size: 10pt; }
-  .words { font-size: 8.5pt; color: #4b5563; font-style: italic; margin-top: 1mm; }
-  .signs { display: flex; gap: 10mm; margin-top: 10mm; }
+  td.b { font-weight: 700; }
+  .dim { font-size: 8.5pt; }
+  tr.open td, tr.total td { font-weight: 700; }
+  tr.total td { border-top-width: 2.5px; border-bottom-width: 2.5px; }
+  .closing { break-inside: avoid; }
+  .verdict { margin-top: 4mm; padding: 2.5mm 3mm; border: 2px solid #000; }
+  .words { font-size: 10pt; margin-top: 1mm; }
+  .signs { display: flex; gap: 10mm; margin-top: 8mm; }
   .signs > div { flex: 1; }
-  .signs h3 { font-size: 9pt; margin: 0 0 6mm; font-weight: 600; }
-  .line { border-bottom: 1px solid #9ca3af; height: 8mm; }
-  .cap { font-size: 8pt; color: #6b7280; margin-top: 1mm; }
-  .missing { background: #fffbeb; border: 1px solid #fde68a; color: #92400e;
-             padding: 2.5mm 3mm; border-radius: 4px; font-size: 8.5pt; margin-bottom: 4mm; }
-  .btn { display: block; width: 100%; max-width: 210mm; margin: 0 auto 5mm;
-         padding: 3mm; font-size: 11pt; font-weight: 600; color: #fff;
-         background: #16a34a; border: 0; border-radius: 6px; cursor: pointer; }
-  @media print {
-    body { background: #fff; padding: 0; }
-    .sheet { border: 0; border-radius: 0; padding: 0; max-width: none; }
-    .btn, .missing { display: none; }
-    tr { break-inside: avoid; }
-    thead { display: table-header-group; }
-  }
+  .signs h3 { font-size: 10.5pt; margin: 0; }
+  .line { border-bottom: 1px solid #000; height: 9mm; }
+  .cap { font-size: 9pt; margin-top: 1mm; }
+  .missing { border: 2px dashed #000; padding: 2.5mm 3mm; font-size: 9.5pt; margin-bottom: 4mm; }
+  @media print { tr { break-inside: avoid; } thead { display: table-header-group; } }
 </style>
 </head>
 <body>
-<button class="btn" onclick="window.print()">🖨 Chop etish / PDF saqlash</button>
+<button class="btn" onclick="window.print()">Chop etish / PDF saqlash</button>
 <div class="sheet">
   ${s.orgOfficialName ? '' : `<div class="missing">
     Xizmat ko'rsatuvchi tomon rekvizitlari to'ldirilmagan — Sozlamalar bo'limida kiriting,
@@ -263,7 +245,7 @@ function renderHtml({ entity, recon, s }: { entity: any; recon: ReconResult; s: 
         ${entity.stir ? `<dt>STIR</dt><dd>${esc(entity.stir)}</dd>` : ''}
         ${entity.address ? `<dt>Manzil</dt><dd>${esc(entity.address)}</dd>` : ''}
         ${entity.contractNumber ? `<dt>Shartnoma</dt><dd>${esc(entity.contractNumber)}</dd>` : ''}
-        <dt>Hudud</dt><dd>${esc(entity.district ?? '—')}${entity.mahalla ? ` / ${esc(entity.mahalla)}` : ''}</dd>
+        <dt>Hudud</dt><dd>${esc(entity.district?.name ?? entity.district ?? '—')}${entity.mahalla ? ` / ${esc(entity.mahalla.name ?? entity.mahalla)}` : ''}</dd>
         ${entity.phone ? `<dt>Telefon</dt><dd>${esc(entity.phone)}</dd>` : ''}
       </dl>
     </div>
@@ -287,7 +269,7 @@ function renderHtml({ entity, recon, s }: { entity: any; recon: ReconResult; s: 
         <td class="n"></td>
         <td class="n b">${fmt(recon.openingBalance)}</td>
       </tr>` : ''}
-      ${rows || `<tr><td colspan="${showBalance ? 6 : 5}" style="text-align:center;color:#9ca3af;padding:6mm">
+      ${rows || `<tr><td colspan="${showBalance ? 6 : 5}" style="text-align:center;padding:6mm">
         Tanlangan davrda hujjat yo'q
       </td></tr>`}
       <tr class="total">
@@ -299,6 +281,7 @@ function renderHtml({ entity, recon, s }: { entity: any; recon: ReconResult; s: 
     </tbody>
   </table>
 
+  <div class="closing">
   ${showBalance ? `<div class="verdict">
     ${verdict}
     ${owed !== 0 ? `<div class="words">${esc(amountInWords(Math.abs(owed)))} so'm</div>` : ''}
@@ -320,6 +303,7 @@ function renderHtml({ entity, recon, s }: { entity: any; recon: ReconResult; s: 
       <div class="line"></div>
       <div class="cap">${esc(entity.contactName ?? 'Rahbar')} — imzo, sana, M.O'.</div>
     </div>
+  </div>
   </div>
 </div>
 </body>

@@ -70,6 +70,7 @@ import {
 } from '../controllers/settings'
 import { getSystemStatus, getIntegrity, runIntegrity } from '../controllers/system'
 
+import { issueClearance, issueClearanceBulk, verifyClearance } from '../controllers/clearance'
 const router = Router()
 
 // Excel import — fayl xotirada saqlanadi (diskka yozilmaydi), 10 MB gacha
@@ -131,6 +132,9 @@ entitiesRouter.post('/import/preview', requireEkoAdmin, importUpload.single('fil
 entitiesRouter.post('/import/confirm', requireEkoAdmin, importUpload.single('file'), confirmImport)
 // O'xshash (ehtimoliy takror) tashkilotlar — ogohlantirish uchun
 entitiesRouter.post('/similar', requireEkoCanWrite, findSimilarEntities)
+// Qarzdorlik yo'qligi to'g'risida ma'lumotnoma
+entitiesRouter.post('/clearance/bulk', requireEkoAdmin, issueClearanceBulk)
+entitiesRouter.post('/:id/clearance', requireEkoCanWrite, issueClearance)
 entitiesRouter.post('/', requireEkoCanWrite, createEntity)
 entitiesRouter.get('/:id', getEntity)
 entitiesRouter.get('/:id/card', getEntityCard)
@@ -267,6 +271,7 @@ router.get('/soliq/lookup', requireEkoAuth, requireEkoCanWrite, lookupSoliq)
 // ── Receipts ──────────────────────────────────────────────────────────────────
 // Tekshirish OCHIQ (QR kod shu yerga olib keladi) — ':id' dan OLDIN turishi shart.
 // Shaxsiy ma'lumot bermaydi: faqat haqiqiylik, summa, davr; nom maskalanadi.
+router.get('/certificates/verify/:token', receiptVerifyLimiter, verifyClearance)
 router.get('/receipts/verify-token/:token', receiptVerifyLimiter, verifyReceiptByToken)
 router.get('/receipts/verify/:number', receiptVerifyLimiter, verifyReceipt)
 router.get('/receipts/:id', requireEkoAuth, getReceipt)
