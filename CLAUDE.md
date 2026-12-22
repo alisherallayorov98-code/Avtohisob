@@ -127,6 +127,13 @@ bekor qilish ham butun guruh bo'yicha.
 Frontend dizayn tizimi: `frontend/src/modules/ekohisob/ui/` — tokenlar (`tokens.css`) va
 primitivlar. Yangi ekranda Tailwind klasslarini qo'lda yozmang, shu papkadan oling.
 
+**EkoHisob ish xavfsizligi (0A)**: `services/leaderLease.ts` — PM2 cluster'da EkoHisob cron'larini va botlarini (`ekoFieldBot`/`ekoAiBot`: `polling:false` + `pollWhileLeader`)
+faqat BITTA jarayon yuritadi (ijara `ekohisob_leader_leases`, 30 s / TTL 90 s; favqulodda tugma `EKO_LEADER_FORCE=1` — ijara tekshirilmaydi, takrorlanish xavfi bor).
+Yangi EkoHisob cron `scheduler.ts`da `ekoJob('<nom>', fn)` bilan o'raladi va `services/ekoJobs.ts` `EKO_JOBS`ga yoziladi — aks holda "Tizim holati"da ko'rinmaydi.
+Pul yaxlitligi: `lib/integrity.ts` (sof, 9 tekshiruv A1–F) + `services/integrityService.ts`, kechasi 03:00 UZT, natija `ekohisob_integrity_runs` (90 kun); O'ZI HECH NARSANI TUZATMAYDI, faqat ko'rsatadi.
+Akt-sverka va tekshiruv BIR yuklovchidan oladi (`services/reconciliationLoader.ts`); yangi pul qoidasi/jadvali qo'shilsa — yangi tekshiruv ham qo'shing.
+"Tizim holati" (Sozlamalar tabi, faqat admin): `lib/systemStatus.ts` (sof) + `controllers/system.ts` (`/api/ekohisob/system/status|integrity|integrity/run`); env QIYMATI qaytarilmaydi, qo'lda tekshiruv 10 daqiqada 1 marta + audit.
+
 **Sement moduli** (5-biznes: sement savdosi, eski mustaqil SEMENT dasturidan; backend `backend/src/modules/sement`, frontend
 `frontend/src/modules/sement`, `/sement/*`, alohida kirish `/sement/login` = tashkilot + xodim + parol, sayt egasi paneli `/sement/sa` —
 AutoHisob `super_admin` o'z email/paroli bilan). Modeli ATAYLAB eski: tashkilotning BUTUN holati bitta JSON (`sement_accounts.state`),
