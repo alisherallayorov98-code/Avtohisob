@@ -1,5 +1,4 @@
 import { useState, useEffect, useCallback } from 'react';
-import { createPortal } from 'react-dom';
 import { useSearchParams } from '../router';
 import { useData } from '../context/DataContext';
 import { api } from '../api';
@@ -15,6 +14,7 @@ import ExcelExport from '../components/ExcelExport';
 import CustomerCard from '../components/CustomerCard';
 import DateRangeFilter from '../components/DateRangeFilter';
 import Paginator from '../components/Paginator';
+import Modal from '../components/Modal';
 import { filterByRange } from '../lib/dateRange';
 import { isTransferRow } from '../lib/transferRow';
 import { useFocusRow } from '../lib/useFocusRow';
@@ -672,16 +672,6 @@ export default function Kassir() {
       )}
     </div>
   );
-}
-
-function Modal({ title, onClose, children }) {
-  return createPortal(
-    <div className="sement-root sm-modal" onClick={onClose}>
-      <div className="pf pg" onClick={e => e.stopPropagation()} role="dialog" aria-label={title}>
-        <header><b>{title}</b><button type="button" onClick={onClose} aria-label="Yopish">✕</button></header>
-        {children}
-      </div>
-    </div>, document.body);
 }
 
 // ── EditModal (kassa yozuvi) ──────────────────────────────────────────────────

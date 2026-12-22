@@ -12,7 +12,7 @@
  */
 
 import { useState } from 'react';
-import { createPortal } from 'react-dom';
+import Modal from './Modal';
 import { useData } from '../context/DataContext';
 import { sameName } from '../lib/customerRef';
 
@@ -45,6 +45,7 @@ export default function SupplierSelect({
 
   const handleNewSup = (e) => {
     e.preventDefault();
+    e.stopPropagation(); // oyna tashqi forma ichida: usiz tashqi forma ham yuborilib ketadi
     if (!newSup.name) return;
     const phone = newSup.phone.trim() === '+998' ? '' : newSup.phone.trim();
     addSupplier({ ...newSup, phone });
@@ -66,8 +67,8 @@ export default function SupplierSelect({
 
   return (
     <>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 2, position: 'relative' }}>
-        <div style={{ position: 'relative' }}>
+      <div className="cs" style={{ display: 'flex', alignItems: 'center', gap: 2, position: 'relative' }}>
+        <div className="cs-i" style={{ position: 'relative' }}>
           <input
             value={value}
             onChange={e => { onChange(e.target.value); setOpen(true); }}
@@ -80,7 +81,7 @@ export default function SupplierSelect({
           />
 
           {open && (
-            <div style={{
+            <div className="cs-l" style={{
               position: 'absolute', top: '100%', left: 0, zIndex: 500,
               background: '#fff', border: '1px solid #aaa', borderRadius: 3,
               minWidth: 230, maxHeight: 200, overflowY: 'auto',
@@ -98,8 +99,8 @@ export default function SupplierSelect({
                     onMouseEnter={e => e.currentTarget.style.background = '#e0f2f1'}
                     onMouseLeave={e => e.currentTarget.style.background = '#fff'}
                   >
-                    <b style={{ color: accentColor, fontSize: 13 }}>🏭 {n}</b>
-                    {phoneOf(n) && <span style={{ color: '#555', fontSize: 10 }}>📞 {phoneOf(n)}</span>}
+                    <b style={{ color: accentColor, fontSize: 13 }}>{n}</b>
+                    {phoneOf(n) && <span style={{ color: '#555', fontSize: 10 }}>{phoneOf(n)}</span>}
                   </div>
                 ))
               ) : (
@@ -120,7 +121,7 @@ export default function SupplierSelect({
                 onMouseLeave={e => e.currentTarget.style.background = '#e0f2f1'}
               >
                 <span style={{ fontSize: 16 }}>+</span>
-                {isNewName ? <>"{query}" ni yetkazib beruvchi sifatida saqlash</> : 'Yangi yetkazib beruvchi'}
+                {isNewName ? <>"{query}" ni zavodlarga qo'shish</> : 'Yangi zavod'}
               </div>
             </div>
           )}
@@ -136,14 +137,15 @@ export default function SupplierSelect({
                 borderRadius: 4, whiteSpace: 'nowrap',
               }}
             >
-              💾 "{query}" ni saqlash
+              "{query}" ni saqlash
             </button>
           )}
         </div>
 
         <button
           type="button"
-          title="Yangi yetkazib beruvchi qo'shish"
+          className="cs-b"
+          title="Yangi zavod qo'shish"
           onClick={openModal}
           style={{
             padding: '3px 7px', fontSize: 14, fontWeight: 'bold',
@@ -153,53 +155,17 @@ export default function SupplierSelect({
         >+</button>
       </div>
 
-      {modal && createPortal(
-        <div
-          style={{
-            position: 'fixed', top: 0, left: 0, width: '100%', height: '100%',
-            background: 'rgba(0,0,0,0.45)', zIndex: 9000,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}
-          onClick={() => setModal(false)}
-        >
-          <div
-            style={{ background: '#fff', borderRadius: 6, padding: 24, boxShadow: '0 4px 24px rgba(0,0,0,0.3)', minWidth: 340, maxWidth: 400 }}
-            onClick={e => e.stopPropagation()}
-          >
-            <div style={{ fontWeight: 'bold', fontSize: 15, color: accentColor, marginBottom: 16 }}>
-              🏭 Yangi yetkazib beruvchi qo'shish
+      {modal && (
+        <Modal title="Yangi zavod" onClose={() => setModal(false)}>
+          <form onSubmit={handleNewSup}>
+            <div className="ld-p">
+              <label className="c">Nomi<input value={newSup.name} onChange={e => setNewSup({ ...newSup, name: e.target.value })} required autoFocus /></label>
+              <label>Telefon<input value={newSup.phone} inputMode="tel" onChange={e => setNewSup({ ...newSup, phone: e.target.value })} /></label>
+              <label className="c">Izoh<input value={newSup.note} onChange={e => setNewSup({ ...newSup, note: e.target.value })} /></label>
             </div>
-            <form onSubmit={handleNewSup}>
-              {[
-                { key: 'name',  label: 'Nomi *',   ph: 'Zavod / yetkazib beruvchi nomi', req: true },
-                { key: 'phone', label: 'Telefon',  ph: '+998 90 000 00 00',              req: false, mode: 'tel' },
-                { key: 'note',  label: 'Izoh',     ph: "Qo'shimcha ma'lumot",            req: false },
-              ].map(({ key, label, ph, req, mode }) => (
-                <div key={key} style={{ marginBottom: 10 }}>
-                  <label style={{ display: 'block', fontSize: 11, fontWeight: 'bold', color: '#555', marginBottom: 3 }}>{label}</label>
-                  <input
-                    placeholder={ph}
-                    value={newSup[key]}
-                    onChange={e => setNewSup({ ...newSup, [key]: e.target.value })}
-                    required={req}
-                    inputMode={mode}
-                    autoFocus={key === 'name'}
-                    style={{ width: '100%', padding: '6px 8px', fontSize: 13, border: '1px solid #ccc', borderRadius: 3, boxSizing: 'border-box' }}
-                  />
-                </div>
-              ))}
-              <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
-                <button type="submit" style={{ flex: 1, padding: '7px 0', fontWeight: 'bold', fontSize: 13, background: accentColor, color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer' }}>
-                  ✓ Saqlash
-                </button>
-                <button type="button" onClick={() => setModal(false)} style={{ flex: 1, padding: '7px 0', fontSize: 13, background: '#ffebee', border: '1px solid #e53935', borderRadius: 4, cursor: 'pointer', color: '#dc2626' }}>
-                  ✕ Bekor
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>,
-        document.body
+            <div className="pg-go"><button type="submit" className="btn">Saqlash</button><button type="button" className="btn q" onClick={() => setModal(false)}>Bekor qilish</button></div>
+          </form>
+        </Modal>
       )}
     </>
   );

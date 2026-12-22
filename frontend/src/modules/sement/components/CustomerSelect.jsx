@@ -12,7 +12,7 @@
  */
 
 import { useState } from 'react';
-import { createPortal } from 'react-dom';
+import Modal from './Modal';
 import { useData } from '../context/DataContext';
 import { sameName } from '../lib/customerRef';
 
@@ -86,6 +86,7 @@ export default function CustomerSelect({
 
   const handleNewCust = (e) => {
     e.preventDefault();
+    e.stopPropagation(); // oyna tashqi forma ichida: usiz tashqi forma (sotuv, kirim) ham yuborilib ketadi
     if (!newCust.name) return;
     // Faqat "+998" qolgan bo'lsa (raqam kiritilmagan) — bo'sh deb saqlaymiz
     const phone = newCust.phone.trim() === '+998' ? '' : newCust.phone.trim();
@@ -236,88 +237,18 @@ export default function CustomerSelect({
       </div>
 
       {/* ── Yangi mijoz modali (Portal orqali — forma ichma-ich bo'lmasligi uchun) ── */}
-      {modal && createPortal(
-        <div
-          style={{
-            position: 'fixed', top: 0, left: 0, width: '100%', height: '100%',
-            background: 'rgba(0,0,0,0.45)', zIndex: 9000,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}
-          onClick={() => setModal(false)}
-        >
-          <div
-            style={{
-              background: '#fff', borderRadius: 6, padding: 24,
-              boxShadow: '0 4px 24px rgba(0,0,0,0.3)', minWidth: 340, maxWidth: 400,
-            }}
-            onClick={e => e.stopPropagation()}
-          >
-            {/* Header */}
-            <div style={{
-              fontWeight: 'bold', fontSize: 15, color: accentColor,
-              marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8,
-            }}>
-              👤 Yangi mijoz qo'shish
+      {modal && (
+        <Modal title="Yangi mijoz" onClose={() => setModal(false)}>
+          <form onSubmit={handleNewCust}>
+            <div className="ld-p">
+              <label className="c">Ismi<input value={newCust.name} onChange={e => setNewCust({ ...newCust, name: e.target.value })} required autoFocus /></label>
+              <label>Telefon<input value={newCust.phone} inputMode="tel" onChange={e => setNewCust({ ...newCust, phone: e.target.value })} /></label>
+              <label className="c">Manzil<input value={newCust.address} onChange={e => setNewCust({ ...newCust, address: e.target.value })} /></label>
+              <label className="c">Izoh<input value={newCust.note} onChange={e => setNewCust({ ...newCust, note: e.target.value })} /></label>
             </div>
-
-            <form onSubmit={handleNewCust}>
-              {[
-                { key: 'name',    label: 'Ism *',    ph: 'Mijoz ismi yoki korxona nomi', req: true  },
-                { key: 'phone',   label: 'Telefon',  ph: '+998 90 000 00 00',             req: false, mode: 'tel' },
-                { key: 'address', label: 'Manzil',   ph: "Shahar, ko'cha, uy",            req: false },
-                { key: 'note',    label: 'Izoh',     ph: "Qo'shimcha ma'lumot",           req: false },
-              ].map(({ key, label, ph, req, mode }) => (
-                <div key={key} style={{ marginBottom: 10 }}>
-                  <label style={{
-                    display: 'block', fontSize: 11,
-                    fontWeight: 'bold', color: '#555', marginBottom: 3,
-                  }}>
-                    {label}
-                  </label>
-                  <input
-                    placeholder={ph}
-                    value={newCust[key]}
-                    onChange={e => setNewCust({ ...newCust, [key]: e.target.value })}
-                    required={req}
-                    inputMode={mode}
-                    autoFocus={key === 'name'}
-                    style={{
-                      width: '100%', padding: '6px 8px', fontSize: 13,
-                      border: '1px solid #ccc', borderRadius: 3,
-                      boxSizing: 'border-box',
-                      outline: req && !newCust[key] ? '1px solid #e53935' : undefined,
-                    }}
-                  />
-                </div>
-              ))}
-
-              <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
-                <button
-                  type="submit"
-                  style={{
-                    flex: 1, padding: '7px 0', fontWeight: 'bold', fontSize: 13,
-                    background: accentColor, color: '#fff',
-                    border: 'none', borderRadius: 4, cursor: 'pointer',
-                  }}
-                >
-                  ✓ Saqlash
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setModal(false)}
-                  style={{
-                    flex: 1, padding: '7px 0', fontSize: 13,
-                    background: '#ffebee', border: '1px solid #e53935',
-                    borderRadius: 4, cursor: 'pointer', color: '#dc2626',
-                  }}
-                >
-                  ✕ Bekor
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>,
-        document.body
+            <div className="pg-go"><button type="submit" className="btn">Saqlash</button><button type="button" className="btn q" onClick={() => setModal(false)}>Bekor qilish</button></div>
+          </form>
+        </Modal>
       )}
     </>
   );
