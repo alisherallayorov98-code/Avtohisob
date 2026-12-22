@@ -47,7 +47,7 @@ test('o‘chirilgan sotuvga ishlatilgan avans "topilmadi" deb belgilanadi', () =
 });
 
 test('avtomatik yozuvni qo‘lda tahrirlamaslik haqida ogohlantiriladi', () => {
-  assert.match(editHint('debt', debt), /AVTOMATIK/);
+  assert.match(editHint('debt', debt), /dastur o'zi yozgan/);
   assert.equal(editHint('sale', sale), null);
 });
 

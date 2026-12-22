@@ -18,5 +18,5 @@ export const AUDIT_HELP = {
   'recv-over-used':        ["Mashinani oching: kimga necha tonna yozilgani ko'rinadi.", '/recv_tons', 'Olingan tonna'],
   'pending-recv-sold':     ["Mashina kelgan bo'lsa, tasdiqlang.", '/recv_tons', 'Olingan tonna'],
   'transfer-unbalanced':   ["Ko'chirishning bir tomoni o'zgargan. Uni bekor qilib, qaytadan yozing.", '/gen_info', 'Qoldiqlar'],
-  'bad-date':              ["Bunday yozuvlar hisobotga tushmaydi. Sozlamalarda sanani tuzatish bo'limi bor.", '/settings', 'Sozlamalar'],
+  'bad-date':              ["Bunday yozuvlar hisobotga tushmaydi. Sozlamalarda sanani tuzatish bo'limi bor.", '/settings?tab=import', 'Sozlamalar'],
 };

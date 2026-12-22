@@ -509,3 +509,25 @@ button.sh-go:last-child:not(.sh-li *) { margin-top:12px; }
 .au-c { columns:2; column-gap:40px; margin:0; padding-left:20px; color:var(--mid); line-height:1.7; }
 .au-c li { break-inside:avoid; }
 @media (max-width:760px) { .au-w { max-width:none; } .au-c { columns:1; } }
+
+/* ═══ Sozlamalar (.st) ════════════════════════════════════════════════════ */
+.st-h { margin-top:40px; }
+.st-c { display:flex; gap:12px; align-items:flex-start; padding:12px 0; cursor:pointer; }
+.st-c input { width:22px; height:22px; flex:none; margin:0; accent-color:var(--acc); }
+.st-c b { font-weight:600; }
+.sement-root .st-c small { display:block; margin:2px 0 0; font-size:14px; color:var(--mid); }
+.pg-f .btn + input, .pg-f [hidden] { display:none; }
+.st-l { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.st-l > span { display:inline-flex; align-items:center; min-height:44px; padding-left:14px; border-radius:10px; background:#fff; font-weight:600; white-space:nowrap; }
+.st-l > span button { width:42px; height:44px; border:0; background:none; color:var(--mid); cursor:pointer; }
+.st-l > span button:hover { color:var(--bad); }
+.st-p { display:flex; gap:8px; }
+.sement-root .st-p input { width:140px; min-height:44px; padding:0 12px; border:1px solid #d6d8da; border-radius:10px; font-size:16px; background:#fff; color:var(--ink); box-sizing:border-box; }
+.st-p .sh-go { margin:0 !important; }
+.rt-s .ks-h p { margin:3px 0 0; font-size:14px; color:var(--mid); }
+.tb.src td { padding:9px 0; }
+.tb.src td:first-child { width:170px; color:var(--mid); padding-right:14px; }
+.tb.src td.big { overflow-wrap:anywhere; }
+@media (max-width:760px) { .tb.src tbody tr:not(.ed) { display:flex; justify-content:space-between; gap:14px; border:0; border-bottom:1px solid var(--line); border-radius:0; padding:4px 0; margin:0; } .tb.src td.big { text-align:right; } .tb.src td:first-child { width:auto; padding-right:0; } }
+.st-d summary { cursor:pointer; color:var(--acc); font-weight:600; padding:8px 0; }
+.st-d p { margin:4px 0 8px; color:var(--mid); line-height:1.5; }

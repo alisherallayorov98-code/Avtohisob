@@ -5,20 +5,23 @@
 //   3) Ko'rib chiqish (nechta yozuv) → "Import qilish"
 //
 // Props:
-//   title, color, sheetName, templateName
+//   title, sheetName, templateName
 //   columns: [{ key, header, aliases?, required? }]
 //   onImport: (rows) => { added, skipped }   // haqiqiy qo'shishni ota komponent bajaradi
-//   hint?: ko'rsatma matni
+//   hint?: ko'rsatma matni;  sum?: jami ko'rsatiladigan ustun kaliti
 // ─────────────────────────────────────────────────────────────────────────────
 import { useState } from 'react';
 import * as XLSX from 'xlsx';
 
 import { excelDateToStr } from '../lib/excelDate';
+import { parseNum } from '../lib/parseNum';
 
+const fmt = (n) => Number(n || 0).toLocaleString('ru-RU').replace(/,/g, ' ');
 const norm = (s) => String(s ?? '').trim().toLowerCase().replace(/[ʻʼ'`]/g, "'");
 
-export default function ExcelImport({ title, color = '#0b5cad', sheetName, templateName, columns, onImport, hint }) {
+export default function ExcelImport({ title, sheetName, templateName, columns, onImport, hint, sum }) {
   const [preview, setPreview] = useState(null); // { rows, total, invalid }
+  const [done, setDone] = useState('');
 
   // ── Shablon yuklab olish ─────────────────────────────────────────────────
   const downloadTemplate = () => {
@@ -34,6 +37,7 @@ export default function ExcelImport({ title, color = '#0b5cad', sheetName, templ
   const handleFile = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setDone(''); setPreview(null);
     const reader = new FileReader();
     reader.onload = (ev) => {
       try {
@@ -66,7 +70,7 @@ export default function ExcelImport({ title, color = '#0b5cad', sheetName, templ
         const valid = mapped.filter(o => columns.every(c => !c.required || String(o[c.key] ?? '').trim() !== ''));
         setPreview({ rows: valid, total: raw.length, invalid: raw.length - valid.length });
       } catch {
-        alert("Faylni o'qib bo'lmadi. Bu haqiqiy Excel (.xlsx) fayl ekanini tekshiring.");
+        alert("Fayl ochilmadi. Excel fayl (.xlsx) ekanini tekshiring.");
       }
       e.target.value = '';
     };
@@ -77,69 +81,47 @@ export default function ExcelImport({ title, color = '#0b5cad', sheetName, templ
   const doImport = () => {
     if (!preview?.rows.length) return;
     const res = onImport(preview.rows) || {};
-    const added = res.added ?? preview.rows.length;
-    const skipped = res.skipped ?? 0;
-    alert(`✅ Import tugadi!\n\nQo'shildi: ${added} ta`
-      + (skipped ? `\nO'tkazib yuborildi (dublikat yoki bo'sh): ${skipped} ta` : '')
-      + (res.extra ? `\n${res.extra}` : ''));
+    if (res.cancelled) return;
     setPreview(null);
+    setDone([
+      res.added === 0 ? "Yangi yozuv yo'q." : `${res.added ?? preview.rows.length} ta yozuv qo'shildi.`,
+      res.repeated ? `${res.repeated} tasi avval bor edi, qayta yozilmadi.` : '',
+      res.skipped ? `${res.skipped} tasi o'tkazib yuborildi (bo'sh yoki avval bor).` : '',
+      res.extra || '',
+    ].filter(Boolean).join(' '));
   };
 
-  const btn = { padding: '10px 18px', border: 'none', borderRadius: 4, cursor: 'pointer', fontWeight: 'bold', fontSize: 13 };
+  const total = sum && preview ? preview.rows.reduce((s, r) => s + (Math.abs(parseNum(r[sum])) || 0), 0) : 0;
 
   return (
-    <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 8, marginBottom: 18, overflow: 'hidden' }}>
-      <div style={{ background: color, color: '#fff', padding: '10px 16px', fontWeight: 'bold' }}>{title}</div>
-      <div style={{ padding: 16 }}>
-        {hint && <p style={{ fontSize: 13, color: '#555', marginTop: 0, lineHeight: 1.6 }}>{hint}</p>}
-
-        <div style={{ fontSize: 12, color: '#777', marginBottom: 10 }}>
-          Ustunlar: <strong>{columns.map(c => c.header + (c.required ? '*' : '')).join('  |  ')}</strong>
-          <span style={{ marginLeft: 6 }}>( * — majburiy )</span>
-        </div>
-
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-          <button onClick={downloadTemplate} style={{ ...btn, background: '#455a64', color: '#fff' }}>
-            ⬇️ Shablonni yuklab olish
-          </button>
-          <label style={{ ...btn, background: color, color: '#fff', display: 'inline-block' }}>
-            📂 To'ldirilgan faylni tanlash
-            <input type="file" accept=".xlsx,.xls" onChange={handleFile} style={{ display: 'none' }} />
-          </label>
-        </div>
-
-        {/* Ko'rib chiqish */}
-        {preview && (
-          <div style={{ marginTop: 16, background: '#f9f9f9', border: '1px solid #eee', borderRadius: 6, padding: 14 }}>
-            <div style={{ fontSize: 14, marginBottom: 10 }}>
-              Faylda <strong>{preview.total}</strong> ta qator topildi.
-              Import qilinadi: <strong style={{ color: '#15803d' }}>{preview.rows.length}</strong> ta.
-              {preview.invalid > 0 && <span style={{ color: '#dc2626' }}>  (majburiy maydoni bo'sh: {preview.invalid} ta o'tkazib yuboriladi)</span>}
-            </div>
-
-            {preview.rows.length > 0 && (
-              <table className="data-table" style={{ width: '100%', marginBottom: 12 }}>
-                <thead>
-                  <tr>{columns.map(c => <th key={c.key}>{c.header}</th>)}</tr>
-                </thead>
-                <tbody>
-                  {preview.rows.slice(0, 5).map((r, i) => (
-                    <tr key={i}>{columns.map(c => <td key={c.key} style={{ fontSize: 12 }}>{String(r[c.key] ?? '') || '—'}</td>)}</tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-            {preview.rows.length > 5 && <div style={{ fontSize: 12, color: '#888', marginBottom: 10 }}>... va yana {preview.rows.length - 5} ta</div>}
-
-            <div style={{ display: 'flex', gap: 10 }}>
-              <button onClick={doImport} disabled={!preview.rows.length} style={{ ...btn, background: '#15803d', color: '#fff', opacity: preview.rows.length ? 1 : 0.5 }}>
-                ✓ {preview.rows.length} ta yozuvni import qilish
-              </button>
-              <button onClick={() => setPreview(null)} style={{ ...btn, background: '#eee', color: '#333' }}>Bekor qilish</button>
-            </div>
-          </div>
-        )}
+    <section className="pg-f">
+      <h2>{title}</h2>
+      {hint && <p className="pg-t">{hint}</p>}
+      <p className="pg-t">Fayldagi ustunlar: {columns.map(c => c.header + (c.required ? ' (shart)' : '')).join(', ')}.</p>
+      <div className="pg-go">
+        <label className="btn">Faylni tanlash<input type="file" accept=".xlsx,.xls" hidden onChange={handleFile} /></label>
+        <button type="button" className="btn q" onClick={downloadTemplate}>Namuna faylni olish</button>
       </div>
-    </div>
+      {done && <p className="ks-s ks-e" role="status">{done}</p>}
+      {preview && (
+        <>
+          <p className={`ks-s ks-e ${preview.rows.length ? '' : 'q'}`}>
+            {preview.rows.length ? <>Faylda <b>{preview.rows.length} ta</b> yozuv topildi{total > 0 && <>, jami <b>{fmt(total)} so'm</b></>}.</> : "Fayldan yozuv topilmadi. Birinchi qatorda ustun nomlari turganini tekshiring."}
+            {preview.invalid > 0 && ` ${preview.invalid} ta qatorda ${columns.filter(c => c.required).map(c => c.header.toLowerCase()).join(' yoki ')} yozilmagan, ular qo'shilmaydi.`}
+          </p>
+          {preview.rows.length > 0 && (
+            <table className="tb">
+              <thead><tr>{columns.map(c => <th key={c.key}>{c.header}</th>)}</tr></thead>
+              <tbody>{preview.rows.slice(0, 5).map((r, i) => <tr key={i}>{columns.map((c, n) => <td key={c.key} className={n === 0 ? 'h' : ''} data-l={n === 0 ? undefined : c.header}>{(c.key === sum ? fmt(Math.abs(parseNum(r[c.key]))) : String(r[c.key] ?? '')) || '—'}</td>)}</tr>)}</tbody>
+            </table>
+          )}
+          {preview.rows.length > 5 && <p className="pg-t ks-e">Birinchi 5 tasi ko'rsatildi, yana {preview.rows.length - 5} ta bor.</p>}
+          <div className="pg-go ks-e">
+            {preview.rows.length > 0 && <button type="button" className="btn" onClick={doImport}>Hammasini qo'shish</button>}
+            <button type="button" className="btn q" onClick={() => setPreview(null)}>Bekor qilish</button>
+          </div>
+        </>
+      )}
+    </section>
   );
 }

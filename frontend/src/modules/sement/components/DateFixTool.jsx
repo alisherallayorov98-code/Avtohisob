@@ -1,150 +1,51 @@
-// ─────────────────────────────────────────────────────────────────────────────
-// SANANI OMMAVIY TO'G'RILASH — import paytida noto'g'ri sana qo'yilganda.
-//
-// NEGA KERAK: qarz/avans importida bitta sana butun faylga qo'yiladi. Xato
-// yozilsa (masalan 06.07.2026 o'rniga 06.08.2026), yuzlab qatorni bittalab
-// tahrirlash amalda imkonsiz. Boshqa yo'l — hammasini o'chirib qayta import
-// qilish, lekin unda mijozlar bazasiga qo'shilgan yangi mijozlar va
-// qilingan to'lovlar ham ketardi.
-//
-// XAVFSIZLIK:
-//   · avval nechta yozuv topilgani KO'RSATILADI, keyin tasdiq so'raladi;
-//   · faqat qator sanasi o'zgaradi — to'lovlar (payments) va sarflar
-//     (usages) o'z sanasida qoladi, chunki ular haqiqatan o'sha kunlarda
-//     bo'lgan;
-//   · import qilingan qarz/avans kassaga yozuv yaratmaydi, shuning uchun
-//     bog'lanishni qayta tiklash shart emas;
-//   · o'zgarish nazorat jurnaliga tushadi (sana o'zgarishi — yuqori xavf).
-// ─────────────────────────────────────────────────────────────────────────────
+// Excel'dan olishda sana xato qo'yilgan bo'lsa, o'sha kundagi hamma qarz/avansni birdan to'g'ri kunga o'tkazadi.
+// Faqat yozuv sanasi o'zgaradi: to'lovlar o'z kunida qoladi. O'zgarish "Kim nima qildi"ga tushadi.
 import { useState } from 'react';
 import { useData } from '../context/DataContext';
 
 const fmt = (n) => Number(n || 0).toLocaleString('ru-RU').replace(/,/g, ' ');
-
-// "kk.oo.yyyy" tekshiruvi
 const validDate = (s) => {
-  const p = String(s || '').split('.');
-  if (p.length !== 3) return false;
-  const [d, m, y] = p.map(Number);
-  return d >= 1 && d <= 31 && m >= 1 && m <= 12 && y >= 2000 && y <= 2999;
+  const m = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(s);
+  if (!m) return false;
+  const [d, mo, y] = m.slice(1).map(Number), t = new Date(y, mo - 1, d);
+  return y >= 2000 && t.getMonth() === mo - 1 && t.getDate() === d;
 };
 
-const SCOPES = [
-  { v: 'debt',    label: '💰 Qarzlar' },
-  { v: 'advance', label: '🔄 Avanslar' },
-  { v: 'both',    label: 'Ikkalasi' },
-];
-
-export default function DateFixTool({ themeColor = '#0b5cad' }) {
+export default function DateFixTool() {
   const { debtRows, advanceRows, fixRowDates } = useData();
   const [scope, setScope] = useState('both');
-  const [from, setFrom]   = useState('');
-  const [to, setTo]       = useState('');
-  const [msg, setMsg]     = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [msg, setMsg] = useState('');
 
-  const wantDebt = scope === 'debt' || scope === 'both';
-  const wantAdv  = scope === 'advance' || scope === 'both';
+  const a = from.trim(), b = to.trim();
+  const debts = scope !== 'advance' && a ? debtRows.filter(r => r.date === a) : [];
+  const advs = scope !== 'debt' && a ? advanceRows.filter(r => r.date === a) : [];
+  const total = debts.length + advs.length;
+  const sum = (rows) => fmt(rows.reduce((s, r) => s + Number(r.amount || 0), 0));
+  const found = [debts.length && `${debts.length} ta qarz (${sum(debts)} so'm)`, advs.length && `${advs.length} ta avans (${sum(advs)} so'm)`].filter(Boolean).join(' va ');
 
-  // Nechta yozuv topildi — foydalanuvchi bosishdan OLDIN ko'rsin
-  const hitDebt = wantDebt && validDate(from) ? debtRows.filter(r => r.date === from) : [];
-  const hitAdv  = wantAdv  && validDate(from) ? advanceRows.filter(r => r.date === from) : [];
-  const total   = hitDebt.length + hitAdv.length;
-  const sumDebt = hitDebt.reduce((s, r) => s + Number(r.amount || 0), 0);
-  const sumAdv  = hitAdv.reduce((s, r) => s + Number(r.amount || 0), 0);
-
-  const apply = () => {
-    setMsg('');
-    if (!validDate(from) || !validDate(to)) {
-      alert("Sana \"kk.oo.yyyy\" ko'rinishida bo'lishi kerak. Masalan: 06.08.2026");
-      return;
-    }
-    if (from === to) { alert("Eski va yangi sana bir xil."); return; }
-    if (!total) { alert(`${from} sanasida bunday yozuv topilmadi.`); return; }
-
-    const parts = [];
-    if (hitDebt.length) parts.push(`Qarzlar: ${hitDebt.length} ta (${fmt(sumDebt)} so'm)`);
-    if (hitAdv.length)  parts.push(`Avanslar: ${hitAdv.length} ta (${fmt(sumAdv)} so'm)`);
-
-    if (!window.confirm(
-      `Sana o'zgartirilsinmi?\n\n${from}  →  ${to}\n\n${parts.join('\n')}\n\n` +
-      `To'lovlar va sarflar o'z sanasida qoladi.\n` +
-      `Bu o'zgarish nazorat jurnaliga yoziladi.`
-    )) return;
-
-    const res = fixRowDates({ scope, from, to });
-    setMsg(`✓ Tuzatildi — qarzlar: ${res.debts} ta, avanslar: ${res.advances} ta`);
-    setFrom(''); setTo('');
+  const apply = (e) => {
+    e.preventDefault();
+    if (!validDate(b)) { alert("To'g'ri sanani 01.12.2026 kabi yozing."); return; }
+    if (a === b) { alert('Ikkala sana bir xil.'); return; }
+    if (!window.confirm(`${found}\n\n${a} dan ${b} ga o'tkazilsinmi?\n\nMijoz qilgan to'lovlar o'z kunida qoladi.`)) return;
+    const r = fixRowDates({ scope, from: a, to: b });
+    setMsg(`Tuzatildi: ${r.debts} ta qarz, ${r.advances} ta avans.`); setFrom(''); setTo('');
   };
 
-  const inp = { padding: '8px 10px', fontSize: 13, border: '1px solid #ccc', borderRadius: 4, width: 130, fontFamily: 'monospace' };
-  const box = { background: '#fff8e1', border: '1px solid #ffe082', borderRadius: 8, padding: 20, marginBottom: 16 };
-
   return (
-    <div style={box}>
-      <h3 style={{ marginTop: 0, color: '#d97706', fontSize: 15 }}>🛠 Sanani ommaviy to'g'rilash</h3>
-      <p style={{ fontSize: 12.5, color: '#555', lineHeight: 1.7, marginTop: 0 }}>
-        Import paytida sana xato qo'yilgan bo'lsa shu yerdan tuzatiladi.
-        Bitta sanadagi <b>hamma</b> qarz/avans yozuvi yangi sanaga o'tadi.
-        To'lovlar va sarflar o'z sanasida qoladi.
-      </p>
-
-      <div style={{ display: 'flex', gap: 6, marginBottom: 12, flexWrap: 'wrap' }}>
-        {SCOPES.map(s => (
-          <button key={s.v} onClick={() => setScope(s.v)}
-            style={{
-              padding: '6px 14px', cursor: 'pointer', borderRadius: 5, fontSize: 12.5,
-              border: `2px solid ${scope === s.v ? themeColor : '#ccc'}`,
-              background: scope === s.v ? themeColor : '#fff',
-              color: scope === s.v ? '#fff' : '#555',
-              fontWeight: scope === s.v ? 'bold' : 'normal',
-            }}>
-            {s.label}
-          </button>
-        ))}
+    <form className="pg-f" onSubmit={apply}>
+      <h2>Sana noto'g'ri yozilib ketdimi?</h2>
+      <p className="pg-t">Bitta kundagi hamma qarz va avansni birdan to'g'ri kunga o'tkazadi.</p>
+      <div className="chips">{[['both', 'Ikkalasi'], ['debt', 'Faqat qarzlar'], ['advance', 'Faqat avanslar']].map(([k, l]) => <button type="button" key={k} className={scope === k ? 'on' : ''} onClick={() => setScope(k)}>{l}</button>)}</div>
+      <div className="ld-p">
+        <label>Hozir turgan xato sana<input value={from} onChange={e => { setFrom(e.target.value); setMsg(''); }} placeholder="06.07.2026" /></label>
+        <label>To'g'ri sana<input value={to} onChange={e => setTo(e.target.value)} placeholder="06.08.2026" /></label>
       </div>
-
-      <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-        <div>
-          <div style={{ fontSize: 11, fontWeight: 'bold', color: '#555', marginBottom: 3 }}>Xato sana (hozirgi)</div>
-          <input value={from} onChange={e => setFrom(e.target.value)} placeholder="06.07.2026" style={inp} />
-        </div>
-        <div style={{ fontSize: 18, color: '#888', paddingBottom: 6 }}>→</div>
-        <div>
-          <div style={{ fontSize: 11, fontWeight: 'bold', color: '#555', marginBottom: 3 }}>To'g'ri sana</div>
-          <input value={to} onChange={e => setTo(e.target.value)} placeholder="06.08.2026" style={inp} />
-        </div>
-        <button onClick={apply} disabled={!total}
-          style={{
-            padding: '9px 20px', border: 'none', borderRadius: 5, fontWeight: 'bold', fontSize: 13,
-            color: '#fff', background: total ? '#d97706' : '#bbb',
-            cursor: total ? 'pointer' : 'default',
-          }}>
-          To'g'rilash
-        </button>
-      </div>
-
-      {/* Jonli hisoblagich — bosishdan oldin nima o'zgarishini ko'rsatadi */}
-      {validDate(from) && (
-        <div style={{ marginTop: 12, fontSize: 12.5, lineHeight: 1.7,
-          color: total ? '#166534' : '#b91c1c',
-          background: total ? '#e8f5e9' : '#ffebee',
-          border: `1px solid ${total ? '#a5d6a7' : '#ef9a9a'}`,
-          padding: 10, borderRadius: 4 }}>
-          {total ? (
-            <>
-              <b>{from}</b> sanasida topildi:
-              {hitDebt.length > 0 && <div>· Qarzlar: <b>{hitDebt.length} ta</b> — {fmt(sumDebt)} so'm</div>}
-              {hitAdv.length  > 0 && <div>· Avanslar: <b>{hitAdv.length} ta</b> — {fmt(sumAdv)} so'm</div>}
-            </>
-          ) : <>{from} sanasida yozuv topilmadi.</>}
-        </div>
-      )}
-
-      {msg && (
-        <div style={{ marginTop: 12, fontSize: 12.5, color: '#166534', background: '#e8f5e9', border: '1px solid #a5d6a7', padding: 10, borderRadius: 4 }}>
-          {msg}
-        </div>
-      )}
-    </div>
+      {total > 0 ? <p className="ks-s">{a} kunida <b>{found}</b> bor.</p> : a.length >= 8 && <p className="ks-s q">{a} kunida bunday yozuv yo'q.</p>}
+      {msg && <p className="ks-s" role="status">{msg}</p>}
+      <div className="pg-go ks-e"><button className="btn" disabled={!total || !b}>Sanani tuzatish</button></div>
+    </form>
   );
 }

@@ -26,16 +26,19 @@ export const fmtCreated = (ts) => {
 // route null bo'lsa — bu yozuvni ko'rsatadigan alohida ro'yxat yo'q
 // (masalan ulgurji sotuv), u holda oynaning o'zida tahrirlanadi.
 const KIND = {
-  sale:    { icon: '🛒', title: 'Ulgurji sotuv',            route: null,            section: 'Sotuv (taqsimot / birdan sotish)' },
+  sale:    { icon: '🛒', title: 'Sotuv',            route: null,            section: 'Sotuv' },
   sold:    { icon: '📦', title: 'Sotilgan tonna (eski)',    route: '/sold_tons',    section: 'Sotilgan tonna' },
-  sklad:   { icon: '🏗', title: 'Chakana sotuv (sklad)',    route: '/kassir',       section: 'Kassir — chakana sotuv' },
+  sklad:   { icon: '🏗', title: 'Kilolab sotuv',    route: '/kassir',       section: 'Kassir' },
   recv:    { icon: '🚚', title: 'Zavoddan olingan yuk',     route: '/recv_tons',    section: 'Olingan tonna' },
-  debt:    { icon: '⚠️', title: 'Qarz yozuvi',              route: '/debts',        section: 'Qarzlar' },
-  advance: { icon: '🅰️', title: 'Avans (oldindan to\'lov)', route: '/advances',     section: 'Avanslar' },
-  cash:    { icon: '💵', title: 'Kassa yozuvi (naqd)',      route: '/kassir',       section: 'Kassir' },
-  bank:    { icon: '🏦', title: 'Bank yozuvi',              route: '/income_bank',  section: 'Bank kirim/chiqim' },
+  debt:    { icon: '⚠️', title: 'Qarz',              route: '/debts',        section: 'Qarzlar' },
+  advance: { icon: '🅰️', title: 'Avans', route: '/advances',     section: 'Avanslar' },
+  cash:    { icon: '💵', title: 'Naqd pul yozuvi',      route: '/kassir',       section: 'Kassir' },
+  bank:    { icon: '🏦', title: 'Bank yozuvi',              route: '/income_bank',  section: 'Bank' },
   click:   { icon: '📱', title: 'Click yozuvi',             route: '/income_click', section: 'Click' },
 };
+
+const PAY = { naqd: 'Naqd', bank: 'Bank', click: 'Click', nasiya: 'Qarzga', avans: 'Avansidan' };
+const payName = (c) => PAY[c] || c;
 
 export const kindMeta = (kind) => KIND[kind] || { icon: '📄', title: 'Yozuv', route: null, section: '—' };
 
@@ -55,7 +58,7 @@ export function rowFields(kind, row) {
     add('Tonna', `${fmtT(row.tons)} tn`);
     add('Narx (1 tn)', `${fmt(row.pricePerTon)} so'm`);
     add('Summa', `${fmt(num(row.tons) * num(row.pricePerTon))} so'm`);
-    add("To'lov turi", row.paymentChannel);
+    add("Qanday to'lagan", payName(row.paymentChannel));
     if (num(row.advanceUsed) > 0) add('Avansdan yechilgan', `${fmt(row.advanceUsed)} so'm`);
     add('Izoh', row.note || row.izoh);
     add('Mashina №', row.vehicleNo);
@@ -65,7 +68,7 @@ export function rowFields(kind, row) {
     add('Miqdor', `${fmt(Math.abs(num(row.kg)))} kg`);
     add('Narx (1 kg)', `${fmt(row.pricePerKg)} so'm`);
     add('Summa', `${fmt(row.amount)} so'm`);
-    add("To'lov turi", row.channel);
+    add("Qanday to'lagan", payName(row.channel));
     add('Sement turi', row.cementType);
     add('Izoh', row.note);
   } else if (kind === 'recv') {
@@ -90,7 +93,7 @@ export function rowFields(kind, row) {
     add('Avans summasi', `${fmt(row.amount)} so'm`);
     add('Ishlatilgan', `${fmt(row.used)} so'm`);
     add('Qoldiq', `${fmt(Math.max(0, num(row.amount) - num(row.used)))} so'm`);
-    add('Kanal', row.channel);
+    add("Qanday to'lagan", payName(row.channel));
     add('Izoh', row.note);
   } else {
     add('Summa', `${fmt(row.amount)} so'm`);
@@ -117,9 +120,9 @@ export function sourceChain(kind, row, data) {
     if (curKind === 'debt' || curKind === 'cash' || curKind === 'bank' || curKind === 'click') {
       // Avtomatik yozuv — uni yaratgan hujjatga o'tamiz
       if (cur.auto && cur.sourceId != null) {
-        if (cur.sourceType === 'sale')        { next = salesRows.find(r => r.id === cur.sourceId);   nextKind = 'sale';    why = 'Bu yozuv shu sotuvdan avtomatik yaratilgan'; }
-        else if (cur.sourceType === 'sold')   { next = soldRows.find(r => r.id === cur.sourceId);    nextKind = 'sold';    why = 'Bu yozuv shu sotuvdan avtomatik yaratilgan'; }
-        else if (cur.sourceType === 'sklad_sale') { next = skladRows.find(r => r.id === cur.sourceId); nextKind = 'sklad'; why = 'Bu yozuv shu chakana sotuvdan avtomatik yaratilgan'; }
+        if (cur.sourceType === 'sale')        { next = salesRows.find(r => r.id === cur.sourceId);   nextKind = 'sale';    why = 'Bu yozuv shu sotuvdan o\'zi yozilgan'; }
+        else if (cur.sourceType === 'sold')   { next = soldRows.find(r => r.id === cur.sourceId);    nextKind = 'sold';    why = 'Bu yozuv shu sotuvdan o\'zi yozilgan'; }
+        else if (cur.sourceType === 'sklad_sale') { next = skladRows.find(r => r.id === cur.sourceId); nextKind = 'sklad'; why = 'Bu yozuv shu kilolab sotuvdan o\'zi yozilgan'; }
         else if (cur.sourceType === 'advance'){ next = advanceRows.find(r => r.id === cur.sourceId); nextKind = 'advance'; why = 'Bu kassa kirimi shu avansdan yaratilgan'; }
         else if (cur.sourceType === 'recv')   { next = recvRows.find(r => r.id === cur.sourceId);    nextKind = 'recv';    why = 'Bu yozuv zavoddan olingan shu yukdan yaratilgan'; }
       }
@@ -178,13 +181,12 @@ export function derivedRows(kind, row, data) {
 export function editHint(kind, row) {
   if (!row) return null;
   if (row.auto) {
-    return "Bu yozuv AVTOMATIK yaratilgan — uni bevosita tahrirlab bo'lmaydi. " +
-           "Pastdagi manba yozuvini tuzating: qarz/kassa yozuvi o'sha manbadan qayta hisoblanadi.";
+    return "Bu yozuvni dastur o'zi yozgan. Uni tuzatish uchun pastda ko'rsatilgan asl yozuvni oching: asl yozuv tuzatilsa, bu ham o'zi o'zgaradi.";
   }
   if (kind === 'debt') {
     return num(row.paid) > 0
-      ? "Bu qarzga to'lov qayd etilgan — avval to'lovni bekor qiling, keyin tuzating."
-      : "Qo'lda kiritilgan qarz — Qarzlar bo'limidan tuzatiladi.";
+      ? "Mijoz bu qarzga pul to'lagan. Avval o'sha to'lovni bekor qiling, keyin tuzating."
+      : "Bu qarzni Qarzlar sahifasida tuzatasiz.";
   }
   return null;
 }

@@ -8,12 +8,16 @@
 // Bir oydan keyin uni topish deyarli imkonsiz edi.
 // ─────────────────────────────────────────────────────────────────────────────
 import { useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useNavigate } from '../router';
 import { useData } from '../context/DataContext';
 import { kindMeta, rowFields, sourceChain, derivedRows, editHint, fmtCreated } from '../lib/rowSource';
 import { parseNum } from '../lib/parseNum';
+import { canOpen } from '../menu';
 import CustomerSelect from './CustomerSelect';
+import Modal from './Modal';
+import MoneyInput from './MoneyInput';
+
+const PAY = { naqd: 'Naqd', bank: 'Bank', click: 'Click', nasiya: 'Qarzga', avans: 'Avansidan' };
 
 const fmt  = (n) => Number(n || 0).toLocaleString('ru-RU').replace(/,/g, ' ');
 const fmtT = (n) => { const v = Number(n || 0); return v % 1 === 0 ? String(v) : v.toFixed(2); };
@@ -37,6 +41,7 @@ export default function SourceModal({ kind, row, onClose }) {
   // Ulgurji sotuvning alohida ro'yxati yo'q — shuning uchun aynan shu oynada
   // tahrirlanadi. Qolgan turlar o'z bo'limida tahrirlanadi.
   const canEditHere = cur.kind === 'sale';
+  const canGo = !!meta.route && canOpen(meta.route, data.currentUser?.role || '');
 
   const jump = (k, r) => { if (r) { setEdit(null); setCur({ kind: k, row: r }); } };
   const goSection = () => {
@@ -61,7 +66,7 @@ export default function SourceModal({ kind, row, onClose }) {
     if (!edit.customer) { alert('Mijoz tanlanmagan.'); return; }
     if (!(tonsN > 0))   { alert("Tonna 0 dan katta bo'lishi kerak."); return; }
     if (!(priceN >= 0) || !isFinite(priceN)) { alert("Narx noto'g'ri kiritilgan."); return; }
-    if (edit.date && !DATE_RE.test(edit.date)) { alert('Sana dd.mm.yyyy ko\'rinishida bo\'lsin.'); return; }
+    if (edit.date && !DATE_RE.test(edit.date)) { alert('Sanani 01.12.2026 kabi yozing.'); return; }
     if (updateSaleRow(cur.row.id, {
       customer: edit.customer, tons: tonsN, pricePerTon: priceN,
       paymentChannel: edit.paymentChannel, date: edit.date, note: edit.note,
@@ -73,7 +78,7 @@ export default function SourceModal({ kind, row, onClose }) {
       paymentChannel: edit.paymentChannel, date: edit.date, note: edit.note,
     } } : cur.row });
     setEdit(null);
-    alert('✅ Saqlandi. Qarz/kassa/avans yozuvlari qayta hisoblandi.');
+    alert('Saqlandi. Qarz, kassa va avans qaytadan hisoblandi.');
   };
 
   const removeSale = () => {
@@ -85,183 +90,57 @@ export default function SourceModal({ kind, row, onClose }) {
     if (deleteSaleRow(cur.row.id) !== false) { onClose(); }
   };
 
-  return createPortal(
-    <div onClick={e => { if (e.target === e.currentTarget) onClose(); }}
-      style={{ position:'fixed', inset:0, background:'rgba(0,0,0,0.5)', zIndex:4000,
-               display:'flex', alignItems:'flex-start', justifyContent:'center', padding:'30px 16px', overflowY:'auto' }}>
-      <div style={{ background:'#fff', borderRadius:8, width:'100%', maxWidth:620,
-                    boxShadow:'0 12px 40px rgba(0,0,0,0.35)', fontFamily:'Tahoma, Arial, sans-serif' }}>
+  const made = fmtCreated(cur.row.createdAt || cur.row.id);
+  const set = (k) => (e) => setEdit(p => ({ ...p, [k]: e.target.value }));
+  const editable = canEditHere && !cur.row.auto;
 
-        {/* Sarlavha */}
-        <div style={{ background:'#0b5cad', color:'#fff', padding:'12px 16px', borderRadius:'8px 8px 0 0',
-                      display:'flex', justifyContent:'space-between', alignItems:'center' }}>
-          <div>
-            <div style={{ fontWeight:'bold', fontSize:15 }}>{meta.icon} {meta.title}</div>
-            <div style={{ fontSize:11, opacity:0.85, marginTop:2 }}>Bu yozuv qayerdan keldi va qanday tuzatiladi?</div>
-          </div>
-          <button onClick={onClose} style={{ background:'none', border:'none', color:'#fff', fontSize:22, cursor:'pointer', lineHeight:1 }}>✕</button>
-        </div>
-
-        <div style={{ padding:16 }}>
-
-          {/* Qaysi bo'limda yotadi */}
-          <div style={{ fontSize:12, color:'#555', background:'#f5f7fa', borderRadius:6, padding:'8px 10px', marginBottom:12 }}>
-            📁 Bo'lim: <b>{meta.section}</b>
-            {fmtCreated(cur.row.createdAt || cur.row.id) &&
-              <> · 🕒 kiritilgan: <b>{fmtCreated(cur.row.createdAt || cur.row.id)}</b></>}
-            {cur.row.worker && <> · 👷 <b>{cur.row.worker}</b></>}
-          </div>
-
-          {/* Yozuv maydonlari */}
-          {!edit && (
-            <table style={{ width:'100%', borderCollapse:'collapse', fontSize:13, marginBottom:14 }}>
-              <tbody>
-                {fields.map((f, i) => (
-                  <tr key={i} style={{ borderBottom:'1px solid #f1f5f9' }}>
-                    <td style={{ padding:'6px 8px 6px 0', color:'#777', width:150 }}>{f.label}</td>
-                    <td style={{ padding:'6px 0', fontWeight:'bold', color:'#333' }}>{f.value}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-
-          {/* Tahrirlash formasi (ulgurji sotuv) */}
-          {edit && (
-            <div style={{ border:'2px solid #0b5cad', borderRadius:6, padding:12, marginBottom:14, background:'#f5fbff' }}>
-              <div style={{ fontWeight:'bold', color:'#01579b', marginBottom:10 }}>✎ Sotuvni tahrirlash</div>
-              <div style={{ display:'flex', gap:10, flexWrap:'wrap' }}>
-                <L label="Mijoz *" w={230}>
-                  <CustomerSelect value={edit.customer} onChange={v => setEdit({ ...edit, customer: v })}
-                    placeholder="Mijoz..." width={'100%'} accentColor="#01579b" />
-                </L>
-                <L label="Sana (dd.mm.yyyy)" w={120}>
-                  <input value={edit.date} onChange={e => setEdit({ ...edit, date: e.target.value })} style={inp} placeholder="09.08.2026" />
-                </L>
-                <L label="Tonna *" w={90}>
-                  <input type="number" step="0.01" value={edit.tons} onChange={e => setEdit({ ...edit, tons: e.target.value })} style={inp} />
-                </L>
-                <L label="Narx (1 tn) *" w={120}>
-                  <input type="number" value={edit.pricePerTon} onChange={e => setEdit({ ...edit, pricePerTon: e.target.value })} style={inp} />
-                </L>
-                <L label="To'lov turi" w={130}>
-                  <select value={edit.paymentChannel} onChange={e => setEdit({ ...edit, paymentChannel: e.target.value })} style={inp}>
-                    <option value="naqd">💵 Naqd</option>
-                    <option value="bank">🏦 Bank</option>
-                    <option value="click">📱 Click</option>
-                    <option value="nasiya">⚠️ Nasiya</option>
-                    <option value="avans">🅰️ Avansdan</option>
-                  </select>
-                </L>
-                <L label="Izoh" w={200}>
-                  <input value={edit.note} onChange={e => setEdit({ ...edit, note: e.target.value })} style={inp} />
-                </L>
-              </div>
-              <div style={{ fontSize:11, color:'#d97706', marginTop:10, lineHeight:1.5 }}>
-                Saqlanganda bu sotuvdan yaratilgan qarz, kassa kirimi va avans yechimi
-                BEKOR QILINIB, yangi qiymatlar bo'yicha qaytadan yoziladi.
-              </div>
-              <div style={{ display:'flex', gap:8, marginTop:12 }}>
-                <button onClick={saveEdit} style={{ ...btn, background:'#15803d', color:'#fff', border:'none' }}>✓ Saqlash</button>
-                <button onClick={() => setEdit(null)} style={btn}>Bekor</button>
-              </div>
-            </div>
-          )}
-
-          {/* Tahrirlash bo'yicha maslahat */}
-          {hint && !edit && (
-            <div style={{ fontSize:12, color:'#d97706', background:'#fff3e0', border:'1px solid #ffcc80',
-                          borderRadius:6, padding:'9px 11px', marginBottom:14, lineHeight:1.6 }}>
-              ⚠️ {hint}
-            </div>
-          )}
-
-          {/* Manba zanjiri */}
-          {chain.length > 1 && (
-            <Block title="🔗 Manba zanjiri — bu yozuv shundan kelib chiqqan">
-              {chain.slice(1).map((c, i) => {
-                const m = kindMeta(c.kind);
-                return (
-                  <div key={i} style={{ display:'flex', alignItems:'center', gap:8, padding:'7px 0', borderBottom:'1px solid #f1f5f9' }}>
-                    <span style={{ fontSize:16 }}>{m.icon}</span>
-                    <span style={{ flex:1, fontSize:12 }}>
-                      <b>{m.title}</b>
-                      <span style={{ color:'#888' }}> · {c.row.date || '—'}</span>
-                      {c.why && <div style={{ color:'#888', fontSize:11, marginTop:2 }}>{c.why}</div>}
-                    </span>
-                    <button onClick={() => jump(c.kind, c.row)} style={linkBtn}>Ochish →</button>
-                  </div>
-                );
-              })}
-            </Block>
-          )}
-
-          {/* Bundan kelib chiqqanlar */}
-          {derived.length > 0 && (
-            <Block title={cur.kind === 'advance'
-              ? '🅰️ Bu avans qayerlarga ishlatilgan'
-              : '↳ Bu yozuvdan avtomatik yaratilganlar'}>
-              {derived.map((d, i) => {
-                const m = kindMeta(d.kind);
-                return (
-                  <div key={i} style={{ display:'flex', alignItems:'center', gap:8, padding:'7px 0', borderBottom:'1px solid #f1f5f9' }}>
-                    <span style={{ fontSize:16 }}>{m.icon}</span>
-                    <span style={{ flex:1, fontSize:12 }}>
-                      <b>{m.title}</b> <span style={{ color:'#888' }}>· {d.label}</span>
-                      {d.note && <div style={{ color:'#dc2626', fontSize:11, marginTop:2 }}>{d.note}</div>}
-                    </span>
-                    {d.row && <button onClick={() => jump(d.kind, d.row)} style={linkBtn}>Ochish →</button>}
-                  </div>
-                );
-              })}
-            </Block>
-          )}
-
-          {/* Amallar */}
-          {!edit && (
-            <div style={{ display:'flex', gap:8, marginTop:16, flexWrap:'wrap' }}>
-              {canEditHere && !cur.row.auto && (
-                <button onClick={startEdit} style={{ ...btn, background:'#0b5cad', color:'#fff', border:'none' }}>
-                  ✎ Shu yerda tahrirlash
-                </button>
-              )}
-              {meta.route && (
-                <button onClick={goSection} style={{ ...btn, background:'#eef3f8', border:'1px solid #90a4ae', color:'#01579b' }}>
-                  🔎 "{meta.section}" bo'limida ochish →
-                </button>
-              )}
-              {canEditHere && !cur.row.auto && (
-                <button onClick={removeSale} style={{ ...btn, background:'#ffebee', border:'1px solid #e57373', color:'#dc2626', marginLeft:'auto' }}>
-                  🗑 O'chirish
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
-    </div>,
-    document.body
-  );
-}
-
-function Block({ title, children }) {
   return (
-    <div style={{ marginTop:6, marginBottom:12 }}>
-      <div style={{ fontSize:12, fontWeight:'bold', color:'#444', background:'#f5f7fa', padding:'6px 10px', borderRadius:'4px 4px 0 0' }}>{title}</div>
-      <div style={{ border:'1px solid #eee', borderTop:'none', borderRadius:'0 0 4px 4px', padding:'0 10px' }}>{children}</div>
-    </div>
+    <Modal title={meta.title} onClose={onClose} wide>
+      <p className="pg-t">{[made && `Yozilgan vaqti: ${made}`, cur.row.worker && `yozgan: ${cur.row.worker}`].filter(Boolean).join(', ')}</p>
+
+      {!edit ? (
+        <table className="tb src"><tbody>
+          {fields.filter(f => f.label !== 'Kiritilgan vaqt' && f.label !== 'Kim kiritdi').map((f, i) => <tr key={i}><td>{f.label}</td><td className="big">{f.value}</td></tr>)}
+        </tbody></table>
+      ) : (
+        <div className="pg-f">
+          <div className="ld-p">
+            <label className="c">Mijoz<CustomerSelect value={edit.customer} onChange={v => setEdit(p => ({ ...p, customer: v }))} placeholder="Mijoz" width="100%" /></label>
+            <label>Sana<input value={edit.date} onChange={set('date')} placeholder="01.12.2026" /></label>
+          </div>
+          <div className="ld-p">
+            <label>Tonna<MoneyInput value={edit.tons} onChange={set('tons')} /></label>
+            <label>1 tonna narxi<MoneyInput value={edit.pricePerTon} onChange={set('pricePerTon')} /></label>
+            <label>Qanday to'laydi<select value={edit.paymentChannel} onChange={set('paymentChannel')}>{Object.entries(PAY).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+          </div>
+          <div className="ld-p"><label className="c">Izoh<input value={edit.note} onChange={set('note')} /></label></div>
+          <p className="ks-s">{parseNum(edit.tons) > 0 && parseNum(edit.pricePerTon) >= 0 ? <>Jami <b>{fmt(parseNum(edit.tons) * parseNum(edit.pricePerTon))} so'm</b>. </> : null}Saqlansa, shu sotuvning qarzi, kassadagi puli va avansi qaytadan hisoblanadi.</p>
+          <div className="pg-go ks-e"><button className="btn" onClick={saveEdit}>Saqlash</button><button className="btn q" onClick={() => setEdit(null)}>Bekor qilish</button></div>
+        </div>
+      )}
+
+      {hint && !edit && <p className="im ks-e">{hint}</p>}
+
+      {chain.length > 1 && <>
+        <h3 className="rt-h">Bu yozuv nimadan chiqqan</h3>
+        {chain.slice(1).map((c, i) => <Link key={i} title={kindMeta(c.kind).title} text={[c.row.date, c.why].filter(Boolean).join('. ')} onOpen={() => jump(c.kind, c.row)} />)}
+      </>}
+      {derived.length > 0 && <>
+        <h3 className="rt-h">{cur.kind === 'advance' ? 'Bu avans nimalarga ketgan' : "Bu yozuvdan o'zi chiqqanlar"}</h3>
+        {derived.map((d, i) => <Link key={i} title={kindMeta(d.kind).title} text={d.label} bad={d.note} onOpen={d.row && (() => jump(d.kind, d.row))} />)}
+      </>}
+
+      {!edit && (editable || canGo) && (
+        <div className="pg-go ks-e">
+          {editable && <button className="btn" onClick={startEdit}>Tuzatish</button>}
+          {canGo && <button className="btn q" onClick={goSection}>{meta.section} sahifasida ochish</button>}
+          {editable && <button className="btn q bad" onClick={removeSale}>O'chirish</button>}
+        </div>
+      )}
+    </Modal>
   );
 }
 
-function L({ label, w, children }) {
-  return (
-    <label style={{ display:'block', width:w }}>
-      <span style={{ display:'block', fontSize:11, fontWeight:'bold', color:'#555', marginBottom:3 }}>{label}</span>
-      {children}
-    </label>
-  );
+function Link({ title, text, bad, onOpen }) {
+  return <div className="sh-li"><div><b>{title}</b><small>{text}</small>{bad && <small className="bad">{bad}</small>}</div>{onOpen && <button className="sh-go" onClick={onOpen}>Ochish</button>}</div>;
 }
-
-const inp     = { width:'100%', boxSizing:'border-box', padding:'6px 8px', fontSize:13, border:'1px solid #ccc', borderRadius:4, fontFamily:'Tahoma, sans-serif' };
-const btn     = { padding:'8px 16px', fontSize:13, cursor:'pointer', background:'#f5f5f5', border:'1px solid #ccc', borderRadius:6, fontFamily:'Tahoma, sans-serif' };
-const linkBtn = { padding:'3px 10px', fontSize:11, cursor:'pointer', background:'#e3f2fd', border:'1px solid #90caf9', color:'#0b5cad', borderRadius:4, whiteSpace:'nowrap' };
