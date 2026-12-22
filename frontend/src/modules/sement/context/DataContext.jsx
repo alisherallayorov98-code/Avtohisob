@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { api } from '../api';
 import { sameCust, custRows, custFields, findCust, custKey, sameName, uniqueNames } from '../lib/customerRef';
 import { ticketKey } from '../lib/birjaRecon';
+import { bankKey, splitImported } from '../lib/bankImport';
 import { debtAfterPrice } from '../lib/loadControl';
 import { parseNum } from '../lib/parseNum';
 import { planDebtPayment, planAdvanceSpend } from '../lib/debtAllocation';
@@ -797,11 +798,12 @@ export function DataProvider({ children }) {
   // ── Mijoz qarzini bittada qabul qilish (kassir uchun — eng oson) ──────────
   // Summa mijozning qarzlariga ESKISIDAN boshlab taqsimlanadi, kassaga kirim
   // yoziladi. Natija: { applied (qarzga ketgan), leftover (ortiqcha) }.
-  const payCustomerDebt = (customer, amount, channel = 'naqd', note = '') => {
+  // extra: { date, bankKey } — bank faylidan kelgan to'lov o'z sanasi bilan yoziladi
+  const payCustomerDebt = (customer, amount, channel = 'naqd', note = '', extra = {}) => {
     const amt = parseNum(amount);
     if (!(amt > 0)) return { applied: 0, leftover: 0 };
     const base = uid();
-    const today = new Date().toLocaleDateString('ru-RU');
+    const today = extra.date || new Date().toLocaleDateString('ru-RU');
 
     // Taqsimlash mantiqi lib/debtAllocation.js da (sof funksiya, testlar bilan).
     // MUHIM: debtRows emas, debtRef.current — bitta render ichidagi ketma-ket
@@ -829,7 +831,7 @@ export function DataProvider({ children }) {
 
     // Kassaga bitta umumiy kirim (sotuvdan farqlash uchun sourceType: debt_payment)
     const tag  = `🔗 Qarz to'lovi: ${customer}`;
-    const link = { auto: true, sourceType: 'debt_payment', sourceId: `${customer}_pc${base}`, createdAt: base, worker: currentWorker, date: today, customer };
+    const link = { auto: true, sourceType: 'debt_payment', sourceId: `${customer}_pc${base}`, createdAt: base, worker: currentWorker, date: today, customer, ...(extra.bankKey ? { bankKey: extra.bankKey } : {}) };
     // id uid() dan: "base + 1" generator hisoblagichini surmaydi va o'sha
     // qiymatni keyingi yozuv qayta band qilib, ikkalasi bir id bilan qolardi.
     if      (channel === 'naqd')  setCashRows(p  => [...p, { ...link, id: uid(), amount: applied, desc: tag }]);
@@ -913,14 +915,14 @@ export function DataProvider({ children }) {
     advanceRef.current = typeof upd === 'function' ? upd(advanceRef.current) : upd;
     _setAdvanceRows(advanceRef.current);
   };
-  const addAdvanceRow = (customer, amount, note = '', channel = 'naqd') => {
+  const addAdvanceRow = (customer, amount, note = '', channel = 'naqd', extra = {}) => {
     const sum = parseNum(amount);
     // Manfiy/nol avansda quyidagi `if (sum > 0)` sharti ishlamay, kassaga
     // kirim YOZILMASDI — lekin avans qatori baribir qo'shilardi. Mijozning
     // avans qoldig'i manfiyga tushib, keyingi sotuvda hisob buzilardi.
     if (!(sum > 0)) { alert("Avans summasi 0 dan katta bo'lishi kerak."); return false; }
     const ts = uid();
-    const today = new Date().toLocaleDateString('ru-RU');
+    const today = extra.date || new Date().toLocaleDateString('ru-RU');
     setAdvanceRows(p => [...p, {
       id: ts, createdAt: ts, worker: currentWorker, date: today,
       ...custFields(customers, customer), amount: sum, used: 0, note, usages: [],
@@ -928,7 +930,7 @@ export function DataProvider({ children }) {
     // ── INTEGRATSIYA: avans → tegishli kassaga kirim ─────────────────────────
     {
       const tag  = `🔗 Avans: ${customer}`;
-      const link = { auto: true, sourceType: 'advance', sourceId: ts, createdAt: ts, worker: currentWorker, date: today, customer };
+      const link = { auto: true, sourceType: 'advance', sourceId: ts, createdAt: ts, worker: currentWorker, date: today, customer, ...(extra.bankKey ? { bankKey: extra.bankKey } : {}) };
       if      (channel === 'naqd')  setCashRows(p  => [...p, { ...link, id: uid(), amount:  sum, desc: tag }]);
       else if (channel === 'bank')  setBankRows(p  => [...p, { ...link, id: uid(), amount:  sum, desc: tag }]);
       else if (channel === 'click') setClickRows(p => [...p, { ...link, id: uid(), amount:  sum, desc: tag }]);
@@ -1472,8 +1474,11 @@ export function DataProvider({ children }) {
   const [bankPendingRows, setBankPendingRows] = useState(() => load('bank_pending_rows', []));
   useEffect(() => save('bank_pending_rows', bankPendingRows), [bankPendingRows]);
 
+  // Qaytaradi: { added, skipped } — fayl qayta yuklansa oldingi qatorlar takrorlanmaydi
   const importOborotka = (rows) => {
-    setBankPendingRows(p => [...p, ...rows.map((r) => ({
+    const known = [...bankPendingRows.map(bankKey), ...[...bankRows, ...bankIncomeRows, ...bankExpenseRows].map(r => r.bankKey)];
+    const { fresh, old } = splitImported(rows, known);
+    if (fresh.length) setBankPendingRows(p => [...p, ...fresh.map((r) => ({
       id: uid(),
       date: r.date || new Date().toLocaleDateString('ru-RU'),
       orgName: r.orgName || '',
@@ -1483,6 +1488,7 @@ export function DataProvider({ children }) {
       customer: '',
       izoh: '',
     }))]);
+    return { added: fresh.length, skipped: old.length };
   };
 
   // Natija qaytaradi: { ok, applied, advance } — sahifa qarzning qancha qismi
@@ -1493,6 +1499,7 @@ export function DataProvider({ children }) {
     const ts = uid();
     const desc = izoh || row.naznachenie || '';
     const cf = custFields(customers, customer);
+    const key = bankKey(row);
     if (row.type === 'kirim') {
       // MIJOZ TANLANGAN BO'LSA — pul uning qarzini yopishi shart. Ilgari
       // mijoz faqat YORLIQ sifatida yozilardi: bank kirimi ko'rinardi, lekin
@@ -1503,16 +1510,16 @@ export function DataProvider({ children }) {
       // qoldig'i ikki barobar oshib ketardi.
       const cust = String(customer || '').trim();
       if (cust) {
-        const res = payCustomerDebt(cust, row.amount, 'bank', desc);
+        const res = payCustomerDebt(cust, row.amount, 'bank', desc, { date: row.date, bankKey: key });
         let advance = 0;
-        if (res.applied === 0)      { addAdvanceRow(cust, row.amount, desc, 'bank'); advance = Number(row.amount); }
-        else if (res.leftover > 0)  { addAdvanceRow(cust, res.leftover, `${desc} (ortiqcha)`, 'bank'); advance = res.leftover; }
+        if (res.applied === 0)      { addAdvanceRow(cust, row.amount, desc, 'bank', { date: row.date, bankKey: key }); advance = Number(row.amount); }
+        else if (res.leftover > 0)  { addAdvanceRow(cust, res.leftover, `${desc} (ortiqcha)`, 'bank', { date: row.date, bankKey: '+' }); advance = res.leftover; }
         setBankPendingRows(p => p.filter(r => r.id !== id));
         return { ok: true, applied: res.applied, advance };
       }
-      setBankIncomeRows(p => [...p, { id: ts, createdAt: ts, date: row.date, amount: row.amount, desc, ...cf, worker: currentWorker }]);
+      setBankIncomeRows(p => [...p, { id: ts, createdAt: ts, date: row.date, amount: row.amount, desc, bankKey: key, ...cf, worker: currentWorker }]);
     } else {
-      setBankExpenseRows(p => [...p, { id: ts, createdAt: ts, date: row.date, amount: row.amount, desc, ...cf, worker: currentWorker }]);
+      setBankExpenseRows(p => [...p, { id: ts, createdAt: ts, date: row.date, amount: row.amount, desc, bankKey: key, ...cf, worker: currentWorker }]);
     }
     setBankPendingRows(p => p.filter(r => r.id !== id));
     return { ok: true, applied: 0, advance: 0 };

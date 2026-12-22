@@ -19,6 +19,12 @@ import { sameName } from './customerRef.js';
 
 const num = (v) => { const n = Number(v); return isFinite(n) ? n : 0; };
 
+// Kassirdan haydovchi ismiga berilgan pul yozuvlari (tarixda ham shular ko'rsatiladi)
+export const driverCashRows = (driver, { cashRows = [], bankRows = [], clickRows = [] } = {}) =>
+  [[cashRows, 'naqd'], [bankRows, 'bank'], [clickRows, 'click']].flatMap(([rows, channel]) => rows
+    .filter(r => r && !r.auto && r.customerId == null && sameName(r.customer, driver?.name) && num(r.amount) < 0)
+    .map(r => ({ ...r, channel })));
+
 /**
  * @param {object} driver — { id, name }
  * @param {object} data   — { driverTrips, cashRows, bankRows, clickRows }
@@ -34,8 +40,7 @@ export function driverBalance(driver, data = {}) {
   const earnings = trips.filter(t => !t.isPayment).reduce((s, t) => s + num(t.price), 0);
   const tripPaid = trips.filter(t =>  t.isPayment).reduce((s, t) => s + num(t.price), 0);
 
-  const kassiPaid = [...cashRows, ...bankRows, ...clickRows]
-    .filter(r => r && !r.auto && r.customerId == null && sameName(r.customer, driver.name) && num(r.amount) < 0)
+  const kassiPaid = driverCashRows(driver, { cashRows, bankRows, clickRows })
     .reduce((s, r) => s + Math.abs(num(r.amount)), 0);
 
   const totalPaid = tripPaid + kassiPaid;
