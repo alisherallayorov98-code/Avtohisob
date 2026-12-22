@@ -105,7 +105,8 @@ function buildParts(type, d) {
     const pendTons = (d.recvRows || []).filter(r => r.pending).reduce((s, r) => s + Number(r.tons || 0), 0);
 
     return {
-      total: d.totalCementBalance,
+      // Bosh sahifadagi raqam bilan bir xil: tonnalab ombor + chakana sklad (kg)
+      total: Number(d.totalCementBalance || 0) + Number(d.totalSkladKg || 0) / 1000,
       unit: 'tn',
       isTons: true,
       parts: [
@@ -122,6 +123,7 @@ function buildParts(type, d) {
           count: (d.salesRows || []).length, to: '/recv_tons' },
         { label: 'Sotilgan (eski)', value: -(d.soldRows || []).reduce((s, r) => s + Number(r.tons || 0), 0),
           count: (d.soldRows || []).length, to: '/sold_tons' },
+        ...(Number(d.totalSkladKg || 0) !== 0 ? [{ label: 'Chakana skladda (kilolab sotiladigan)', value: Number(d.totalSkladKg) / 1000, to: '/kassir?tab=sotuv' }] : []),
       ],
     };
   }

@@ -1,78 +1,75 @@
+// Hisobotlar: kunni tanlaysiz → oddiy gap bilan javob → jadval → hozirgi holat.
+// Hisob lib/reportData.js (davr) va lib/homeData.js netWorth (hozir) da — bu yerda faqat ko'rinish.
 import { useState, useMemo } from 'react';
+import { useNavigate } from '../router';
 import { useData } from '../context/DataContext';
+import CustomerCard from '../components/CustomerCard';
 import { totalDriverDebt } from '../lib/driverBalance';
 import { buildReport, parseDate } from '../lib/reportData';
 import { generateReportExcel } from '../lib/reportExcel';
+import { netWorth } from '../lib/homeData';
+import { todayISO, isoToRu } from '../lib/dateRange';
 
-const fmt  = (n) => Number(n || 0).toLocaleString('ru-RU').replace(/,/g, ' ');
-const fmtT = (n) => { const v = Number(n || 0); return v % 1 === 0 ? String(v) : v.toFixed(2); };
+const fmt  = (n) => Math.round(Number(n || 0)).toLocaleString('ru-RU').replace(/,/g, ' ');
+const fmtT = (n) => (Math.round(Number(n || 0) * 100) / 100).toLocaleString('ru-RU');
 
-// Sana yordamchilari
-const iso     = (d) => d.toISOString().slice(0, 10);
-const todayISO = () => iso(new Date());
-const isoToDM = (s) => { const [y, m, d] = s.split('-'); return `${d}.${m}.${y}`; };
+// MAHALLIY sana: toISOString() UTC beradi va O'zbekistonda (UTC+5) "Shu oy" bir kun
+// oldin boshlanib, "Kecha" esa avvalgi kunni ko'rsatardi.
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-function presetRange(key) {
-  const now = new Date();
+function presetRange(key, now = new Date()) {
   const y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
-  const start = (dt) => iso(dt);
+  const t = iso(now);
   switch (key) {
-    case 'today':     return [start(new Date(y, m, d)), todayISO()];
-    case 'yesterday': { const yd = new Date(y, m, d - 1); return [iso(yd), iso(yd)]; }
-    case 'week':      { const wd = (now.getDay() + 6) % 7; return [iso(new Date(y, m, d - wd)), todayISO()]; }
-    case 'month':     return [iso(new Date(y, m, 1)), todayISO()];
+    case 'today':     return [t, t];
+    case 'yesterday': { const yd = iso(new Date(y, m, d - 1)); return [yd, yd]; }
+    case 'week':      return [iso(new Date(y, m, d - (now.getDay() + 6) % 7)), t];
     case 'lastmonth': return [iso(new Date(y, m - 1, 1)), iso(new Date(y, m, 0))];
-    case 'year':      return [iso(new Date(y, 0, 1)), todayISO()];
-    case 'all':       return ['2020-01-01', todayISO()];
-    default:          return [iso(new Date(y, m, 1)), todayISO()];
+    case 'year':      return [iso(new Date(y, 0, 1)), t];
+    case 'all':       return ['2020-01-01', t];
+    default:          return [iso(new Date(y, m, 1)), t];
   }
 }
 
+const PRESETS = [
+  ['today', 'Bugun'], ['yesterday', 'Kecha'], ['week', 'Shu hafta'], ['month', 'Shu oy'],
+  ['lastmonth', "O'tgan oy"], ['year', 'Shu yil'], ['all', 'Hammasi'],
+];
+
 export default function Reports() {
   const data = useData();
+  const navigate = useNavigate();
   const [preset, setPreset] = useState('month');
-  const [[from, to], setRange] = useState(presetRange('month'));
+  const [[from, to], setRange] = useState(() => presetRange('month'));
   const [busy, setBusy] = useState(false);
+  const [card, setCard] = useState(null);
 
-  const setPresetRange = (key) => { setPreset(key); setRange(presetRange(key)); };
+  const pick = (key) => { setPreset(key); setRange(presetRange(key)); };
+  const custom = (f, t) => { if (!f || !t) return; setPreset('custom'); setRange(f <= t ? [f, t] : [t, f]); };
 
   const fromTs = useMemo(() => new Date(from + 'T00:00:00').getTime(), [from]);
   const toTs   = useMemo(() => new Date(to   + 'T23:59:59.999').getTime(), [to]);
-
   const report = useMemo(() => buildReport(data, fromTs, toTs), [data, fromTs, toTs]);
-
   const inRange = (r) => { const t = parseDate(r.date) || Number(r.createdAt || r.id || 0); return t >= fromTs && t <= toTs; };
-
-  // ── SOF KAPITAL / JORIY BALANS ("Hammasidan hisobot"dan birlashtirildi) ────
-  // Davrga bog'liq emas — hozirgi holat. Aktiv − Majburiyat = o'z pulimiz.
-  const {
-    totalCashBalance = 0, totalBankBalance = 0, totalClickBalance = 0,
-    totalDebts = 0, totalAdvances = 0,
-    workers = [], salaryPayments = [], drivers = [], driverTrips = [],
-    cashRows = [], bankRows = [], clickRows = [],
-  } = data;
 
   // Xodim qarzi — JORIY OY (WorkerSalary bilan bir xil)
   const nowMonth = (() => { const n = new Date(); return `${String(n.getMonth() + 1).padStart(2, '0')}.${n.getFullYear()}`; })();
-  const paidThisMonth = (wid) => salaryPayments
-    .filter(p => p.workerId === wid && (p.date || '').endsWith(nowMonth))
-    .reduce((s, p) => s + Number(p.amount || 0), 0);
-  const totalWDebt = workers.reduce((s, w) => s + Math.max(0, Number(w.salary) - paidThisMonth(w.id)), 0);
+  const workerDebt = (data.workers || []).reduce((s, w) => s + Math.max(0, Number(w.salary || 0) - (data.salaryPayments || [])
+    .filter(p => p.workerId === w.id && (p.date || '').endsWith(nowMonth))
+    .reduce((a, p) => a + Number(p.amount || 0), 0)), 0);
+  const driverDebt = totalDriverDebt(data.drivers || [], data);
+  const worth = netWorth(data, { workerDebt, driverDebt });
 
-  // Haydovchi qarzi — hisob lib/driverBalance.js da (Haydovchilar sahifasi
-  // bilan aynan bir xil bo'lishi uchun; ilgari uch joyda qo'lda takrorlanardi).
-  const totalDriverDebtSum = totalDriverDebt(drivers, { driverTrips, cashRows, bankRows, clickRows });
-
-  const totalAssets      = Number(totalCashBalance) + Number(totalBankBalance) + Number(totalClickBalance) + Number(totalDebts);
-  const totalLiabilities = Number(totalAdvances) + totalWDebt + totalDriverDebtSum;
-  const netCapital       = totalAssets - totalLiabilities;
+  const label = from === to ? isoToRu(from) : `${isoToRu(from)} — ${isoToRu(to)}`;
+  const { sales, recv, finance: f } = report;
+  const diff = report.periodNetCash;
 
   const handleExcel = async () => {
     setBusy(true);
     try {
       await generateReportExcel(report, {
         appName: (data.appSettings?.appName || 'SEMENT') + ' — MOLIYAVIY HISOBOT',
-        fromLabel: isoToDM(from), toLabel: isoToDM(to),
+        fromLabel: isoToRu(from), toLabel: isoToRu(to),
         generatedAt: new Date().toLocaleString('ru-RU'),
         worker: data.currentWorker || data.currentUser?.name || '',
         fileName: `sement-hisobot_${from}_${to}.xlsx`,
@@ -85,163 +82,119 @@ export default function Reports() {
     }
   };
 
-  const presets = [
-    { k: 'today', l: 'Bugun' }, { k: 'yesterday', l: 'Kecha' }, { k: 'week', l: 'Shu hafta' },
-    { k: 'month', l: 'Shu oy' }, { k: 'lastmonth', l: "O'tgan oy" }, { k: 'year', l: 'Shu yil' }, { k: 'all', l: 'Hammasi' },
-  ];
-
-  const inp = { padding: '5px 8px', fontSize: 13, border: '1px solid #ccc', borderRadius: 4, fontFamily: 'inherit' };
+  const channels = [
+    ["Naqd to'ladi", sales.byChannel.naqd], ["Bank orqali to'ladi", sales.byChannel.bank], ["Click orqali to'ladi", sales.byChannel.click],
+    ['Qarzga oldi (nasiya)', sales.byChannel.nasiya], ['Oldin bergan pulidan (avans)', sales.byChannel.avans],
+  ].filter(([, v]) => v > 0);
+  const flows = [['Naqd', f.naqdIn, f.naqdOut], ['Bank', f.bankIn, f.bankOut], ['Click', f.clickIn, f.clickOut]];
 
   return (
-    <div style={{ fontFamily: 'inherit', fontSize: 13, paddingBottom: 40 }}>
-
-      {/* ── DAVR TANLASH + EXCEL ──────────────────────────────────────────── */}
-      <div style={{ background: '#f5f5f5', border: '1px solid #ddd', borderRadius: 8, padding: '12px 16px', marginBottom: 18 }}>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
-          {presets.map(p => (
-            <button key={p.k} onClick={() => setPresetRange(p.k)} style={{
-              padding: '5px 12px', cursor: 'pointer', borderRadius: 4, fontSize: 12, fontWeight: 'bold',
-              border: '1px solid #0b5cad', background: preset === p.k ? '#0b5cad' : '#fff', color: preset === p.k ? '#fff' : '#0b5cad',
-            }}>{p.l}</button>
-          ))}
-        </div>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 12, color: '#555' }}>Davr:</span>
-          <input type="date" value={from} max={to} onChange={e => { setPreset('custom'); setRange([e.target.value, to]); }} style={inp} />
-          <span>—</span>
-          <input type="date" value={to} min={from} max={todayISO()} onChange={e => { setPreset('custom'); setRange([from, e.target.value]); }} style={inp} />
-          <button onClick={handleExcel} disabled={busy} style={{
-            marginLeft: 'auto', padding: '8px 20px', cursor: busy ? 'wait' : 'pointer',
-            background: '#166534', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 'bold', fontSize: 14, opacity: busy ? 0.7 : 1,
-          }}>
-            {busy ? 'Tayyorlanmoqda...' : '⬇️ Excel hisobotni yuklab olish'}
-          </button>
+    <div className="sr">
+      <div className="sr-pick no-print">
+        <div className="chips">{PRESETS.map(([k, l]) => <button key={k} className={preset === k ? 'on' : ''} onClick={() => pick(k)}>{l}</button>)}</div>
+        <div className="dates">
+          <input type="date" aria-label="Qaysi kundan" value={from} max={todayISO()} onChange={e => custom(e.target.value, to)} />
+          <span>dan</span>
+          <input type="date" aria-label="Qaysi kungacha" value={to} max={todayISO()} onChange={e => custom(from, e.target.value)} />
+          <span>gacha</span>
+          <button className="btn q" onClick={() => window.print()}>Chop etish</button>
+          <button className="btn" onClick={handleExcel} disabled={busy}>{busy ? 'Tayyorlanmoqda…' : 'Excelga olish'}</button>
         </div>
       </div>
 
-      {/* ── KATTA KARTALAR ────────────────────────────────────────────────── */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14, marginBottom: 20 }}>
-        <Big title="Davr savdosi (summa)" value={fmt(report.sales.totalSum)} unit="so'm" color="#0b5cad" bg="#e3f2fd" />
-        <Big title="Davr savdosi (tonna)" value={fmtT(report.sales.totalTons)} unit="tn" color="#166534" bg="#e8f5e9" />
-        <Big title="Davr sof pul oqimi" value={fmt(report.periodNetCash)} unit="so'm" color={report.periodNetCash >= 0 ? '#15803d' : '#dc2626'} bg={report.periodNetCash >= 0 ? '#e8f5e9' : '#ffebee'} />
-        <Big title="Sof kapital (o'z pulimiz)" value={fmt(netCapital)} unit="so'm" color={netCapital >= 0 ? '#1a237e' : '#dc2626'} bg="#e8eaf6" />
+      <h2 className="sr-when">{label}</h2>
+
+      <div className="sr-say">
+        <button onClick={() => navigate('/distribution')}>
+          <span>Sotdik</span><b>{fmt(sales.totalSum)}<small>so'm</small></b>
+          <em>{fmtT(sales.totalTons)} tonna, {sales.rows.length} ta sotuv</em>
+        </button>
+        <button onClick={() => navigate('/recv_tons')}>
+          <span>Zavoddan oldik</span><b>{fmtT(recv.totalTons)}<small>tonna</small></b>
+          <em>{fmt(recv.totalCost)} so'mlik, {recv.rows.length} ta mashina</em>
+        </button>
+        <button onClick={() => navigate('/gen_info?tab=cash&all=1')}>
+          <span>Pul keldi</span><b>{fmt(report.moneyIn)}<small>so'm</small></b>
+          <em>Naqd, bank va Click birga</em>
+        </button>
+        <button onClick={() => navigate('/kassir?tab=xarajat')}>
+          <span>Pul ketdi</span><b>{fmt(report.moneyOut)}<small>so'm</small></b>
+          <em>Nimaga ketganini ko'rish</em>
+        </button>
+      </div>
+      <p className={`sr-diff ${diff < 0 ? 'bad' : ''}`}>
+        {diff === 0 ? 'Kelgan va ketgan pul teng.' : diff > 0
+          ? <>Kelgan pul ketganidan <b>{fmt(diff)} so'm ko'p</b>.</>
+          : <>Ketgan pul kelganidan <b>{fmt(-diff)} so'm ko'p</b>.</>}
+      </p>
+
+      <div className="sr-two">
+        <section>
+          <h3>Mijozlar qanday to'ladi</h3>
+          {channels.length === 0 ? <p className="sh-ok">Bu kunlarda sotuv yo'q.</p> : (
+            <table><tbody>
+              {channels.map(([l, v]) => <tr key={l}><td>{l}</td><td className="n">{fmt(v)}</td></tr>)}
+            </tbody><tfoot><tr><td>Jami sotdik</td><td className="n">{fmt(sales.totalSum)}</td></tr></tfoot></table>
+          )}
+        </section>
+        <section>
+          <h3>Pul qayerga keldi, qayerdan ketdi</h3>
+          <table>
+            <thead><tr><th /><th className="n">Keldi</th><th className="n">Ketdi</th></tr></thead>
+            <tbody>{flows.map(([l, a, b]) => <tr key={l}><td>{l}</td><td className="n">{fmt(a)}</td><td className="n">{fmt(b)}</td></tr>)}</tbody>
+            <tfoot><tr><td>Jami</td><td className="n">{fmt(report.moneyIn)}</td><td className="n">{fmt(report.moneyOut)}</td></tr></tfoot>
+          </table>
+        </section>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(330px, 1fr))', gap: 18 }}>
-        {/* Davr savdosi */}
-        <Section title="🛒 Davr savdosi (to'lov turi bo'yicha)" color="#0b5cad">
-          <Row label="💵 Naqd savdo" val={report.sales.byChannel.naqd} />
-          <Row label="🏦 Bank savdo" val={report.sales.byChannel.bank} />
-          <Row label="💜 Click savdo" val={report.sales.byChannel.click} />
-          <Row label="⚠️ Nasiya (qarzga)" val={report.sales.byChannel.nasiya} color="#dc2626" />
-          <Divider />
-          <Row label="Jami savdo" val={report.sales.totalSum} color="#0b5cad" bold />
-        </Section>
-
-        {/* Sement harakati */}
-        <Section title="🏗 Sement harakati (davr)" color="#ef6c00">
-          <Row label="Olingan sement" val={report.recv.totalTons} unit="tn" />
-          <Row label="Olingan summa (xarid)" val={report.recv.totalCost} color="#dc2626" />
-          <Row label="Sotilgan sement" val={report.sales.totalTons} unit="tn" />
-          <Divider />
-          <Row label="Hozirgi sement qoldig'i" val={report.snapshot.cement} unit="tn" color="#ef6c00" bold />
-        </Section>
-
-        {/* Pul harakati */}
-        <Section title="🔄 Pul harakati (davr, qo'lda yozuvlar)" color="#15803d">
-          <Row label="Naqd kirim" val={report.finance.naqdIn} color="#15803d" />
-          <Row label="Naqd chiqim" val={report.finance.naqdOut} color="#dc2626" />
-          <Row label="Bank kirim" val={report.finance.bankIn} color="#15803d" />
-          <Row label="Bank chiqim" val={report.finance.bankOut} color="#dc2626" />
-          <Row label="Click kirim" val={report.finance.clickIn} color="#15803d" />
-          <Row label="Click chiqim" val={report.finance.clickOut} color="#dc2626" />
-        </Section>
-
-        {/* Hozirgi holat */}
-        <Section title="📌 Hozirgi holat (joriy qoldiqlar)" color="#0b5cad">
-          <Row label="Naqd kassa" val={report.snapshot.cash} bold />
-          <Row label="Bank" val={report.snapshot.bank} bold />
-          <Row label="Click" val={report.snapshot.click} bold />
-          <Divider />
-          <Row label="Mijozlar bizga qarzi" val={report.snapshot.debts} color="#15803d" bold />
-          <Row label="Biz olgan avanslar" val={report.snapshot.advances} color="#dc2626" bold />
-        </Section>
-
-        {/* Sof kapital / balans — "Hammasidan hisobot"dan birlashtirildi */}
-        <Section title="💼 Sof kapital (o'z pulimiz)" color="#1a237e">
-          <Row label="Jami aktivlar" val={totalAssets} color="#15803d" bold />
-          <div style={{ paddingLeft: 12, fontSize: 12, color: '#777' }}>
-            <Row label="· Kassa + bank + click" val={Number(totalCashBalance) + Number(totalBankBalance) + Number(totalClickBalance)} />
-            <Row label="· Mijozlar bizga qarzi (debitor)" val={Number(totalDebts)} />
-          </div>
-          <Row label="Jami majburiyatlar" val={totalLiabilities} color="#dc2626" bold />
-          <div style={{ paddingLeft: 12, fontSize: 12, color: '#777' }}>
-            <Row label="· Biz olgan avanslar" val={Number(totalAdvances)} />
-            <Row label="· Ishchilarga qarzimiz (shu oy)" val={totalWDebt} />
-            <Row label="· Haydovchilarga qarzimiz" val={totalDriverDebtSum} />
-          </div>
-          <Divider />
-          <Row label="SOF KAPITAL = Aktiv − Majburiyat" val={netCapital} color={netCapital >= 0 ? '#1a237e' : '#dc2626'} bold />
-        </Section>
-      </div>
-
-      {/* ── TOP MIJOZLAR ──────────────────────────────────────────────────── */}
-      <div style={{ marginTop: 22 }}>
-        <div style={{ background: '#6a1b9a', color: '#fff', padding: '8px 14px', fontWeight: 'bold', fontSize: 14, borderRadius: '6px 6px 0 0' }}>
-          🏆 Davr top mijozlari ({report.topCustomers.length} ta)
+      <section className="sr-worth">
+        <h3>O'z pulimiz qancha <small>(hozirgi holat, tanlangan kunga bog'liq emas)</small></h3>
+        <div className="sr-two">
+          <table>
+            <thead><tr><th>Bizda bor</th><th /></tr></thead>
+            <tbody>
+              <Go to="/gen_info" nav={navigate} l="Kassa, bank va Clickdagi pul" v={worth.has.money} />
+              <Go to="/debts" nav={navigate} l="Mijozlar bizga qarz" v={worth.has.debts} />
+              <Go to="/gen_info?tab=cement" nav={navigate} l={`Ombordagi sement (${fmtT(worth.tons)} tonna × ${fmt(worth.price)})`} v={worth.has.cement} />
+            </tbody>
+            <tfoot><tr><td>Jami</td><td className="n">{fmt(worth.hasSum)}</td></tr></tfoot>
+          </table>
+          <table>
+            <thead><tr><th>Biz berishimiz kerak</th><th /></tr></thead>
+            <tbody>
+              <Go to="/supplier_debts" nav={navigate} l="Zavodlarga qarz" v={worth.owe.factory} />
+              <Go to="/advances" nav={navigate} l="Mijozlar oldindan bergan pul" v={worth.owe.advances} />
+              <Go to="/worker_salary" nav={navigate} l="Ishchilar oyligi (shu oy)" v={worth.owe.workers} />
+              <Go to="/drivers" nav={navigate} l="Haydovchilarga" v={worth.owe.drivers} />
+            </tbody>
+            <tfoot><tr><td>Jami</td><td className="n">{fmt(worth.oweSum)}</td></tr></tfoot>
+          </table>
         </div>
-        {report.topCustomers.length === 0 ? (
-          <div style={{ padding: 16, color: '#888', border: '1px solid #eee', fontStyle: 'italic' }}>Bu davrda savdo yo'q.</div>
-        ) : (
-          <table className="data-table" style={{ width: '100%', maxWidth: 700 }}>
-            <thead>
-              <tr><th style={{ width: 40 }}>#</th><th>Mijoz</th><th style={{ textAlign: 'right' }}>Savdolar</th><th style={{ textAlign: 'right' }}>Tonna</th><th style={{ textAlign: 'right' }}>Summa</th></tr>
-            </thead>
+        <p className={`sr-net ${worth.net < 0 ? 'bad' : ''}`}><span>Hammasini hisoblasak, o'zimizniki</span><b>{fmt(worth.net)}<small>so'm</small></b></p>
+        <p className="sr-note">Sement oxirgi olingan narxda hisoblandi. Zavodga to'langan pul yozilmagan bo'lsa, bu raqam kam chiqadi.</p>
+      </section>
+
+      <section>
+        <h3>Kim ko'p oldi</h3>
+        {report.topCustomers.length === 0 ? <p className="sh-ok">Bu kunlarda sotuv yo'q.</p> : (
+          <table>
+            <thead><tr><th>Mijoz</th><th className="n">Tonna</th><th className="n">Summa, so'm</th></tr></thead>
             <tbody>
               {report.topCustomers.slice(0, 15).map((x, i) => (
-                <tr key={x.name} style={{ background: i % 2 ? '#faf7fc' : '#fff' }}>
-                  <td style={{ textAlign: 'center', color: '#888' }}>{i + 1}</td>
-                  <td style={{ fontWeight: 'bold', color: '#4a148c' }}>{x.name}</td>
-                  <td style={{ textAlign: 'right' }}>{x.count}</td>
-                  <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>{fmtT(x.tons)} tn</td>
-                  <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold' }}>{fmt(x.sum)} so'm</td>
+                <tr key={i} className="go" onClick={() => setCard(x.name)}>
+                  <td><button>{x.name}</button></td><td className="n">{fmtT(x.tons)}</td><td className="n">{fmt(x.sum)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
-      </div>
+      </section>
+
+      {card && <CustomerCard name={card} onClose={() => setCard(null)} />}
     </div>
   );
 }
 
-// ── Yordamchi komponentlar ──────────────────────────────────────────────────
-function Big({ title, value, unit, color, bg }) {
-  return (
-    <div style={{ background: bg, borderLeft: `6px solid ${color}`, padding: '14px 18px', borderRadius: 6 }}>
-      <div style={{ fontSize: 12, color: '#555', marginBottom: 4 }}>{title}</div>
-      <div style={{ fontSize: 22, fontWeight: 'bold', color, fontFamily: 'monospace' }}>
-        {value} <span style={{ fontSize: 12, color: '#888' }}>{unit}</span>
-      </div>
-    </div>
-  );
+function Go({ to, nav, l, v }) {
+  return <tr className="go" onClick={() => nav(to)}><td><button>{l}</button></td><td className="n">{fmt(v)}</td></tr>;
 }
-function Section({ title, color, children }) {
-  return (
-    <div style={{ border: '1px solid #e2e8f0', borderRadius: 6, overflow: 'hidden', background: '#fff' }}>
-      <div style={{ background: color, color: '#fff', padding: '9px 14px', fontWeight: 'bold', fontSize: 13 }}>{title}</div>
-      <div style={{ padding: '4px 14px 12px' }}>{children}</div>
-    </div>
-  );
-}
-function Row({ label, val, unit = "so'm", color, bold }) {
-  return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', padding: '7px 0', borderBottom: '1px dashed #eee' }}>
-      <span style={{ color: '#555' }}>{label}</span>
-      <span style={{ fontWeight: bold ? 'bold' : 'normal', color: color || '#333', fontFamily: 'monospace', fontSize: 14 }}>
-        {Number(val || 0).toLocaleString('ru-RU').replace(/,/g, ' ')} <span style={{ fontSize: 11, color: '#888' }}>{unit}</span>
-      </span>
-    </div>
-  );
-}
-function Divider() { return <div style={{ height: 1, background: '#ddd', margin: '6px 0' }} />; }

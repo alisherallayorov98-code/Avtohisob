@@ -1,9 +1,11 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from '../router';
 import { useData } from '../context/DataContext';
 import { api } from '../api';
 import CustomerSelect from '../components/CustomerSelect';
 import { custRows, sameName, findCust } from '../lib/customerRef';
 import { parseNum } from '../lib/parseNum';
+import MoneyInput from '../components/MoneyInput';
 import ExpenseTypeSelect from '../components/ExpenseTypeSelect';
 import ExpenseReport from '../components/ExpenseReport';
 import { printSaleReceipt } from '../lib/receipt';
@@ -156,7 +158,13 @@ export default function Kassir() {
   const isAdmin = currentUser?.role === 'admin';
 
   // ── Tab holati ────────────────────────────────────────────────────────────────
-  const [tab, setTab]     = useState('kirim');
+  // Boshqa sahifadan ?tab=chiqim&mijoz=Ism bilan kelinsa — o'sha bo'lim, mijoz tanlangan holda ochiladi
+  const [sp] = useSearchParams();
+  const wantTab = sp.get('tab');
+  const wantCust = sp.get('mijoz') || '';
+  const tabOk = (t) => ['kirim', 'chiqim', 'sotuv'].includes(t) || (t === 'xarajat' && isAdmin);
+  const [tab, setTab]     = useState(() => tabOk(wantTab) ? wantTab : 'kirim');
+  useEffect(() => { if (tabOk(wantTab)) setTab(wantTab); if (wantCust) setKirim(k => ({ ...k, customer: wantCust })); }, [wantTab, wantCust]); // eslint-disable-line react-hooks/exhaustive-deps
   const [toast, setToast] = useState('');
   const showToast = useCallback((msg) => setToast(msg), []);
 
@@ -525,7 +533,7 @@ export default function Kassir() {
             <CustStateBar state={custState(kirim.customer)} name={kirim.customer} />
             <FRow>
               <Field label="Summa *">
-                <input type="number" value={kirim.amount} onChange={e => setKirim({ ...kirim, amount: e.target.value })}
+                <MoneyInput value={kirim.amount} onChange={e => setKirim({ ...kirim, amount: e.target.value })}
                   placeholder="0" style={{ ...inp, width: 160 }} required />
                 {kirim.customer && custDebt > 0 && Number(kirim.amount) > 0 && (
                   <div style={{ fontSize: 11, color: '#555', marginTop: 3 }}>
@@ -604,7 +612,7 @@ export default function Kassir() {
                   style={{ ...inp, width: 300 }} />
               </Field>
               <Field label="Summa *">
-                <input type="number" value={chiqim.amount} onChange={e => setChiqim({ ...chiqim, amount: e.target.value })}
+                <MoneyInput value={chiqim.amount} onChange={e => setChiqim({ ...chiqim, amount: e.target.value })}
                   placeholder="0" style={{ ...inp, width: 150 }} required />
               </Field>
             </FRow>
@@ -655,7 +663,7 @@ export default function Kassir() {
                   placeholder="0" style={{ ...inp, width: 120 }} required />
               </Field>
               <Field label="1 kg narxi *">
-                <input type="number" value={sklad.pricePerKg} onChange={e => setSklad({ ...sklad, pricePerKg: e.target.value })}
+                <MoneyInput value={sklad.pricePerKg} onChange={e => setSklad({ ...sklad, pricePerKg: e.target.value })}
                   placeholder="0" style={{ ...inp, width: 140 }} required />
               </Field>
             </FRow>
@@ -1028,7 +1036,7 @@ function EditModal({ row, channel, onSave, onClose }) {
           {!isAuto && (
             <div>
               <label style={{ fontSize: 11, fontWeight: 'bold', color: '#555', display: 'block', marginBottom: 4 }}>Summa (mutlaq qiymat) *</label>
-              <input type="number" min="0" step="any" value={amount} onChange={e => setAmount(e.target.value)}
+              <MoneyInput min="0" step="any" value={amount} onChange={e => setAmount(e.target.value)}
                 style={{ ...inpS, width: 180 }} required />
               <div style={{ fontSize: 11, color: '#888', marginTop: 3 }}>Manfiy/musbat belgi avtomatik saqlanadi</div>
             </div>

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import * as XLSX from 'xlsx';
 import { useData } from '../context/DataContext';
 import { parseNum } from '../lib/parseNum';
+import MoneyInput from '../components/MoneyInput';
 import { excelDateToStr } from '../lib/excelDate';
 import CustomerSelect from '../components/CustomerSelect';
 import DateRangeFilter from '../components/DateRangeFilter';
@@ -201,7 +202,7 @@ export default function IncomeBank() {
           <input type="text" placeholder="dd.mm.yyyy" value={bankOpening.date}
             onChange={e => setBankOpening(p => ({ ...p, date: e.target.value }))}
             style={{ ...inp, width:100 }} />
-          <input type="number" placeholder="Summa" value={openingVal}
+          <MoneyInput placeholder="Summa" value={openingVal}
             onChange={e => setOpeningVal(e.target.value)}
             style={{ ...inp, width:160 }} />
           <button onClick={() => {

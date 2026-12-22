@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Routes, Route } from './router';
 import { useData } from './context/DataContext';
 import { useAutoArchive } from './hooks/useAutoArchive';
-import GlobalSearch from './components/GlobalSearch';
 import ConnectionBlock from './components/ConnectionBlock';
 
 // Pages
@@ -13,7 +12,6 @@ import Layout        from './Layout';
 import Reports       from './pages/Reports';
 import Audit         from './pages/Audit';
 import SelfAudit     from './pages/SelfAudit';
-import ServerStatus  from './pages/ServerStatus';
 import Monitoring    from './pages/Monitoring';
 import Distribution  from './pages/Distribution';
 import MapPage       from './pages/MapPage';
@@ -29,7 +27,7 @@ import Advances      from './pages/Advances';
 import IncomeBank    from './pages/IncomeBank';
 import IncomeClick   from './pages/IncomeClick';
 import WorkerSalary  from './pages/WorkerSalary';
-import TelegramOrder from './pages/TelegramOrder';
+import SupplierDebts from './pages/SupplierDebts';
 import Customers     from './pages/Customers';
 import DayBalance    from './pages/DayBalance';
 import Kassir       from './pages/Kassir';
@@ -80,6 +78,7 @@ function App() {
                   bo'limida, ulgurji sotuv esa "Olingan tonna" (taqsimlash) ichida
                   amalga oshiriladi — alohida ro'yxat ortiqcha edi. */}
               <Route path="/recv_tons"      element={<RecvTons       lang={lang} />} />
+              <Route path="/supplier_debts" element={<SupplierDebts />} />
               <Route path="/birja"          element={<Birja />} />
               <Route path="/debts"          element={<Debts          lang={lang} />} />
               <Route path="/advances"       element={<Advances       lang={lang} />} />

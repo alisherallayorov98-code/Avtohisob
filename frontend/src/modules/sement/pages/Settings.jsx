@@ -4,6 +4,7 @@ import { useData } from '../context/DataContext';
 import ArchiveSettings from '../components/ArchiveSettings';
 import DateFixTool from '../components/DateFixTool';
 import { api } from '../api';
+import { BOT_ENABLED } from '../lib/features';
 import ExcelImport from '../components/ExcelImport';
 // Ilgari bu yerda o'z summa parseri bor edi: u vergulni O'CHIRIB tashlardi,
 // ya'ni "1 378 756,50" → 137875650 bo'lib summa 100 barobar oshardi.
@@ -779,12 +780,12 @@ export default function Settings({ lang }) {
         >
           Reys Tariflar
         </button>
-        <button
+        {BOT_ENABLED && <button
           onClick={() => setTab('zayavka')}
           style={{ padding: '10px 20px', background: tab === 'zayavka' ? appSettings.themeColor : 'transparent', color: tab === 'zayavka' ? '#fff' : '#555', border: 'none', borderRadius: '4px 4px 0 0', fontWeight: 'bold', cursor: 'pointer' }}
         >
           Zayavka Bot
-        </button>
+        </button>}
         <button
           onClick={() => setTab('opening')}
           style={{ padding: '10px 20px', background: tab === 'opening' ? appSettings.themeColor : 'transparent', color: tab === 'opening' ? '#fff' : '#555', border: 'none', borderRadius: '4px 4px 0 0', fontWeight: 'bold', cursor: 'pointer' }}
@@ -971,7 +972,7 @@ export default function Settings({ lang }) {
       )}
 
       {/* ZAYAVKA BOT TABI */}
-      {tab === 'zayavka' && (
+      {BOT_ENABLED && tab === 'zayavka' && (
         <ZayavkaBotSettings themeColor={appSettings.themeColor} />
       )}
 
@@ -1054,7 +1055,7 @@ export default function Settings({ lang }) {
                   <th style={{ padding: 12 }}>Sklad</th>
                   <th style={{ padding: 12 }}>Parol</th>
                   <th style={{ padding: 12 }}>Lavozim</th>
-                  <th style={{ padding: 12 }}>Telegram</th>
+                  {BOT_ENABLED && <th style={{ padding: 12 }}>Telegram</th>}
                   <th style={{ padding: 12 }}>Boshqarish</th>
                 </tr>
               </thead>
@@ -1080,7 +1081,7 @@ export default function Settings({ lang }) {
                       <PasswordCell workerId={w.id} onSave={(newPwd) => updateWorker(w.id, { password: newPwd })} />
                     </td>
                     <td style={{ padding: 12, fontSize: 13, color: '#555' }}>{w.position || '—'}</td>
-                    <td style={{ padding: '8px 12px', minWidth: 160 }}>
+                    {BOT_ENABLED && <td style={{ padding: '8px 12px', minWidth: 160 }}>
                       {w.linkCode ? (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -1102,7 +1103,7 @@ export default function Settings({ lang }) {
                           + Havola yaratish
                         </button>
                       )}
-                    </td>
+                    </td>}
                     <td style={{ padding: 12 }}>
                       <button onClick={() => { if(window.confirm("Rostdan ham o'chirasizmi?")) deleteWorker(w.id) }} style={{ background: '#ffebee', color: '#dc2626', border: '1px solid #ef9a9a', borderRadius: 4, cursor: 'pointer', padding: '4px 8px' }}>
                         O'chirish
@@ -1161,7 +1162,7 @@ export default function Settings({ lang }) {
               </div>
             </div>
 
-            <div>
+            {BOT_ENABLED && <div>
               <label style={{ fontSize: 13, fontWeight: 'bold', color: '#444', marginBottom: 6, display: 'block' }}>Telegram Bot</label>
               <div style={{ fontSize: 12, color: '#666', background: '#e3f2fd', padding: 10, borderRadius: 4, border: '1px solid #bbdefb' }}>
                 <strong style={{ color: '#0b5cad' }}>Bot endi serverda (backend) boshqariladi.</strong>
@@ -1176,10 +1177,10 @@ export default function Settings({ lang }) {
                   <li>Endi botga yozilgan zakazlar avtomatik <strong>Telegram zakaz</strong> bo'limiga tushadi (ovozli signal bilan).</li>
                 </ol>
               </div>
-            </div>
+            </div>}
 
             {/* Mijozga xabar yuborish — qo'llanma */}
-            <div>
+            {BOT_ENABLED && <div>
               <label style={{ fontSize: 13, fontWeight: 'bold', color: '#444', marginBottom: 6, display: 'block' }}>📨 Mijozga xabar yuborish (Telegram / SMS)</label>
               <div style={{ fontSize: 12, color: '#666', background: '#f1f8e9', padding: 10, borderRadius: 4, border: '1px solid #c5e1a5' }}>
                 <p style={{ margin: '0 0 6px' }}><strong style={{ color: '#15803d' }}>📱 Telegram (bepul):</strong> Mijoz botingizga kirib <code>/ulash</code> yozadi va "📱 Raqamni ulashish" tugmasini bosadi. Shundan so'ng uning kartochkasida "Telegram ulangan ✓" chiqadi va siz kompyuterdan xabar yuborasiz.</p>
@@ -1187,7 +1188,7 @@ export default function Settings({ lang }) {
                 <p style={{ margin: 0 }}><strong style={{ color: '#6a1b9a' }}>📞 Qo'ng'iroq:</strong> Mijoz telefoni yonidagi 📞 tugmasi (mobil/planshetda) dialerni ochadi.</p>
                 <p style={{ margin: '6px 0 0', fontStyle: 'italic' }}>Xabar yuborish: mijoz kartochkasi, "Sotish" yoki "Qarzlar" sahifasidagi ✉️ tugmasi orqali.</p>
               </div>
-            </div>
+            </div>}
 
             <hr style={{ border: 'none', borderTop: '1px dashed #ccc', margin: '10px 0' }} />
 

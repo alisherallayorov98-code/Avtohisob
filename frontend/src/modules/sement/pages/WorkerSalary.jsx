@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react';
 import { useData } from '../context/DataContext';
 import { parseNum } from '../lib/parseNum';
+import MoneyInput from '../components/MoneyInput';
 import { driverBalance } from '../lib/driverBalance';
 import ExcelExport from '../components/ExcelExport';
 import Paginator from '../components/Paginator';
 import { api } from '../api';
+import { BOT_ENABLED } from '../lib/features';
 
 const fmt  = (n) => Number(n || 0).toLocaleString('ru-RU').replace(/,/g, ' ');
 const fmtT = (ts) => {
@@ -239,7 +241,7 @@ Davom etamizmi?`
                       <td><input value={editData.name} onChange={e => setEditData({...editData, name: e.target.value})} style={{ ...inp, width: '100%' }} /></td>
                       <td><input value={editData.position} onChange={e => setEditData({...editData, position: e.target.value})} style={{ ...inp, width: '100%' }} /></td>
                       <td><input value={editData.phone} onChange={e => setEditData({...editData, phone: e.target.value})} style={{ ...inp, width: '100%' }} /></td>
-                      <td><input type="number" value={editData.salary} onChange={e => setEditData({...editData, salary: e.target.value})} style={{ ...inp, width: '100%' }} /></td>
+                      <td><MoneyInput value={editData.salary} onChange={e => setEditData({...editData, salary: e.target.value})} style={{ ...inp, width: '100%' }} /></td>
                       <td colSpan={2}><input value={editData.note} onChange={e => setEditData({...editData, note: e.target.value})} style={{ ...inp, width: '100%' }} placeholder="Izoh" /></td>
                       <td>
                         <div style={{ display: 'flex', gap: 4 }}>
@@ -259,7 +261,7 @@ Davom etamizmi?`
                       <td>
                         {payForm.id === w.id ? (
                           <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
-                            <input type="number" placeholder="Summa" value={payForm.amount} onChange={e => setPayForm({ ...payForm, amount: e.target.value })} style={{ ...inp, width: 80 }} autoFocus />
+                            <MoneyInput placeholder="Summa" value={payForm.amount} onChange={e => setPayForm({ ...payForm, amount: e.target.value })} style={{ ...inp, width: 80 }} autoFocus />
                             <input placeholder="Izoh" value={payForm.note} onChange={e => setPayForm({ ...payForm, note: e.target.value })} style={{ ...inp, width: 70 }} />
                             {[{v:'naqd',l:'💵'},{v:'bank',l:'🏦'},{v:'click',l:'📱'}].map(ch => (
                               <button key={ch.v} type="button" onClick={() => setPayForm({...payForm, channel: ch.v})} title={ch.v} style={{ padding:'3px 7px', cursor:'pointer', border:`2px solid ${payForm.channel===ch.v?'#0b5cad':'#ddd'}`, background:payForm.channel===ch.v?'#0b5cad':'#f9f9f9', color:payForm.channel===ch.v?'#fff':'#333', borderRadius:3 }}>{ch.l}</button>
@@ -451,7 +453,7 @@ function DriversTab() {
           <thead>
             <tr>
               <th style={{ width: 35 }}>#</th><th>Ism</th><th style={{ width: 130 }}>Mashina raqami</th><th style={{ width: 130 }}>Telefon</th>
-              <th style={{ textAlign: 'center', width: 100 }}>Qatnovlar</th><th style={{ textAlign: 'right', width: 140, color: '#dc2626' }}>Qarzimiz</th><th style={{ width: 80 }}>Bot</th><th style={{ width: 130 }}>Amal</th>
+              <th style={{ textAlign: 'center', width: 100 }}>Qatnovlar</th><th style={{ textAlign: 'right', width: 140, color: '#dc2626' }}>Qarzimiz</th>{BOT_ENABLED && <th style={{ width: 80 }}>Bot</th>}<th style={{ width: 130 }}>Amal</th>
             </tr>
           </thead>
           <tbody>
@@ -477,7 +479,7 @@ function DriversTab() {
                       <td style={{ fontSize: 12 }}>{d.phone ? <a href={`tel:${d.phone}`} style={{ color: '#0b5cad', textDecoration: 'none' }}>📞 {d.phone}</a> : '—'}</td>
                       <td style={{ textAlign: 'center', fontWeight: 'bold' }}>{st.count} ta</td>
                       <td style={{ textAlign: 'right', fontWeight: 'bold', color: st.balance > 0 ? '#dc2626' : '#15803d', fontSize: 14, fontFamily: 'monospace' }}>{st.balance > 0 ? fmt(st.balance) : '✓ Yo\'q'}</td>
-                      <td style={{ textAlign: 'center' }}>
+                      {BOT_ENABLED && <td style={{ textAlign: 'center' }}>
                         {d.telegramChatId ? (
                           <span title="Telegram ulangan" style={{ color: '#15803d', fontWeight: 'bold', fontSize: 13 }}>✓ Ulangan</span>
                         ) : botUsername ? (
@@ -489,7 +491,7 @@ function DriversTab() {
                             </button>
                           </div>
                         ) : <span style={{ color: '#bbb', fontSize: 11 }}>—</span>}
-                      </td>
+                      </td>}
                       <td>
                         <div style={{ display: 'flex', gap: 4 }}>
                           <button onClick={() => setModalDriver(d.id)} style={{ ...infoBtn, fontWeight: 'bold', borderColor: ACC_D, color: ACC_D }}>+ Qatnov</button>
@@ -541,7 +543,7 @@ function DriversTab() {
                 </div>
                 <form onSubmit={handleAddTrip} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 16, alignItems: 'center' }}>
                   {!tripForm.isPayment && <input placeholder="Qayerga" value={tripForm.destination} onChange={e => setTripForm({...tripForm, destination: e.target.value})} style={{ ...inp, flex: 1, minWidth: 120 }} required />}
-                  <input type="number" placeholder={tripForm.isPayment ? "To'lov summasi" : "Kira haqi"} value={tripForm.price} onChange={e => setTripForm({...tripForm, price: e.target.value})} style={{ ...inp, width: 120 }} required autoFocus />
+                  <MoneyInput placeholder={tripForm.isPayment ? "To'lov summasi" : "Kira haqi"} value={tripForm.price} onChange={e => setTripForm({...tripForm, price: e.target.value})} style={{ ...inp, width: 120 }} required autoFocus />
                   <input placeholder="Izoh" value={tripForm.note} onChange={e => setTripForm({...tripForm, note: e.target.value})} style={{ ...inp, flex: 1, minWidth: 100 }} />
                   {/* Pul berishda — qaysi kassadan chiqsin */}
                   {tripForm.isPayment && [

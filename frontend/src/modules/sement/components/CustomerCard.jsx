@@ -13,6 +13,7 @@ import SourceModal from './SourceModal';
 import { findCust } from '../lib/customerRef';
 import { takenAt } from '../lib/saleTime';
 import { ticketOf } from '../lib/saleTicket';
+import { BOT_ENABLED } from '../lib/features';
 
 const fmt  = (n) => Number(n || 0).toLocaleString('ru-RU').replace(/,/g, ' ');
 const fmtT = (n) => { const v = Number(n || 0); return v % 1 === 0 ? String(v) : v.toFixed(2); };
@@ -55,7 +56,7 @@ export default function CustomerCard({ name, onClose }) {
   const act = cust?.monitored ? activityStatus(s, cust, Number(appSettings?.monitorDays) || 14) : null;
   const tgLinked   = !!(cust?.telegramChatId) || (cust?.phone ? !!tgChatIdFor(cust.phone) : false);
   const botName    = 'sementchiuzbot';
-  const deepLink   = cust?.linkCode ? `https://t.me/${botName}?start=${cust.linkCode}` : null;
+  const deepLink   = BOT_ENABLED && cust?.linkCode ? `https://t.me/${botName}?start=${cust.linkCode}` : null;
   // Effektiv joylashuv: qo'lda belgilangan ustun, bo'lmasa botdan
   const loc = (cust?.lat != null && cust?.lon != null)
     ? { lat: cust.lat, lon: cust.lon }

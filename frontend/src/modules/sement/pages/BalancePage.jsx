@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useSearchParams, useNavigate } from '../router';
 import { useData } from '../context/DataContext';
 import { custRows } from '../lib/customerRef';
@@ -100,7 +100,7 @@ function SourceDetail({ row, data, navigate, onCustomer }) {
     nav = { path: '/worker_salary', label: 'Ishchilar oyligi' };
   } else if (row.sourceType === 'supplier_payment') {
     detail = <>🏢 <b>Yetkazib beruvchiga to'lov</b>{row.desc ? <>: {typeof row.desc === 'object' ? row.desc.latn : row.desc}</> : ''}</>;
-    nav = { path: '/recv_tons', label: 'Olingan tonna' };
+    nav = { path: '/supplier_debts', label: 'Zavodlarga qarz' };
   } else if (row.sourceType === 'driver') {
     detail = <>🚗 <b>Haydovchi to'lovi</b>{row.desc ? <>: {typeof row.desc === 'object' ? row.desc.latn : row.desc}</> : ''}</>;
     nav = { path: '/drivers', label: 'Haydovchilar' };
@@ -346,7 +346,7 @@ export default function BalancePage({ lang, type, title, color }) {
               {dayTx.map((row, i) => {
                 const isOpen = expandedId === row.id;
                 return (
-                  <>
+                  <Fragment key={`${row.id}-${i}`}>
                   <tr key={row.id}
                     onClick={() => setExpandedId(isOpen ? null : row.id)}
                     style={{ borderBottom: isOpen ? 'none' : '1px solid #eee', background: isOpen ? '#e3f2fd' : (i % 2 === 0 ? '#fff' : '#fafafa'), cursor: 'pointer' }}
@@ -375,7 +375,7 @@ export default function BalancePage({ lang, type, title, color }) {
                       </td>
                     </tr>
                   )}
-                  </>
+                  </Fragment>
                 );
               })}
             </tbody>

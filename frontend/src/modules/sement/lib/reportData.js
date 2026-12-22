@@ -12,7 +12,7 @@ export const parseDate = (s) => {
   return new Date(y, m - 1, d).getTime();
 };
 
-const rowTs = (r) => parseDate(r.date) || Number(r.createdAt || r.id || 0);
+export const rowTs = (r) => parseDate(r.date) || Number(r.createdAt || r.id || 0);
 
 const sumMoney = (rows) => rows.reduce((s, r) => s + Number(r.amount || 0), 0);
 const saleSum  = (r) => Number(r.tons || 0) * Number(r.pricePerTon || 0);
@@ -21,15 +21,26 @@ const isTransfer = (r) => !!r && (r.transfer === true || String(r.desc || '').tr
 const inSum  = (rows) => rows.reduce((s, r) => isTransfer(r) ? s : s + Math.max(0,  Number(r.amount || 0)), 0);
 const outSum = (rows) => rows.reduce((s, r) => isTransfer(r) ? s : s + Math.max(0, -Number(r.amount || 0)), 0);
 
+// Barcha sotuv bitta ko'rinishda: tonnalab (salesRows), eski (soldRows) va chakana
+// (skladRows, kg). Ilgari chakana sotuv puli kassada bor, lekin "sotdik" raqamida yo'q edi.
+export function allSalesOf(data) {
+  const retail = (data.skladRows || []).filter(r => r.type === 'chiqim').map(r => {
+    const tons = Math.abs(Number(r.kg || 0)) / 1000;
+    return { ...r, tons, pricePerTon: Number(r.pricePerKg || 0) * 1000, paymentChannel: r.channel || 'naqd', retail: true };
+  });
+  return [...(data.salesRows || []), ...(data.soldRows || []), ...retail];
+}
+export const saleSumOf = saleSum;
+
 export function buildReport(data, fromTs, toTs) {
   const inRange = (r) => { const t = rowTs(r); return t >= fromTs && t <= toTs; };
 
-  // ── Savdo (yangi Sotish + eski Sotilgan tonna) ────────────────────────────
-  const salesAll = [...(data.salesRows || []), ...(data.soldRows || [])].filter(inRange);
+  // ── Savdo (tonnalab + eski Sotilgan tonna + chakana kg) ────────────────────────────
+  const salesAll = allSalesOf(data).filter(inRange);
   const salesTotalTons = salesAll.reduce((s, r) => s + Number(r.tons || 0), 0);
   const salesTotalSum  = salesAll.reduce((s, r) => s + saleSum(r), 0);
   const ch = (c) => salesAll.filter(r => (r.paymentChannel || 'naqd') === c).reduce((s, r) => s + saleSum(r), 0);
-  const salesByChannel = { naqd: ch('naqd'), bank: ch('bank'), click: ch('click'), nasiya: ch('nasiya') };
+  const salesByChannel = { naqd: ch('naqd'), bank: ch('bank'), click: ch('click'), nasiya: ch('nasiya'), avans: ch('avans') };
 
   // ── Olingan sement (xarid) ────────────────────────────────────────────────
   // Tasdiqlanmagan (pending) yuk hisobotga kirmaydi — sement qoldig'i va
@@ -61,16 +72,10 @@ export function buildReport(data, fromTs, toTs) {
     clickOut:sumMoney((data.clickExpenseRows || []).filter(inRange)) + outSum(rClick),
   };
 
-  // ── Kassa qatorlari oqimi (sotuv/qarz/avans/oylik auto + qo'lda tahrir) ────
-  // cashRows/bankRows/clickRows summasi ishorali (sotuv +, oylik −).
-  const channelFlow = (rows) => sumMoney((rows || []).filter(inRange));
-  const cashRowsFlow  = channelFlow(data.cashRows);
-  const bankRowsFlow  = channelFlow(data.bankRows);
-  const clickRowsFlow = channelFlow(data.clickRows);
-  // Eski "Sotilgan tonna" (soldRows) auto-yozuv yaratmaydi — alohida qo'shamiz
-  const soldFlow = (data.soldRows || [])
-    .filter(r => inRange(r) && ['naqd', 'bank', 'click'].includes(r.paymentChannel || 'naqd'))
-    .reduce((s, r) => s + saleSum(r), 0);
+  // finance ichida Kassir yozuvlari ham, eski soldRows tushumi ham BOR —
+  // sof oqim faqat shundan olinadi (ilgari ular ikki marta qo'shilardi).
+  const moneyIn  = finance.naqdIn + finance.bankIn + finance.clickIn;
+  const moneyOut = finance.naqdOut + finance.bankOut + finance.clickOut;
 
   // ── Davr top mijozlari (savdo bo'yicha) ───────────────────────────────────
   // Kalit customerId (bo'lmasa normallashtirilgan nom) — xom nom ishlatilsa
@@ -110,12 +115,7 @@ export function buildReport(data, fromTs, toTs) {
     topCustomers,
     debtsInPeriod,
     snapshot,
-    // davr sof pul oqimi = kassa qatorlari oqimi (sotuv/qarz/avans/oylik auto)
-    //   + qo'lda kirim/chiqim + eski soldRows tushumi
-    periodNetCash: cashRowsFlow + bankRowsFlow + clickRowsFlow
-                   + (finance.naqdIn - finance.naqdOut)
-                   + (finance.bankIn - finance.bankOut)
-                   + (finance.clickIn - finance.clickOut)
-                   + soldFlow,
+    moneyIn, moneyOut,
+    periodNetCash: moneyIn - moneyOut,
   };
 }

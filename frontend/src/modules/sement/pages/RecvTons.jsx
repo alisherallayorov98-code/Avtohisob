@@ -7,6 +7,7 @@ import Paginator from '../components/Paginator';
 import { sameName, uniqueNames, custRows } from '../lib/customerRef';
 import { excelDateToStr } from '../lib/excelDate';
 import { parseNum } from '../lib/parseNum';
+import MoneyInput from '../components/MoneyInput';
 import SupplierSelect from '../components/SupplierSelect';
 import CustomerSelect from '../components/CustomerSelect';
 import DateRangeFilter from '../components/DateRangeFilter';
@@ -792,7 +793,7 @@ export default function RecvTons({ lang }) {
           </select>
           <input placeholder={L.mashina[lang]} value={form.vehicleNo} onChange={e=>setForm({...form,vehicleNo:e.target.value})} style={{ ...inp, width:100 }} />
           <input type="number" placeholder={L.tonna[lang]} value={form.tons} onChange={e=>setForm({...form,tons:e.target.value})} style={{ ...inp, width:90 }} required />
-          <input type="number" placeholder={L.narx[lang]}  value={form.pricePerTon} onChange={e=>setForm({...form,pricePerTon:e.target.value})} style={{ ...inp, width:110 }} />
+          <MoneyInput placeholder={L.narx[lang]}  value={form.pricePerTon} onChange={e=>setForm({...form,pricePerTon:e.target.value})} style={{ ...inp, width:110 }} />
           {warehouses.length > 1 && (
             <select value={form.warehouseId || myWh} onChange={e=>setForm({...form,warehouseId:e.target.value})} style={{ ...inp, fontWeight:'bold', color:'#166534' }} title="Qaysi skladga">
               {warehouses.map(w => <option key={w.id} value={w.id}>🏬 {w.name}</option>)}
@@ -1170,7 +1171,7 @@ export default function RecvTons({ lang }) {
               </Field>
               <div style={{ display:'flex', gap:10 }}>
                 <Field label="Tonna *"><input type="number" value={verifyRow.tons} onChange={e => setVerifyRow({ ...verifyRow, tons: e.target.value })} style={vInp} /></Field>
-                <Field label="Olish narxi (1 tn)"><input type="number" value={verifyRow.pricePerTon} onChange={e => setVerifyRow({ ...verifyRow, pricePerTon: e.target.value })} style={vInp} /></Field>
+                <Field label="Olish narxi (1 tn)"><MoneyInput value={verifyRow.pricePerTon} onChange={e => setVerifyRow({ ...verifyRow, pricePerTon: e.target.value })} style={vInp} /></Field>
               </div>
               {warehouses.length > 1 && (
                 <Field label="Sklad">
@@ -1226,7 +1227,7 @@ export default function RecvTons({ lang }) {
                             </Field>
                           </div>
                           <Field label="Narx (1 tn) *">
-                            <input type="number" value={sp.pricePerTon} onChange={e => updateSplit(sp.id,'pricePerTon',e.target.value)} style={{ ...vInp, width:110 }} placeholder="0" />
+                            <MoneyInput value={sp.pricePerTon} onChange={e => updateSplit(sp.id,'pricePerTon',e.target.value)} style={{ ...vInp, width:110 }} placeholder="0" />
                           </Field>
                           <Field label="To'lov">
                             <select value={sp.paymentChannel} onChange={e => updateSplit(sp.id,'paymentChannel',e.target.value)} style={{ ...vInp, width:110 }}>
@@ -1413,7 +1414,7 @@ export function RecvEditModal({ row, warehouses, myWh, onSave, onClose, linkedSa
               <input type="number" value={f.tons||''} onChange={sv('tons')} style={vInp} required />
             </Field>
             <Field label="Narx (1 tn)">
-              <input type="number" value={f.pricePerTon||''} onChange={sv('pricePerTon')} style={vInp} />
+              <MoneyInput value={f.pricePerTon||''} onChange={sv('pricePerTon')} style={vInp} />
             </Field>
           </div>
           <div style={{ display:'flex', gap:10 }}>
@@ -1462,7 +1463,7 @@ export function RecvEditModal({ row, warehouses, myWh, onSave, onClose, linkedSa
                   <input value={sf.customer||''} onChange={ss('customer')} style={vInp} placeholder="Mijoz ismi" required />
                 </Field>
                 <Field label="Sotish narxi (1 tn)">
-                  <input type="number" value={sf.pricePerTon||''} onChange={ss('pricePerTon')} style={vInp} />
+                  <MoneyInput value={sf.pricePerTon||''} onChange={ss('pricePerTon')} style={vInp} />
                 </Field>
               </div>
               <div style={{ display:'flex', gap:10 }}>

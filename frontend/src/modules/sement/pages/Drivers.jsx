@@ -1,8 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useData } from '../context/DataContext';
 import { parseNum } from '../lib/parseNum';
+import MoneyInput from '../components/MoneyInput';
 import { driverBalance } from '../lib/driverBalance';
 import { api } from '../api';
+import { BOT_ENABLED } from '../lib/features';
 import Paginator from '../components/Paginator';
 
 const fmt  = (n) => Number(n || 0).toLocaleString('ru-RU').replace(/,/g, ' ');
@@ -51,6 +53,7 @@ export default function Drivers({ lang }) {
   const PAGE_SIZE = 100;
 
   const fetchPending = useCallback(async () => {
+    if (!BOT_ENABLED) return;   // kutilayotgan reyslar faqat haydovchi botidan keladi
     try {
       const res = await api.getPendingDriverTrips();
       if (res.ok) setPending(res.trips || []);
@@ -210,7 +213,7 @@ Davom etamizmi?`
         <div style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
 
           {/* Telegram ssilka (ulanmagan bo'lsa) */}
-          {!d.telegramChatId && (
+          {BOT_ENABLED && !d.telegramChatId && (
             <div style={{ marginBottom: 14, padding: '10px 16px', background: '#e3f2fd', border: '1px solid #90caf9', borderRadius: 6, fontSize: 12 }}>
               📱 <b>Haydovchi botga ulashishi uchun ssilkani yuboring:</b>
               <div style={{ display: 'flex', gap: 8, marginTop: 6, alignItems: 'center' }}>
@@ -306,7 +309,7 @@ Davom etamizmi?`
               )}
               <div>
                 <div style={{ fontSize: 11, color: '#555', marginBottom: 2 }}>{tripForm.isPayment ? 'Avans summasi *' : "Yo'l haqi *"}</div>
-                <input type="number" placeholder="Summa" value={tripForm.price}
+                <MoneyInput placeholder="Summa" value={tripForm.price}
                   onChange={e => setTripForm({ ...tripForm, price: e.target.value })}
                   style={{ ...inp, width: 130 }} required />
               </div>
@@ -454,7 +457,7 @@ Davom etamizmi?`
               <th>Ism</th>
               <th style={{ width: 130 }}>Mashina raqami</th>
               <th style={{ width: 90 }}>Tarif</th>
-              <th style={{ width: 60, textAlign: 'center' }}>TG</th>
+              {BOT_ENABLED && <th style={{ width: 60, textAlign: 'center' }}>TG</th>}
               <th style={{ textAlign: 'center', width: 80 }}>Qatnovlar</th>
               <th style={{ textAlign: 'right', width: 140, color: '#dc2626' }}>Qarzimiz</th>
               <th style={{ width: 180 }}>Amal</th>
@@ -504,11 +507,11 @@ Davom etamizmi?`
                             : <span style={{ color: '#bbb' }}>—</span>;
                         })()}
                       </td>
-                      <td style={{ textAlign: 'center' }}>
+                      {BOT_ENABLED && <td style={{ textAlign: 'center' }}>
                         {d.telegramChatId
                           ? <span title="Telegram ulangan" style={{ color: '#15803d', fontSize: 16 }}>✅</span>
                           : <a href={driverLink(d)} target="_blank" rel="noreferrer" title="Havolani ulash" style={{ color: '#0b5cad', fontSize: 13 }}>🔗</a>}
-                      </td>
+                      </td>}
                       <td style={{ textAlign: 'center', fontWeight: 'bold' }}>{st.tripsCount} ta</td>
                       <td style={{ textAlign: 'right', fontWeight: 'bold', color: st.balance > 0 ? '#dc2626' : '#15803d', fontSize: 14, fontFamily: 'monospace' }}>
                         {st.balance > 0 ? fmt(st.balance) : '✓ Yo\'q'}

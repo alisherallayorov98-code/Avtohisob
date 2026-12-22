@@ -2280,6 +2280,8 @@ export function DataProvider({ children }) {
     // qo'shish, sement turi qo'shish yoki tarif o'zgartirish serverga SAQLANMASDAN
     // qolib, boshqa qurilmada ochilganda yo'qolib ketardi.
     warehouses, driverTariffs, cementTypes, brandTypeMap,
+    // Birja importi/yopilishi ham shu yerda bo'lishi SHART (snapshot'dagi har bo'lim kabi).
+    birjaRows, birjaClosed,
   ]);
 
   // 2b) Saqlanmagan o'zgarish bilan sahifani yopishdan ogohlantirish.

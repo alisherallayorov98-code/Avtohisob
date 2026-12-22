@@ -1,193 +1,168 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-// Bosh sahifa (Sementchi): bir qarashda eng muhim narsalar —
-// pul/sement/qarz qoldiqlari, bugungi sotuv, diqqat talab qiladigan masalalar, shu oy, eng katta qarzdorlar.
-// Hisob mantig'i eskisi bilan bir xil manbalardan (moneyFlow, customerSummaryAll, DataContext).
-import { useState, type ReactNode } from 'react'
+// Bosh sahifa: "nima qilaman" (katta tugmalar) → "bugun nima bo'ldi" → "hozir nimam bor" → "nimaga qarash kerak".
+// Raqamlar lib/homeData.js da (testlangan), hisobotlar bilan bir xil manbadan. Har bir raqam bosiladi.
+import { useMemo, useState } from 'react'
+import { ArrowDownLeft, ArrowUpRight, Truck, Scale, PackagePlus, Factory, ChevronRight, type LucideIcon } from 'lucide-react'
 import { useNavigate } from '../router'
 import { useData } from '../context/DataContext'
 import CustomerCard from '../components/CustomerCard'
 import BalanceBreakdown from '../components/BalanceBreakdown'
 import { customerSummaryAll } from '../lib/customerSummary'
-import { custKey } from '../lib/customerRef'
 import { activityStatus } from '../lib/monitoring'
-import { moneyFlow } from '../lib/moneyFlow'
+import { auditState, auditSummary } from '../lib/auditState'
+import { homeData } from '../lib/homeData'
+import { canOpen } from '../menu'
 
-const fmt = (n: any) => Number(n || 0).toLocaleString('ru-RU').replace(/,/g, ' ')
-const fmtT = (n: any) => { const v = Number(n || 0); return v % 1 === 0 ? String(v) : v.toFixed(2) }
+const fmt = (n: any) => Math.round(Number(n || 0)).toLocaleString('ru-RU').replace(/,/g, ' ')
+const fmtT = (n: any) => (Math.round(Number(n || 0) * 100) / 100).toLocaleString('ru-RU')
+const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr']
+const dayName = (ts: number) => { const d = new Date(ts); return `${d.getDate()}-${MONTHS[d.getMonth()]}` }
+
+type Attention = { key: string; text: string; sub?: string; btn: string; to: string; bad?: boolean }
 
 export default function Dashboard() {
   const navigate = useNavigate()
-  const today = new Date().toLocaleDateString('ru-RU')
-  const monthKey = today.slice(3)
   const data: any = useData()
-  const {
-    totalCashBalance, totalBankBalance, totalClickBalance, totalCementBalance, totalDebts,
-    salesRows, soldRows, debtRows, currentUser, customers, appSettings,
-    pendingRecvCount, pendingBankCount, advanceRows, totalAdvances, totalAdvancesUsed, totalAdvancesAll,
-  } = data
+  const role: string = data.currentUser?.role || ''
+  const isAdmin = role === 'admin'
+  const canMoney = canOpen('/kassir', role) // omborchi pul raqamlarini ko'rmaydi ("Qoldiqlar"dagi qoida bilan bir xil)
   const [card, setCard] = useState<string | null>(null)
   const [brk, setBrk] = useState<string | null>(null)
+  const [pick, setPick] = useState<number | null>(null)
 
-  const allSales: any[] = [...salesRows, ...soldRows]
-  const sumOf = (a: any[]) => a.reduce((s, r) => s + Number(r.tons || 0) * Number(r.pricePerTon || 0), 0)
-  const tonsOf = (a: any[]) => a.reduce((s, r) => s + Number(r.tons || 0), 0)
-  const todaySales = allSales.filter(r => r.date === today)
-  const monthSales = allSales.filter(r => (r.date || '').endsWith(monthKey))
-  const flow = moneyFlow(data)
+  const h = homeData(data)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const audit = useMemo(() => (isAdmin ? auditSummary(auditState(data)) : { xato: 0 }), [
+    isAdmin, data.salesRows, data.debtRows, data.advanceRows, data.cashRows, data.bankRows, data.clickRows, data.recvRows, data.skladRows,
+  ])
+  const quiet = useMemo(() => {
+    const stat = customerSummaryAll(data)
+    const days = Number(data.appSettings?.monitorDays) || 14
+    return (data.customers as any[]).filter(c => c.monitored)
+      .filter(c => ['alert', 'never'].includes(activityStatus(stat.get(c.id), c, days).status.key))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data.customers, data.salesRows, data.soldRows, data.skladRows, data.appSettings])
 
-  // Mijoz nazorati: jim qolganlar
-  const globalDays = Number(appSettings?.monitorDays) || 14
-  const stat = customerSummaryAll(data)
-  const quiet = (customers as any[])
-    .filter(c => c.monitored)
-    .map(c => ({ c, act: activityStatus(stat.get(c.id), c, globalDays) }))
-    .filter(m => m.act.status.key === 'alert' || m.act.status.key === 'never')
-    .sort((a, b) => (b.act.daysSince || 9999) - (a.act.daysSince || 9999))
+  const isEmpty = data.salesRows.length + data.soldRows.length + data.recvRows.length + data.debtRows.length + data.customers.length === 0
 
-  // Eng katta qarzdorlar (customerId yoki normallashtirilgan nom bo'yicha)
-  const byCust = new Map<string, { name: string; sum: number }>()
-  ;(debtRows as any[]).forEach(r => {
-    const q = Math.max(0, Number(r.amount || 0) - Number(r.paid || 0))
-    if (q <= 0) return
-    const key = r.customerId != null ? `#${r.customerId}` : custKey(r.customer)
-    if (!key) return
-    const prev = byCust.get(key)
-    if (prev) prev.sum += q
-    else byCust.set(key, { name: r.customer, sum: q })
-  })
-  const topDebtors = [...byCust.values()].sort((a, b) => b.sum - a.sum).slice(0, 6)
+  // ── Katta tugmalar ─────────────────────────────────────────────────────────
+  const actions = ([
+    { t: 'Pul oldim', s: "Mijoz pul berdi yoki qarzini to'ladi", to: '/kassir?tab=kirim', icon: ArrowDownLeft },
+    { t: 'Pul berdim', s: 'Xarajat, ijara, boshqa chiqim', to: '/kassir?tab=chiqim', icon: ArrowUpRight },
+    { t: 'Tonnalab sotdim', s: 'Mashinada, mijozga', to: '/distribution', icon: Truck },
+    { t: 'Kilolab sotdim', s: 'Skladdan, qoplab', to: '/kassir?tab=sotuv', icon: Scale },
+    { t: 'Sement keldi', s: 'Zavoddan mashina keldi', to: '/recv_tons', icon: PackagePlus },
+    { t: "Zavodga to'ladim", s: 'Qarzimizni berdik', to: '/supplier_debts', icon: Factory },
+  ] as { t: string; s: string; to: string; icon: LucideIcon }[]).filter(a => canOpen(a.to, role))
 
-  const pendingTotal = (pendingRecvCount || 0) + (pendingBankCount || 0)
-  const isEmpty = allSales.length + (debtRows as any[]).length + (customers as any[]).length === 0
+  // ── Diqqat ─────────────────────────────────────────────────────────────────
+  const queue = data.bankPendingRows?.length || 0
+  const oldSum = h.oldDebtors.reduce((s: number, d: any) => s + d.sum, 0)
+  const attention = ([
+    canMoney && h.money < 0 && { key: 'minus', text: 'Kassada pul minusga tushgan', sub: "Biror kirim yozilmay qolgan bo'lishi mumkin", btn: "Ko'rish", to: '/gen_info', bad: true },
+    audit.xato > 0 && { key: 'audit', text: `Hisobda ${audit.xato} ta xato topildi`, btn: "Ko'rish", to: '/tekshiruv', bad: true },
+    data.totalCementBalance <= 0 && data.recvRows.length > 0 && { key: 'nostock', text: 'Omborda sement qolmagan', btn: 'Sement keldi', to: '/recv_tons', bad: true },
+    data.totalCementBalance > 0 && h.stock.daysLeft !== null && h.stock.daysLeft <= 5 && { key: 'stock', text: `Sement ${h.stock.daysLeft < 1 ? 'bugun tugaydi' : `${h.stock.daysLeft} kunga yetadi`}`, sub: `Kuniga o'rtacha ${fmtT(h.stock.perDay)} tonna ketyapti`, btn: 'Qoldiqni ko\'rish', to: '/gen_info?tab=cement' },
+    h.oldDebtors.length > 0 && { key: 'old', text: `${h.oldDebtors.length} ta mijoz bir oydan beri qarzini to'lamagan`, sub: `Jami ${fmt(oldSum)} so'm`, btn: 'Qarzlar', to: '/debts' },
+    data.pendingRecvCount > 0 && { key: 'recv', text: `${data.pendingRecvCount} ta kelgan yuk tasdiqlanmagan`, sub: "Tasdiqlanmaguncha qoldiqqa qo'shilmaydi", btn: 'Tasdiqlash', to: '/recv_tons' },
+    data.pendingBankCount + queue > 0 && { key: 'bank', text: `Bankdan kelgan ${data.pendingBankCount + queue} ta pul kimniki ekani yozilmagan`, btn: 'Belgilash', to: '/income_bank' },
+    isAdmin && data.totalSupplierDebt > 0 && { key: 'factory', text: `Zavodlarga ${fmt(data.totalSupplierDebt)} so'm qarzimiz bor`, btn: "To'lash", to: '/supplier_debts' },
+    quiet.length > 0 && { key: 'quiet', text: `${quiet.length} ta doimiy mijoz ko'pdan beri yuk olmayapti`, sub: quiet.slice(0, 3).map((c: any) => c.name).join(', '), btn: "Ko'rish", to: '/monitoring' },
+  ] as (Attention | false)[]).filter((a): a is Attention => !!a && canOpen(a.to, role))
 
-  const attention: { text: string; go: () => void }[] = []
-  if (pendingBankCount > 0) attention.push({ text: `${pendingBankCount} ta tekshirilmagan bank o'tkazmasi`, go: () => navigate('/income_bank') })
-  if (pendingRecvCount > 0) attention.push({ text: `${pendingRecvCount} ta tekshirilmagan sement olish yozuvi`, go: () => navigate('/recv_tons') })
-  if (quiet.length > 0) attention.push({ text: `${quiet.length} ta nazoratdagi mijoz yangi yuk olmayapti`, go: () => navigate('/monitoring') })
+  // ── Kunlar grafigi ─────────────────────────────────────────────────────────
+  const sel = pick === null ? h.today : h.days[pick]
+  const val = (x: any) => (canMoney ? x.sum : x.tons)
+  const max = Math.max(1, ...h.days.map(val))
+
+  const has = [
+    { k: 'naqd', l: 'Naqd kassa', v: data.totalCashBalance, u: "so'm", s: "Qo'ldagi pul" },
+    { k: 'bank', l: 'Bank', v: data.totalBankBalance, u: "so'm", s: 'Hisob raqamda' },
+    { k: 'click', l: 'Click', v: data.totalClickBalance, u: "so'm", s: 'Kartada' },
+    { k: 'debt', l: 'Bizga qarz', v: data.totalDebts, u: "so'm", s: `${h.debtors.length} ta mijozda` },
+    { k: 'cement', l: 'Sement', v: h.stock.tons, u: 'tonna', s: h.stock.daysLeft !== null ? `${h.stock.daysLeft} kunga yetadi` : 'Omborda' },
+  ].filter(x => canMoney || x.k === 'cement')
 
   return (
-    <div>
-      <div className="text-sm text-slate-500 mb-4">
-        Xush kelibsiz, <b className="text-slate-800">{currentUser?.name}</b> · {today}
+    <div className="sh">
+      <div className="sh-top">
+        <h1>Bugun, {dayName(h.today.ts)}</h1>
+        <p>{data.currentUser?.name}, bugun nima qilamiz?</p>
       </div>
 
-      {isEmpty && (
-        <div className="mb-5 rounded-xl border border-sky-200 bg-sky-50 p-4">
-          <div className="font-semibold text-sky-900 mb-2">Boshlash uchun</div>
-          <ol className="text-sm text-sky-900 space-y-1 list-decimal pl-5">
-            <li><button className="underline" onClick={() => navigate('/customers')}>Mijozlar bazasi</button>ga birinchi mijozni qo'shing</li>
-            <li><button className="underline" onClick={() => navigate('/settings')}>Sozlamalar</button>da ochilish qoldig'ini (kassa, bank, sement) kiriting</li>
-            <li><button className="underline" onClick={() => navigate('/kassir')}>Kassir</button> bo'limida birinchi sotuvni yozing</li>
-          </ol>
-        </div>
+      {isEmpty && isAdmin && (
+        <ol className="sh-start">
+          <li><span>Hozir kassada, bankda va omborda qancha borligini yozing</span><button onClick={() => navigate('/settings?tab=opening')}>Qoldiqni yozish</button></li>
+          <li><span>Birinchi mijozni qo'shing</span><button onClick={() => navigate('/customers')}>Mijoz qo'shish</button></li>
+          <li><span>Zavoddan kelgan sementni yozing</span><button onClick={() => navigate('/recv_tons')}>Sement keldi</button></li>
+        </ol>
       )}
 
-      {/* Asosiy ko'rsatkichlar */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-5">
-        <Tile label="Naqd kassa" value={fmt(totalCashBalance)} unit="so'm" onClick={() => setBrk('naqd')} />
-        <Tile label="Bank va Click" value={fmt(Number(totalBankBalance || 0) + Number(totalClickBalance || 0))} unit="so'm" onClick={() => setBrk('bank')}>
-          <div className="mt-1 flex gap-2 text-[11px]">
-            <button className="text-sky-700 hover:underline" onClick={e => { e.stopPropagation(); setBrk('bank') }}>Bank {fmt(totalBankBalance)}</button>
-            <button className="text-sky-700 hover:underline" onClick={e => { e.stopPropagation(); setBrk('click') }}>Click {fmt(totalClickBalance)}</button>
-          </div>
-        </Tile>
-        <Tile label="Sement qoldig'i" value={fmtT(totalCementBalance)} unit="tn" onClick={() => setBrk('cement')} />
-        <Tile label="Bizga jami qarz" value={fmt(totalDebts)} unit="so'm" tone={totalDebts > 0 ? 'warn' : undefined} onClick={() => setBrk('debt')} />
-        <Tile label="Bugungi sotuv" value={fmt(sumOf(todaySales))} unit="so'm" sub={`${fmtT(tonsOf(todaySales))} tn`} />
+      <div className="sh-acts">
+        {actions.map(a => (
+          <button key={a.t} onClick={() => navigate(a.to)}><a.icon size={22} strokeWidth={1.7} /><b>{a.t}</b><span>{a.s}</span></button>
+        ))}
       </div>
 
-      {/* Diqqat talab qiladi */}
-      {attention.length > 0 && (
-        <Section title="Diqqat talab qiladi" tone="warn">
-          {attention.map(a => (
-            <div key={a.text} className="flex items-center justify-between gap-3 py-2 border-b border-amber-100 last:border-0">
-              <span className="text-sm text-slate-700">{a.text}</span>
-              <button onClick={a.go} className="text-sm font-semibold text-sky-700 hover:underline shrink-0">Ochish →</button>
+      <div className="sh-hero">
+        <div className="sh-hero-t">
+          <div>
+            <span className="lab">{sel === h.today ? 'Bugun sotdik' : `${dayName(sel.ts)} kuni sotdik`}</span>
+            <div className="big">{canMoney ? <>{fmt(sel.sum)}<small>so'm</small></> : <>{fmtT(sel.tons)}<small>tonna</small></>}</div>
+            <span className="lab">{sel.count === 0 ? "Sotuv yo'q" : `${canMoney ? `${fmtT(sel.tons)} tonna, ` : ''}${sel.count} ta sotuv`}</span>
+          </div>
+          {canMoney && (
+            <dl>
+              <div><dt>Bugun pul keldi</dt><dd>{fmt(h.moneyIn)}</dd></div>
+              <div><dt>Bugun pul ketdi</dt><dd>{fmt(h.moneyOut)}</dd></div>
+            </dl>
+          )}
+        </div>
+        <div className="sh-bars">
+          {h.days.map((d: any, i: number) => (
+            <button key={d.ts} className={`${sel === d ? 'sel' : ''} ${i === h.days.length - 1 ? 'now' : ''}`} onClick={() => setPick(i === h.days.length - 1 ? null : i)}
+              aria-label={`${dayName(d.ts)}: ${canMoney ? `${fmt(d.sum)} so'm` : `${fmtT(d.tons)} tonna`}`}>
+              <i style={{ height: `${Math.round((val(d) / max) * 100)}%` }} /><em>{new Date(d.ts).getDate()}</em>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <h2>Hozir bizda bor</h2>
+      <div className="sh-has">
+        {has.map(x => (
+          <button key={x.k} onClick={() => setBrk(x.k)}>
+            <span>{x.l}</span><b className={Number(x.v) < 0 ? 'bad' : ''}>{x.u === 'tonna' ? fmtT(x.v) : fmt(x.v)}<small>{x.u}</small></b><em>{x.s}</em>
+          </button>
+        ))}
+      </div>
+
+      <div className="sh-two">
+        <section>
+          <h2>Diqqat qiling</h2>
+          {attention.length === 0 ? <p className="sh-ok">Hammasi joyida. Hozir shoshilinch ish yo'q.</p> : attention.map(a => (
+            <div key={a.key} className="sh-li">
+              <div><b className={a.bad ? 'bad' : ''}>{a.text}</b>{a.sub && <small>{a.sub}</small>}</div>
+              <button className="sh-go" onClick={() => navigate(a.to)}>{a.btn}</button>
             </div>
           ))}
-          {quiet.slice(0, 4).map(({ c, act }) => (
-            <button key={c.id} onClick={() => setCard(c.name)}
-              className="w-full flex items-center justify-between gap-3 py-1.5 text-left text-xs text-slate-500 hover:text-slate-800">
-              <span>👤 {c.name}{c.phone ? ` · ${c.phone}` : ''}</span>
-              <span className="text-red-600">{act.daysSince !== null ? `${act.daysSince} kun yuk yo'q` : 'hech xarid qilmagan'}</span>
-            </button>
-          ))}
-        </Section>
-      )}
-
-      <div className="grid lg:grid-cols-2 gap-4">
-        <Section title="Shu oy">
-          <Row label="Sotuv (tonna)" value={`${fmtT(tonsOf(monthSales))} tn`} />
-          <Row label="Sotuv (summa)" value={`${fmt(sumOf(monthSales))} so'm`} strong />
-          <Row label="Sotuvlar soni" value={`${monthSales.length} ta`} />
-          <Row label="Jami kirim" value={`${fmt(flow.totalIncome)} so'm`} tone="ok" />
-          <Row label="Jami chiqim" value={`${fmt(flow.totalExpense)} so'm`} tone="bad" />
-        </Section>
-
-        <Section title="Eng katta qarzdorlar">
-          {topDebtors.length === 0 ? (
-            <div className="text-sm text-slate-400 py-2">Qarzdorlar yo'q.</div>
-          ) : topDebtors.map(d => (
-            <button key={d.name} onClick={() => setCard(d.name)}
-              className="w-full flex items-center justify-between py-2 border-b border-slate-100 last:border-0 text-left hover:bg-slate-50">
-              <span className="text-sm font-medium text-slate-800">{d.name}</span>
-              <span className="text-sm font-mono font-semibold text-red-600">{fmt(d.sum)} so'm</span>
-            </button>
-          ))}
-        </Section>
+        </section>
+        {canMoney && (
+          <section>
+            <h2>Kim bizga qarz</h2>
+            {h.debtors.length === 0 ? <p className="sh-ok">Qarzdor mijoz yo'q.</p> : h.debtors.slice(0, 6).map((d: any) => (
+              <button key={d.key} className="sh-li" onClick={() => setCard(d.name)}>
+                <div><b>{d.name}</b><small className={d.days >= 30 ? 'bad' : ''}>{d.days === 0 ? 'Bugun olgan' : `${d.days} kundan beri`}</small></div>
+                <span>{fmt(d.sum)} so'm</span><ChevronRight size={17} />
+              </button>
+            ))}
+            {h.debtors.length > 6 && <button className="sh-go" onClick={() => navigate('/debts')}>Hammasi ({h.debtors.length} ta)</button>}
+          </section>
+        )}
       </div>
-
-      {totalAdvancesAll > 0 && (
-        <div className="mt-4">
-          <Section title="Avanslar">
-            <Row label="Jami avans" value={`${fmt(totalAdvancesAll)} so'm`} />
-            <Row label="Ishlatildi" value={`${fmt(totalAdvancesUsed)} so'm`} />
-            <Row label="Qolgan avans" value={`${fmt(totalAdvances)} so'm`} tone="ok" strong />
-          </Section>
-        </div>
-      )}
-
-      {pendingTotal === 0 && attention.length === 0 && !isEmpty && (
-        <div className="mt-4 text-sm text-emerald-700">✓ Hozircha diqqat talab qiladigan masala yo'q.</div>
-      )}
 
       {card && <CustomerCard name={card} onClose={() => setCard(null)} />}
       {brk && <BalanceBreakdown type={brk} onClose={() => setBrk(null)} />}
-    </div>
-  )
-}
-
-function Tile({ label, value, unit, sub, tone, onClick, children }: {
-  label: string; value: string; unit: string; sub?: string; tone?: 'warn'; onClick?: () => void; children?: ReactNode
-}) {
-  return (
-    <div onClick={onClick}
-      className={`rounded-xl border p-3.5 ${onClick ? 'cursor-pointer hover:border-sky-300 hover:shadow-sm' : ''} ${tone === 'warn' ? 'border-amber-200 bg-amber-50/50' : 'border-slate-200 bg-white'} transition`}>
-      <div className="text-xs text-slate-500 mb-1">{label}</div>
-      <div className="text-xl font-bold text-slate-900 font-mono leading-tight">
-        {value} <span className="text-xs font-normal text-slate-400">{unit}</span>
-      </div>
-      {sub && <div className="text-xs text-slate-500 mt-0.5">{sub}</div>}
-      {children}
-    </div>
-  )
-}
-
-function Section({ title, tone, children }: { title: string; tone?: 'warn'; children: ReactNode }) {
-  return (
-    <div className={`rounded-xl border p-4 mb-4 lg:mb-0 ${tone === 'warn' ? 'border-amber-200 bg-amber-50/40 mb-5' : 'border-slate-200 bg-white'}`}>
-      <div className="text-sm font-semibold text-slate-800 mb-2">{title}</div>
-      {children}
-    </div>
-  )
-}
-
-function Row({ label, value, tone, strong }: { label: string; value: string; tone?: 'ok' | 'bad'; strong?: boolean }) {
-  const color = tone === 'ok' ? 'text-emerald-700' : tone === 'bad' ? 'text-red-600' : 'text-slate-900'
-  return (
-    <div className="flex items-center justify-between py-1.5 border-b border-dashed border-slate-100 last:border-0">
-      <span className="text-sm text-slate-500">{label}</span>
-      <span className={`font-mono ${strong ? 'text-base font-bold' : 'text-sm font-semibold'} ${color}`}>{value}</span>
     </div>
   )
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useData } from '../context/DataContext';
 import { parseNum } from '../lib/parseNum';
+import MoneyInput from '../components/MoneyInput';
 import ExcelExport from '../components/ExcelExport';
 import DateRangeFilter from '../components/DateRangeFilter';
 import { filterByRange } from '../lib/dateRange';
@@ -154,7 +155,7 @@ export default function IncomeClick({ lang }) {
           display: 'flex', gap: 8, alignItems: 'center',
         }}>
           <span style={{ fontSize: 12, fontWeight: 'bold' }}>{L.ochilish[lang]}:</span>
-          <input type="number" value={openingVal} onChange={e => setOpeningVal(e.target.value)}
+          <MoneyInput value={openingVal} onChange={e => setOpeningVal(e.target.value)}
             style={{ ...inp, width: 150 }} />
           <button onClick={() => {
             // Number() yaroqsiz qiymatga NaN berardi va u Click balansiga

@@ -1,3 +1,4 @@
+import { isTransferRow } from './transferRow.js';
 // ─────────────────────────────────────────────────────────────────────────────
 // Chiroyli Excel hisobot generatori (exceljs).
 // Ranglar, ramkalar, raqam formati, bir nechta varaq, jami qatorlar, muzlatilgan sarlavha.
@@ -135,6 +136,7 @@ export async function generateReportExcel(report, meta) {
   kv(ws, '  — Bank', fmt(report.sales.byChannel.bank));
   kv(ws, '  — Click', fmt(report.sales.byChannel.click));
   kv(ws, '  — Nasiya (qarz)', fmt(report.sales.byChannel.nasiya), { color: C.red });
+  kv(ws, '  — Avansdan yechildi', fmt(report.sales.byChannel.avans));
   ws.addRow([]);
 
   // Sement harakati
@@ -145,14 +147,14 @@ export async function generateReportExcel(report, meta) {
   ws.addRow([]);
 
   // Pul harakati
-  sectionTitle(ws, 'PUL HARAKATI (DAVR, qo\'lda yozuvlar)', C.green);
+  sectionTitle(ws, 'PUL HARAKATI (DAVR)', C.green);
   kv(ws, 'Naqd kirim', fmt(report.finance.naqdIn), { color: C.green });
   kv(ws, 'Naqd chiqim', fmt(report.finance.naqdOut), { color: C.red });
   kv(ws, 'Bank kirim', fmt(report.finance.bankIn), { color: C.green });
   kv(ws, 'Bank chiqim', fmt(report.finance.bankOut), { color: C.red });
   kv(ws, 'Click kirim', fmt(report.finance.clickIn), { color: C.green });
   kv(ws, 'Click chiqim', fmt(report.finance.clickOut), { color: C.red });
-  kv(ws, 'Davr sof pul oqimi', fmt(report.periodNetCash), { bold: true, color: report.periodNetCash >= 0 ? C.green : C.red });
+  kv(ws, 'Kirim − chiqim (pul farqi)', fmt(report.periodNetCash), { bold: true, color: report.periodNetCash >= 0 ? C.green : C.red });
   ws.addRow([]);
 
   // Hozirgi holat
@@ -194,6 +196,17 @@ export async function generateReportExcel(report, meta) {
   push(meta.raw.bankExpenseRows?.filter(meta.inRange), 'Bank', 'Chiqim');
   push(meta.raw.clickIncomeRows?.filter(meta.inRange), 'Click', 'Kirim');
   push(meta.raw.clickExpenseRows?.filter(meta.inRange), 'Click', 'Chiqim');
+  // Kassir yozuvlari (sotuv, qarz to'lovi, oylik, zavod...) — ilgari bu varaqda yo'q edi
+  const pushSigned = (arr, hisob) => (arr || []).filter(meta.inRange).forEach(r => {
+    const a = Number(r.amount || 0);
+    const desc = r.desc && typeof r.desc === 'object' ? r.desc.latn : r.desc;
+    finRows.push({ ...r, desc, amount: Math.abs(a), _h: hisob, _y: isTransferRow(r) ? "O'tkazma" : a >= 0 ? 'Kirim' : 'Chiqim' });
+  });
+  pushSigned(meta.raw.cashRows, 'Naqd');
+  pushSigned(meta.raw.bankRows, 'Bank');
+  pushSigned(meta.raw.clickRows, 'Click');
+  (meta.raw.soldRows || []).filter(meta.inRange).filter(r => ['naqd', 'bank', 'click'].includes(r.paymentChannel || 'naqd'))
+    .forEach(r => finRows.push({ ...r, amount: Number(r.tons || 0) * Number(r.pricePerTon || 0), desc: `Sotuv: ${r.customer || ''}`, _h: { naqd: 'Naqd', bank: 'Bank', click: 'Click' }[r.paymentChannel || 'naqd'], _y: 'Kirim' }));
   finRows.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
     .forEach((r, i) => {
       const row = dataRow(f, [r.date || '', r._h, r._y, fmt(r.amount), r.desc || '', r.worker || ''], { zebra: i % 2 === 1, formats: { 4: MONEY } });

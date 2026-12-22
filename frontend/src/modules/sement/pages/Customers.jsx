@@ -6,6 +6,7 @@ import { sameCust } from '../lib/customerRef';
 import CustomerCard from '../components/CustomerCard';
 import Paginator from '../components/Paginator';
 import { api } from '../api';
+import { BOT_ENABLED } from '../lib/features';
 
 const fmt  = (n) => Number(n || 0).toLocaleString('ru-RU').replace(/,/g, ' ');
 const fmtT = (n) => { const v = Number(n || 0); return v % 1 === 0 ? String(v) : v.toFixed(2); };
@@ -255,7 +256,7 @@ export default function Customers() {
               <th style={{ textAlign: 'right', width: 110 }}>Qoldiq avans</th>
               <th style={{ textAlign: 'right', width: 120 }} title="Qoldiq avans − qolgan qarz. Manfiy = mijoz qarzdor.">Balans</th>
               <th style={{ width: 85 }}>Oxirgi xarid</th>
-              <th style={{ width: 40, textAlign: 'center' }}>Bot</th>
+              {BOT_ENABLED && <th style={{ width: 40, textAlign: 'center' }}>Bot</th>}
               <th style={{ width: 90 }}>Amal</th>
             </tr>
           </thead>
@@ -322,7 +323,7 @@ export default function Customers() {
                         {st.balans === 0 ? '—' : `${st.balans > 0 ? '+' : '−'}${fmt(Math.abs(st.balans))}`}
                       </td>
                       <td style={{ fontSize: 11, color: '#777' }}>{dateOf(st.lastSaleAt)}</td>
-                      <td style={{ textAlign: 'center' }}>
+                      {BOT_ENABLED && <td style={{ textAlign: 'center' }}>
                         {c.telegramChatId
                           ? <span title="Telegram ulangan" style={{ color: '#15803d', fontSize: 15 }}>✅</span>
                           : <button onClick={() => copyLink(c)} title="Bot ssilkasini nusxalash"
@@ -330,7 +331,7 @@ export default function Customers() {
                               {copiedId === c.id ? '✓' : '🔗'}
                             </button>
                         }
-                      </td>
+                      </td>}
                       <td>
                         <div style={{ display: 'flex', gap: 4 }}>
                           <button onClick={() => setModalName(c.name)} style={infoBtn}>👁</button>

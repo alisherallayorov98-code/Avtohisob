@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useData } from '../context/DataContext';
 import { parseNum } from '../lib/parseNum';
+import MoneyInput from '../components/MoneyInput';
 import SupplierSelect from '../components/SupplierSelect';
 import { sameName } from '../lib/customerRef';
 import ExcelExport from '../components/ExcelExport';
@@ -102,8 +103,7 @@ export default function SupplierDebts() {
             Qarzimiz: {fmt(remOf)} so'm
           </span>
         )}
-        <input
-          type="number" placeholder="Qancha to'lanadi?"
+        <MoneyInput placeholder="Qancha to'lanadi?"
           value={pay.amount}
           onChange={e => setPay({ ...pay, amount: e.target.value })}
           style={{ ...inp, width: 160, border: `1px solid ${ACCENT}` }}

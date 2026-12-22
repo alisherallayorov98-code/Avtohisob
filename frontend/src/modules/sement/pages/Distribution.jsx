@@ -7,6 +7,7 @@
 import { useState, useRef } from 'react';
 import { useData } from '../context/DataContext';
 import { parseNum } from '../lib/parseNum';
+import MoneyInput from '../components/MoneyInput';
 import CustomerSelect from '../components/CustomerSelect';
 import { todayISO, isoToRu, shiftISO, inRange, isEmptyRange, sortByDateDesc } from '../lib/dateRange';
 import DateRangeFilter from '../components/DateRangeFilter';
@@ -205,7 +206,7 @@ export default function Distribution() {
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12, padding: '10px 14px', background: '#f5f5f5', border: '1px solid #ddd', borderRadius: 6 }}>
         <span style={{ fontWeight: 'bold', color: '#555' }}>⚙️ Standart:</span>
         <span style={{ fontSize: 12, color: '#666' }}>Narx (1 tn):</span>
-        <input type="number" placeholder="masalan 670000" value={defPrice} onChange={e => setDefPrice(e.target.value)} style={{ ...inp, width: 130 }} />
+        <MoneyInput placeholder="masalan 670000" value={defPrice} onChange={e => setDefPrice(e.target.value)} style={{ ...inp, width: 130 }} />
         <span style={{ fontSize: 12, color: '#666', marginLeft: 6 }}>To'lov:</span>
         {CHANNELS.map(ch => (
           <button key={ch.v} type="button" onClick={() => setDefChannel(ch.v)} style={{
@@ -239,7 +240,7 @@ export default function Distribution() {
         </div>
         <div>
           <label style={{ display: 'block', fontSize: 11, fontWeight: 'bold', color: '#555', marginBottom: 4 }}>Narx (ixtiyoriy)</label>
-          <input type="number" placeholder={defPrice ? `${fmt(defPrice)} (standart)` : 'narx'} value={row.price}
+          <MoneyInput placeholder={defPrice ? `${fmt(defPrice)} (standart)` : 'narx'} value={row.price}
             onChange={e => setRow({ ...row, price: e.target.value })} style={{ ...inp, width: 120 }} />
         </div>
         <button type="submit" style={{ padding: '9px 28px', cursor: 'pointer', background: '#0288d1', color: '#fff', border: 'none', borderRadius: 4, fontWeight: 'bold', fontSize: 15 }}>
@@ -312,7 +313,7 @@ export default function Distribution() {
                   </td>
                   <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#555' }}>
                     {isEdit ? (
-                      <input type="number" value={edit.price}
+                      <MoneyInput value={edit.price}
                         onChange={e => setEdit({ ...edit, price: e.target.value })}
                         style={{ ...editInp, width: 100 }} />
                     ) : (r.pricePerTon ? fmt(r.pricePerTon) : '—')}

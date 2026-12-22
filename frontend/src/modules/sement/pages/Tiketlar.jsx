@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useData } from '../context/DataContext';
 import { parseNum } from '../lib/parseNum';
-import { api } from '../api';
+import { ticketUse } from '../lib/ticketUse';
 
 const fmt = (n) => Number(n || 0).toLocaleString('ru-RU');
 const pct = (used, total) => total ? Math.min(100, Math.round((used / total) * 100)) : 0;
@@ -17,14 +17,15 @@ const CEMENT_MARKS = [
 const LOG_MAX = 100;
 
 export default function Tiketlar() {
-  const { tickets, addTicket, closeTicket, reopenTicket, deleteTicket, appSettings } = useData();
+  const { tickets, addTicket, closeTicket, reopenTicket, deleteTicket, appSettings, recvRows, salesRows } = useData();
+  const useOf = (t) => ticketUse(t, recvRows, salesRows);
   const color = appSettings.themeColor || '#0b5cad';
 
   const [form, setForm]           = useState({ number: '', marka: '', totalTonna: '' });
   const [showClosed, setShowClosed] = useState(false);
   const [filter, setFilter]       = useState('');
   const [deleteConfirmId, setDeleteConfirmId] = useState(null); // o'chirish tasdiqlash
-  const [detailTicket, setDetailTicket]       = useState(null); // { ticket, log, loading }
+  const [detailTicket, setDetailTicket]       = useState(null);
 
   const CLOSED_MAX = 50;   // yopilgan tiketlardan bir vaqtda ko'rsatiladigani
   const openTickets   = tickets.filter(t => t.status === 'open');
@@ -49,15 +50,7 @@ export default function Tiketlar() {
     setForm({ number: '', marka: '', totalTonna: '' });
   };
 
-  const openDetail = async (ticket) => {
-    setDetailTicket({ ticket, log: [], loading: true });
-    try {
-      const r = await api.getTicketLog(ticket.id);
-      setDetailTicket({ ticket, log: r.log || [], loading: false });
-    } catch {
-      setDetailTicket({ ticket, log: [], loading: false });
-    }
-  };
+  const openDetail = (ticket) => setDetailTicket(ticket);
 
   const confirmDelete = (id) => {
     deleteTicket(id);
@@ -128,7 +121,7 @@ export default function Tiketlar() {
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 24 }}>
         {filtered(openTickets).map(t => (
-          <TicketCard key={t.id} ticket={t} color={color}
+          <TicketCard key={t.id} ticket={t} used={useOf(t).used} color={color}
             onDetail={() => openDetail(t)}
             onClose={() => closeTicket(t.id)}
             deleteConfirm={deleteConfirmId === t.id}
@@ -152,7 +145,7 @@ export default function Tiketlar() {
                   bo'lib chizilsa sahifa og'irlashadi. Oxirgi CLOSED_MAX tasi
                   ko'rsatiladi, qolganini qidiruv orqali topiladi. */}
               {filtered(closedTickets).slice(0, CLOSED_MAX).map(t => (
-                <TicketCard key={t.id} ticket={t} color="#888" closed
+                <TicketCard key={t.id} ticket={t} used={useOf(t).used} color="#888" closed
                   onDetail={() => openDetail(t)}
                   onReopen={() => reopenTicket(t.id)}
                   deleteConfirm={deleteConfirmId === t.id}
@@ -174,9 +167,8 @@ export default function Tiketlar() {
       {/* Tiket detail modali */}
       {detailTicket && (
         <TicketDetailModal
-          ticket={detailTicket.ticket}
-          log={detailTicket.log}
-          loading={detailTicket.loading}
+          ticket={detailTicket}
+          use={useOf(detailTicket)}
           onClose={() => setDetailTicket(null)}
           color={color}
         />
@@ -185,8 +177,7 @@ export default function Tiketlar() {
   );
 }
 
-function TicketCard({ ticket, color, closed, onDetail, onClose, onReopen, deleteConfirm, onDeleteRequest, onDeleteCancel, onDeleteConfirm }) {
-  const used      = ticket.usedTonna || 0;
+function TicketCard({ ticket, used, color, closed, onDetail, onClose, onReopen, deleteConfirm, onDeleteRequest, onDeleteCancel, onDeleteConfirm }) {
   const total     = ticket.totalTonna || 0;
   const remaining = total - used;
   const progress  = pct(used, total);
@@ -214,7 +205,7 @@ function TicketCard({ ticket, color, closed, onDetail, onClose, onReopen, delete
             {!closed && remaining <= 0 && (
               <span style={{ fontSize: 11, color: '#dc2626', fontWeight: 'bold', background: '#ffebee', padding: '2px 6px', borderRadius: 4 }}>TUGADI</span>
             )}
-            <span style={{ fontSize: 11, color: '#888' }}>📋 hisobot</span>
+            <span style={{ fontSize: 11, color: '#888' }}>📋 yuklar ro'yxati</span>
           </div>
 
           <div style={{ background: '#e2e8f0', borderRadius: 6, height: 10, width: '100%', marginBottom: 6, overflow: 'hidden' }}>
@@ -274,101 +265,56 @@ function TicketCard({ ticket, color, closed, onDetail, onClose, onReopen, delete
   );
 }
 
-function TicketDetailModal({ ticket, log, loading, onClose, color }) {
-  const used  = ticket.usedTonna || 0;
+function TicketDetailModal({ ticket, use, onClose, color }) {
+  const { used, loads } = use;
   const total = ticket.totalTonna || 0;
   const progress = pct(used, total);
   const progressColor = progress >= 100 ? '#dc2626' : progress >= 80 ? '#f57f17' : '#15803d';
-
-  const totalTonna = log.filter(z => !z.cancelled).reduce((s, z) => {
-    const t = Number(z.values?.tonna || z.values?.ton || 0);
-    return s + t;
-  }, 0);
+  const th = { padding: '7px 10px', textAlign: 'left', borderBottom: '2px solid #e2e8f0', color: '#555', fontWeight: 'bold' };
+  const td = { padding: '7px 10px', color: '#333' };
 
   return (
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 9000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       <div onClick={e => e.stopPropagation()} style={{
         background: '#fff', borderRadius: 10, width: '100%', maxWidth: 640,
-        maxHeight: '85vh', display: 'flex', flexDirection: 'column',
-        boxShadow: '0 8px 32px rgba(0,0,0,0.25)', fontFamily: 'inherit',
+        maxHeight: '85vh', display: 'flex', flexDirection: 'column', boxShadow: '0 8px 32px rgba(0,0,0,0.25)',
       }}>
-        {/* Header */}
         <div style={{ background: color, color: '#fff', padding: '14px 20px', borderRadius: '10px 10px 0 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
-            <div style={{ fontWeight: 'bold', fontSize: 16, fontFamily: 'monospace' }}>{ticket.number}</div>
+            <div style={{ fontWeight: 'bold', fontSize: 16 }}>{ticket.number}</div>
             <div style={{ fontSize: 12, opacity: 0.85 }}>{ticket.marka}</div>
           </div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', color: '#fff', fontSize: 20, cursor: 'pointer', lineHeight: 1 }}>✕</button>
+          <button onClick={onClose} aria-label="Yopish" style={{ background: 'none', border: 'none', color: '#fff', fontSize: 20, cursor: 'pointer', lineHeight: 1 }}>✕</button>
         </div>
-
-        {/* Progress */}
         <div style={{ padding: '14px 20px', borderBottom: '1px solid #eee' }}>
           <div style={{ background: '#e2e8f0', borderRadius: 6, height: 12, overflow: 'hidden', marginBottom: 8 }}>
-            <div style={{ background: progressColor, height: '100%', width: `${Math.min(100, progress)}%`, borderRadius: 6 }} />
+            <div style={{ background: progressColor, height: '100%', width: `${progress}%`, borderRadius: 6 }} />
           </div>
-          <div style={{ display: 'flex', gap: 20, fontSize: 13 }}>
+          <div style={{ display: 'flex', gap: 20, fontSize: 13, flexWrap: 'wrap' }}>
             <span>Jami: <b>{fmt(total)} t</b></span>
-            <span style={{ color: '#dc2626' }}>Ketdi: <b>{fmt(used)} t</b></span>
-            <span style={{ color: progressColor, fontWeight: 'bold' }}>Qoldi: {fmt(total - used)} t ({100 - progress}%)</span>
-            <span style={{ color: '#888' }}>Zayavkalar: <b>{log.filter(z => !z.cancelled).length} ta</b></span>
+            <span>Ketdi: <b>{fmt(used)} t</b></span>
+            <span style={{ color: progressColor, fontWeight: 'bold' }}>Qoldi: {fmt(total - used)} t</span>
           </div>
         </div>
-
-        {/* Log ro'yxati */}
         <div style={{ flex: 1, overflowY: 'auto', padding: '12px 20px' }}>
-          {loading ? (
-            <div style={{ textAlign: 'center', color: '#888', padding: 30 }}>Yuklanmoqda...</div>
-          ) : log.length === 0 ? (
-            <div style={{ textAlign: 'center', color: '#aaa', padding: 30, fontStyle: 'italic' }}>
-              Bu tiket bo'yicha hali zayavka yo'q
+          {loads.length === 0 ? (
+            <div style={{ color: '#666', padding: 20, lineHeight: 1.6 }}>
+              Bu tiket bo'yicha hali yuk yo'q. "Olingan tonna" bo'limida yuk yozganda "Shartnoma / Tiket №" joyiga <b>{ticket.number}</b> deb yozing — u shu yerda o'zi hisoblanadi.
             </div>
           ) : (
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-              <thead>
-                <tr style={{ background: '#f5f5f5' }}>
-                  <th style={{ padding: '7px 10px', textAlign: 'left', borderBottom: '2px solid #e2e8f0', color: '#555', fontWeight: 'bold' }}>#</th>
-                  <th style={{ padding: '7px 10px', textAlign: 'left', borderBottom: '2px solid #e2e8f0', color: '#555', fontWeight: 'bold' }}>Sana</th>
-                  <th style={{ padding: '7px 10px', textAlign: 'left', borderBottom: '2px solid #e2e8f0', color: '#555', fontWeight: 'bold' }}>Ma'lumot</th>
-                  <th style={{ padding: '7px 10px', textAlign: 'right', borderBottom: '2px solid #e2e8f0', color: '#555', fontWeight: 'bold' }}>Tonna</th>
-                  <th style={{ padding: '7px 10px', textAlign: 'center', borderBottom: '2px solid #e2e8f0', color: '#555', fontWeight: 'bold' }}>Holat</th>
-                </tr>
-              </thead>
+              <thead><tr style={{ background: '#f5f5f5' }}><th style={th}>Sana</th><th style={th}>Yuk</th><th style={{ ...th, textAlign: 'right' }}>Tonna</th></tr></thead>
               <tbody>
-                {log.slice(0, LOG_MAX).map((z, i) => {
-                  const tonna = Number(z.values?.tonna || z.values?.ton || 0);
-                  // values dan mashina va haydovchi ma'lumotlarini chiqarish
-                  const infoFields = Object.entries(z.values || {})
-                    .filter(([k]) => !['tonna', 'ton'].includes(k))
-                    .map(([, v]) => v).filter(Boolean).join(' · ');
-                  return (
-                    <tr key={z.id || i} style={{ background: z.cancelled ? '#fafafa' : (i % 2 === 0 ? '#fff' : '#f9f9f9'), opacity: z.cancelled ? 0.5 : 1 }}>
-                      <td style={{ padding: '7px 10px', color: '#888', fontSize: 11 }}>{z.id}</td>
-                      <td style={{ padding: '7px 10px', color: '#555', whiteSpace: 'nowrap' }}>{z.date}</td>
-                      <td style={{ padding: '7px 10px', color: '#333', maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={infoFields || z.text}>
-                        {infoFields || <span style={{ color: '#aaa', fontSize: 11 }}>{z.text?.slice(0, 60)}</span>}
-                      </td>
-                      <td style={{ padding: '7px 10px', textAlign: 'right', fontWeight: 'bold', fontFamily: 'monospace', color: z.cancelled ? '#aaa' : '#0b5cad' }}>
-                        {tonna > 0 ? `${fmt(tonna)} t` : '—'}
-                      </td>
-                      <td style={{ padding: '7px 10px', textAlign: 'center' }}>
-                        {z.cancelled
-                          ? <span style={{ fontSize: 11, color: '#dc2626', background: '#ffebee', padding: '2px 6px', borderRadius: 8 }}>Bekor</span>
-                          : <span style={{ fontSize: 11, color: '#15803d', background: '#e8f5e9', padding: '2px 6px', borderRadius: 8 }}>✓</span>
-                        }
-                      </td>
-                    </tr>
-                  );
-                })}
+                {loads.slice(0, LOG_MAX).map(l => (
+                  <tr key={l.id} style={{ borderBottom: '1px solid #f0f0f0' }}>
+                    <td style={{ ...td, whiteSpace: 'nowrap' }}>{l.date}</td><td style={td}>{l.info || '—'}</td>
+                    <td style={{ ...td, textAlign: 'right', fontWeight: 'bold' }}>{fmt(l.tons)} t</td>
+                  </tr>
+                ))}
               </tbody>
-              <tfoot>
-                <tr style={{ background: '#fffde7', borderTop: '2px solid #fbc02d' }}>
-                  <td colSpan={3} style={{ padding: '8px 10px', fontWeight: 'bold', textAlign: 'right', color: '#555' }}>Jami (bekor qilinmaganlar):</td>
-                  <td style={{ padding: '8px 10px', textAlign: 'right', fontWeight: 'bold', fontFamily: 'monospace', color: color, fontSize: 14 }}>{fmt(totalTonna)} t</td>
-                  <td />
-                </tr>
-              </tfoot>
             </table>
           )}
+          {loads.length > LOG_MAX && <div style={{ fontSize: 12, color: '#777', padding: 8 }}>Oxirgi {LOG_MAX} ta yuk ko'rsatildi (jami {loads.length} ta).</div>}
         </div>
       </div>
     </div>
