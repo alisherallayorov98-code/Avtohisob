@@ -8,7 +8,9 @@ import { BuxRequest } from '../middleware/buxAuth'
 import { BuxError, handleBuxError, num, digitsOnly, DAY_RE, uzToday } from '../lib/buxCommon'
 import { parseInvoiceText } from '../lib/invoiceText'
 import { isForeignSeller } from '../lib/companies'
-import { tinOwner } from './companies'
+import { groupIds } from './companies'
+import { withOrgLock } from './orgLock'
+import { runFullCheck } from './ttyControl'
 import { classifyInvoices } from '../lib/invoiceDedupe'
 import { packagingGroups } from '../lib/cargoType'
 import { upsertCustomer } from './customers'
@@ -148,9 +150,14 @@ async function refreshItemNames(orgId: string, id: string, fresh: any[], pending
 export async function uploadInvoices(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
   try {
     const { orgId, homeOrgId, id: userId } = req.buxUser!
-    const own = await (prisma as any).buxSettings.findUnique({ where: { orgId }, select: { companyTin: true } })
-    const files = ((req as any).files as Express.Multer.File[] | undefined) || []
-    if (!files.length) throw new BuxError('PDF yoki ZIP fayllarni tanlang')
+    // Sotuvchi STIR'i → korxona: aralash tashlangan fakturalarning har biri O'Z korxonasiga tushadi
+    const companies: any[] = await (prisma as any).buxSettings.findMany({ where: { orgId: { in: await groupIds(homeOrgId) } }, select: { orgId: true, companyTin: true, companyName: true } })
+    const own = companies.find(c => c.orgId === orgId)
+    const allFiles = ((req as any).files as Express.Multer.File[] | undefined) || []
+    if (!allFiles.length) throw new BuxError('PDF, ZIP yoki Excel fayllarni tanlang')
+    // Didox arxivi (JSON) va ro'yxatlari (Excel) — holat tekshiruviga, qolgani — PDF o'quvchiga; ajratish avtomatik
+    const didoxFiles: Express.Multer.File[] = [], files: Express.Multer.File[] = []
+    for (const f of allFiles) (await isDidoxSource(Buffer.from(f.originalname, 'latin1').toString('utf8'), f.buffer) ? didoxFiles : files).push(f)
     const pdfs: { name: string; buf: Buffer }[] = []
     const failed: { fileName: string; reason: string; partial?: any; pdf?: string; foreign?: boolean }[] = []
     // O'qilmagan PDF'ning o'zi ham qaytariladi — foydalanuvchi bir bosishda ochib ko'radi (jami 30 MB gacha)
@@ -160,9 +167,10 @@ export async function uploadInvoices(req: BuxRequest, res: Response, next: NextF
       const name = Buffer.from(f.originalname, 'latin1').toString('utf8')
       try { await collectPdfs(name, f.buffer, pdfs) } catch { failed.push({ fileName: name, reason: "ZIP arxivni ochib bo'lmadi" }) }
     }
-    if (!pdfs.length && !failed.length) throw new BuxError('Fayllar ichida PDF topilmadi')
+    if (!pdfs.length && !failed.length && !didoxFiles.length) throw new BuxError('Fayllar ichida PDF topilmadi')
 
     const parsed: any[] = []
+    const routedTo = new Map<string, any[]>()
     for (const p of pdfs) {
       try {
         const text = await pdfText(p.buf)
@@ -177,19 +185,76 @@ export async function uploadInvoices(req: BuxRequest, res: Response, next: NextF
         }
         // Sotuvchi — boshqa korxona: bu hisobga qo'shilmaydi (korxonalar aralashib ketmasin)
         if (isForeignSeller(inv.sellerTin, own?.companyTin)) {
-          const other = await tinOwner(homeOrgId, inv.sellerTin, orgId)
-          failed.push({ fileName: p.name, foreign: true, reason: other ? `Bu faktura "${other}" korxonasiniki — avval o'sha korxonaga o'ting` : `Sotuvchi boshqa korxona (STIR ${inv.sellerTin}), Sozlamalardagi STIR — ${own.companyTin}` })
+          const other = companies.find(c => c.orgId !== orgId && c.companyTin === inv.sellerTin)
+          if (other) { routedTo.set(other.orgId, [...(routedTo.get(other.orgId) || []), { ...inv, fileName: p.name }]); continue }
+          failed.push({ fileName: p.name, foreign: true, reason: `Sotuvchi boshqa korxona (STIR ${inv.sellerTin}), Sozlamalardagi STIR — ${own.companyTin}` })
           continue
         }
         parsed.push({ ...inv, fileName: p.name })
       } catch { failed.push({ fileName: p.name, reason: "PDF fayl buzilgan yoki parol bilan himoyalangan", pdf: attach(p.buf) }) }
     }
 
-    const existing = await (prisma as any).buxInvoice.findMany({
-      where: { orgId }, select: { id: true, roamingId: true, buyerTin: true, invoiceNumber: true, invoiceDate: true, written: true },
+    const result = { ...await storeParsed(orgId, userId, parsed), failed, routed: [] as { company: string; added: number; old: number }[], didox: null as any, didoxError: '' }
+    for (const [org, list] of routedTo) {
+      const r = await storeParsed(org, userId, list)
+      result.routed.push({ company: companies.find(c => c.orgId === org)?.companyName || 'Boshqa korxona', added: r.added.length, old: r.pending.length + r.written.length + r.duplicates })
+    }
+    // Fakturalar tushgandan KEYIN — ro'yxatdagi holatlar yangi fakturalarga ham yozilsin
+    if (didoxFiles.length) {
+      try { result.didox = await runFullCheck(orgId, didoxFiles) } catch (e) {
+        if (!(e instanceof BuxError)) throw e
+        if (!pdfs.length) throw e
+        result.didoxError = e.message
+      }
+    }
+    res.json({
+      success: true, data: result,
+      message: `${result.added.length} ta yangi faktura qo'shildi` + (result.pending.length + result.written.length ? `, ${result.pending.length + result.written.length} tasi avval yuklangan` : '') + (result.renamed ? `, ${result.renamed} ta fakturada tovar nomi tuzatildi` : '') + (failed.length ? `, ${failed.length} ta fayl o'qilmadi` : ''),
     })
-    const statuses = classifyInvoices(parsed, existing)
-    const result = { added: [] as any[], pending: [] as any[], written: [] as any[], duplicates: 0, renamed: 0, failed }
+  } catch (err) { if (!handleBuxError(err, res)) next(err) }
+}
+
+/** Excel/CSV yoki ichida Didox JSON/Excel bor arxiv (ichma-ich ham) — Didox manbasi; faqat PDF'li arxiv — yo'q */
+async function isDidoxSource(name: string, buf: Buffer, depth = 0): Promise<boolean> {
+  const low = name.toLowerCase()
+  if (/\.(xlsx|xls|csv)$/.test(low)) return true
+  if (low.endsWith('.pdf') || buf.subarray(0, 2).toString() !== 'PK' || depth > 3) return false
+  let zip: JSZip
+  try { zip = await JSZip.loadAsync(buf) } catch { return false }
+  const entries = Object.values(zip.files).filter(e => !e.dir && !/(^|\/)__MACOSX\//.test(e.name))
+  if (entries.some(e => /\.(json|xlsx|csv)$/i.test(e.name))) return true
+  for (const e of entries.filter(x => /\.zip$/i.test(x.name)).slice(0, 3)) if (await isDidoxSource(e.name, await e.async('nodebuffer'), depth + 1)) return true
+  return false
+}
+
+/** O'qilgan PDF fakturalarni bitta korxonaga yozish: takrorlar ajratiladi, mijoz kartochkasi yangilanadi */
+async function storeParsed(orgId: string, userId: string, parsed: any[]) {
+    const result = { added: [] as any[], pending: [] as any[], written: [] as any[], duplicates: 0, renamed: 0 }
+    if (!parsed.length) return result
+    // Takror tekshiruvi va yozish — bitta navbatda (ikki oynadan bir xil fayl yuklansa ham bitta faktura)
+    const { statuses, createdIds } = await withOrgLock(orgId, async (tx: any) => {
+      const existing = await tx.buxInvoice.findMany({
+        where: { orgId }, select: { id: true, roamingId: true, buyerTin: true, invoiceNumber: true, invoiceDate: true, written: true },
+      })
+      const st = classifyInvoices(parsed, existing)
+      const made = new Map<number, string>()
+      for (let i = 0; i < parsed.length; i++) {
+        if (st[i].status !== 'new') continue
+        const p = parsed[i]
+        const created = await tx.buxInvoice.create({
+          data: {
+            orgId, source: 'pdf', roamingId: p.roamingId || null, didoxId: p.didoxId || null,
+            invoiceNumber: p.invoiceNumber.slice(0, 60), invoiceDate: p.invoiceDate || uzToday(),
+            buyerTin: p.buyerTin, buyerName: (p.buyerName || '').slice(0, 250), buyerAddress: (p.buyerAddress || '').slice(0, 300) || null,
+            contractNumber: p.contractNumber || null, contractDate: p.contractDate || null,
+            quantity: p.quantity, totalSum: p.totalSum, packaging: null, items: p.items.map((it: any) => ({ ...it, packaging: it.packaging === 'unknown' ? null : it.packaging })),
+            fileName: p.fileName.slice(0, 250), createdById: userId,
+          },
+        })
+        made.set(i, created.id)
+      }
+      return { statuses: st, createdIds: made }
+    })
     for (let i = 0; i < parsed.length; i++) {
       const p = parsed[i], st = statuses[i]
       const brief = { invoiceNumber: p.invoiceNumber, invoiceDate: p.invoiceDate, buyerName: p.buyerName, quantity: p.quantity, fileName: p.fileName }
@@ -207,29 +272,14 @@ export async function uploadInvoices(req: BuxRequest, res: Response, next: NextF
       }
       if (st.status === 'pending') { result.pending.push(brief); continue }
       if (st.status === 'written') { result.written.push(brief); continue }
-      const items = p.items.map((it: any) => ({ ...it, packaging: it.packaging === 'unknown' ? null : it.packaging }))
-      const created = await (prisma as any).buxInvoice.create({
-        data: {
-          orgId, source: 'pdf', roamingId: p.roamingId || null, didoxId: p.didoxId || null,
-          invoiceNumber: p.invoiceNumber.slice(0, 60), invoiceDate: p.invoiceDate || uzToday(),
-          buyerTin: p.buyerTin, buyerName: (p.buyerName || '').slice(0, 250), buyerAddress: (p.buyerAddress || '').slice(0, 300) || null,
-          contractNumber: p.contractNumber || null, contractDate: p.contractDate || null,
-          quantity: p.quantity, totalSum: p.totalSum, packaging: null, items,
-          fileName: p.fileName.slice(0, 250), createdById: userId,
-        },
-      })
       await upsertCustomer(orgId, p.buyerTin, p.buyerName, null, 'invoice', {
         legalAddress: p.buyerAddress, account: p.buyerAccount, mfo: p.buyerMfo, vatCode: p.buyerVatCode,
       }).catch(() => null)
-      result.added.push({ ...brief, id: created.id })
+      result.added.push({ ...brief, id: createdIds.get(i) })
     }
     // Yangi IKPU'lar o'lchov kodi — fonda Soliq tasnifidan (Didox TTN uchun)
     ensureUnitCodes(orgId, parsed.flatMap((p: any) => p.items || [])).catch(() => null)
-    res.json({
-      success: true, data: result,
-      message: `${result.added.length} ta yangi faktura qo'shildi` + (result.pending.length + result.written.length ? `, ${result.pending.length + result.written.length} tasi avval yuklangan` : '') + (result.renamed ? `, ${result.renamed} ta fakturada tovar nomi tuzatildi` : '') + (failed.length ? `, ${failed.length} ta fayl o'qilmadi` : ''),
-    })
-  } catch (err) { if (!handleBuxError(err, res)) next(err) }
+    return result
 }
 
 function manualData(b: any) {
@@ -269,11 +319,13 @@ export async function createInvoice(req: BuxRequest, res: Response, next: NextFu
   try {
     const { orgId, id: userId } = req.buxUser!
     const data = manualData(req.body || {})
-    const existing = await (prisma as any).buxInvoice.findMany({
+    const inv = await withOrgLock(orgId, async (tx: any) => {
+    const existing = await tx.buxInvoice.findMany({
       where: { orgId, invoiceNumber: data.invoiceNumber }, select: { id: true, roamingId: true, buyerTin: true, invoiceNumber: true, invoiceDate: true, written: true },
     })
     if (classifyInvoices([data], existing)[0].status !== 'new') throw new BuxError(`${data.invoiceNumber} raqamli faktura shu sana va xaridor bilan allaqachon bor`, 409)
-    const inv = await (prisma as any).buxInvoice.create({ data: { orgId, source: 'manual', ...data, createdById: userId } })
+    return tx.buxInvoice.create({ data: { orgId, source: 'manual', ...data, createdById: userId } })
+    })
     await upsertCustomer(orgId, data.buyerTin, data.buyerName, null, 'invoice').catch(() => null)
     res.status(201).json({ success: true, data: serializeInvoice(inv, 0) })
   } catch (err) { if (!handleBuxError(err, res)) next(err) }

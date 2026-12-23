@@ -10,6 +10,7 @@ import { BuxError, handleBuxError, uzToday } from '../lib/buxCommon'
 import { parseRoamingFactura } from '../lib/roamingFactura'
 import { upsertCustomer } from './customers'
 import { loadSettings, ensureUnitCodes } from './settings'
+import { withOrgLock } from './orgLock'
 
 const sha = (s: string) => crypto.createHash('sha256').update(s).digest('hex')
 
@@ -100,11 +101,13 @@ export async function connectorIngest(req: ConnectorRequest, res: Response, next
       for (const it of inv.items) if (it.productMxik.length === 17 && it.unitCode) learnedCodes.push([it.productMxik, it.unitCode])
       const documentId = String(d?.documentId || '').slice(0, 64) || null
 
-      const existing = await (prisma as any).buxInvoice.findFirst({ where: { orgId, roamingId: inv.roamingId } })
-        || await (prisma as any).buxInvoice.findFirst({ where: { orgId, roamingId: null, buyerTin: inv.buyerTin, invoiceNumber: inv.invoiceNumber, invoiceDate: inv.invoiceDate } })
+      // Bir faktura ikki oynadan yoki PDF bilan bir vaqtda kelsa ham bitta yoziladi
+      const outcome = await withOrgLock(orgId, async (tx: any): Promise<'added' | 'updated' | 'skipped'> => {
+      const existing = await tx.buxInvoice.findFirst({ where: { orgId, roamingId: inv.roamingId } })
+        || await tx.buxInvoice.findFirst({ where: { orgId, roamingId: null, buyerTin: inv.buyerTin, invoiceNumber: inv.invoiceNumber, invoiceDate: inv.invoiceDate } })
       if (existing) {
-        if (existing.elexDocumentId) { stats.skipped++; continue }
-        await (prisma as any).buxInvoice.update({
+        if (existing.elexDocumentId) return 'skipped'
+        await tx.buxInvoice.update({
           where: { id: existing.id },
           data: {
             elexDocumentId: documentId, roamingId: existing.roamingId || inv.roamingId,
@@ -113,10 +116,9 @@ export async function connectorIngest(req: ConnectorRequest, res: Response, next
             contractNumber: existing.contractNumber || inv.contractNumber || null, contractDate: existing.contractDate || inv.contractDate || null,
           },
         })
-        stats.updated++
-        continue
+        return 'updated'
       }
-      await (prisma as any).buxInvoice.create({
+      await tx.buxInvoice.create({
         data: {
           orgId, source: 'elex', roamingId: inv.roamingId, elexDocumentId: documentId,
           invoiceNumber: inv.invoiceNumber.slice(0, 60), invoiceDate: inv.invoiceDate || uzToday(),
@@ -126,11 +128,14 @@ export async function connectorIngest(req: ConnectorRequest, res: Response, next
           quantity: inv.quantity, totalSum: inv.totalSum, packaging: null, items: inv.items,
         },
       })
+      return 'added'
+      })
+      stats[outcome]++
+      if (outcome !== 'added') continue
       const official = inv.buyerOblastCode && inv.buyerRayonCode && inv.buyerAddress
         ? { addressText: inv.buyerAddress.slice(0, 300), oblastCode: inv.buyerOblastCode, rayonCode: inv.buyerRayonCode, verified: true, src: 'elex' as const }
         : null
       await upsertCustomer(orgId, inv.buyerTin, inv.buyerName, official, 'invoice', { legalAddress: inv.buyerAddress, ...inv.buyerDetails }).catch(() => null)
-      stats.added++
     }
 
     // ELEX fakturasidagi o'lchov birligi kodlari Didox TTN uchun o'rganiladi (qo'lda kiritilgani bosilmaydi)

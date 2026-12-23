@@ -1,6 +1,8 @@
 // ELEX sahifasi ↔ kengaytma foni (background) o'rtasidagi ko'prik + sahifadagi kichik xabar.
 (function () {
-  var SEEN_KEY = 'nonFacturaIds' // faktura bo'lmagan hujjatlar (TTN, shartnoma...) — qayta so'ralmaydi
+  // Faktura EMASligi aniq bo'lgan hujjatlar (TTN, shartnoma...). Internet/sessiya xatosi bu yerga yozilmaydi — qayta so'raladi.
+  // Eski 'nonFacturaIds' ro'yxatiga xato sabab fakturalar ham tushib qolgan edi, shuning uchun yangi kalit.
+  var SEEN_KEY = 'nonFacturaIds2'
   var running = false
   var manual = false
 
@@ -45,11 +47,13 @@
   }
 
   async function onDocs(data) {
-    var st = await chrome.storage.local.get({ [SEEN_KEY]: [] })
-    var seen = st[SEEN_KEY].concat(data.skipped || []).slice(-5000)
-    await chrome.storage.local.set({ [SEEN_KEY]: seen })
+    if (data.error === 'band') return // oldingi olish hali tugamagan
     if (data.error === 'no-session') { toast('ELEX sahifasini yangilang (F5) va qayta urinib ko\'ring', 'err'); running = false; manual = false; return }
+    var st = await chrome.storage.local.get({ [SEEN_KEY]: [] })
+    await chrome.storage.local.set({ [SEEN_KEY]: st[SEEN_KEY].concat(data.skipped || []).slice(-5000) })
     var docs = data.docs || []
+    if (data.failed) toast(data.failed + ' ta hujjat olinmadi (internet yoki sessiya) — keyingi safar o\'zi qayta olinadi', 'err')
+    if (!docs.length && data.failed) { saveStatus({ error: data.failed + ' ta hujjat olinmadi' }); running = false; manual = false; return }
     if (!docs.length) { if (manual) toast('Yangi hisob-faktura yo\'q'); running = false; manual = false; return }
     var total = { added: 0, updated: 0, skipped: 0, notOurs: 0, invalid: 0 }
     for (var i = 0; i < docs.length; i += 25) {
@@ -67,6 +71,9 @@
     if (e.data.type === 'grid') onGrid(e.data.data)
     else if (e.data.type === 'docs') onDocs(e.data.data)
   })
+
+  // Sahifa ochiq tursa — har 10 daqiqada oxirgi hujjatlar o'zi tekshiriladi
+  setInterval(function () { if (!running && !document.hidden) toPage('syncNow') }, 10 * 60 * 1000)
 
   chrome.runtime.onMessage.addListener(function (msg, _s, reply) {
     if (msg && msg.type === 'syncNow') { manual = true; toast('ELEX\'dan oxirgi 100 ta hujjat tekshirilmoqda…'); toPage('syncNow'); reply({ ok: true }) }

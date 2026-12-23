@@ -13,6 +13,7 @@ import { parseWaybill, facturaWaybillIds, matchInvoiceTty, MWaybill, MInvoice, T
 import { upsertCustomer } from './customers'
 import { loadSettings, ensureUnitCodes } from './settings'
 import { sheetRows } from './didoxCheck'
+import { withOrgLock } from './orgLock'
 import { parseInvoiceList, resolveStatuses, listAsOf, ListRow, NO_TTY_STATUSES, STATUS_FRESH_HOURS, DocStatus } from '../lib/invoiceStatus'
 
 /** Rad etilgan / bekor qilingan fakturalar TTY talab qilmaydi */
@@ -58,18 +59,29 @@ const daysSince = (d: string, today: string) => Math.max(0, Math.round((Date.par
 
 /** Arxivdagi faktura saytda bormi (Roaming ID yoki raqam+sana+xaridor); yo'q bo'lsa qo'shiladi, bo'lsa bo'sh maydonlari to'ldiriladi */
 async function saveFactura(orgId: string, inv: RoamingInvoice): Promise<{ id: string; added: boolean }> {
-  const existing = (inv.roamingId && await (prisma as any).buxInvoice.findFirst({ where: { orgId, roamingId: inv.roamingId } }))
-    || await (prisma as any).buxInvoice.findFirst({ where: { orgId, buyerTin: inv.buyerTin, invoiceNumber: inv.invoiceNumber, invoiceDate: inv.invoiceDate } })
+  const r = await withOrgLock(orgId, tx => saveFacturaTx(tx, orgId, inv))
+  if (r.added) {
+    const official = inv.buyerOblastCode && inv.buyerRayonCode && inv.buyerAddress
+      ? { addressText: inv.buyerAddress.slice(0, 300), oblastCode: inv.buyerOblastCode, rayonCode: inv.buyerRayonCode, verified: true, src: 'elex' as const }
+      : null
+    await upsertCustomer(orgId, inv.buyerTin, inv.buyerName, official, 'invoice', { legalAddress: inv.buyerAddress, ...inv.buyerDetails }).catch(() => null)
+  }
+  return r
+}
+
+async function saveFacturaTx(tx: any, orgId: string, inv: RoamingInvoice): Promise<{ id: string; added: boolean }> {
+  const existing = (inv.roamingId && await tx.buxInvoice.findFirst({ where: { orgId, roamingId: inv.roamingId } }))
+    || await tx.buxInvoice.findFirst({ where: { orgId, buyerTin: inv.buyerTin, invoiceNumber: inv.invoiceNumber, invoiceDate: inv.invoiceDate } })
   if (existing) {
     const data: any = {}
     if (!existing.roamingId && inv.roamingId) data.roamingId = inv.roamingId
     if (!existing.buyerAddress && inv.buyerAddress) data.buyerAddress = inv.buyerAddress.slice(0, 300)
     if (!existing.buyerOblastCode && inv.buyerOblastCode) { data.buyerOblastCode = inv.buyerOblastCode; data.buyerRayonCode = inv.buyerRayonCode }
     if (!existing.contractNumber && inv.contractNumber) { data.contractNumber = inv.contractNumber; data.contractDate = inv.contractDate || null }
-    if (Object.keys(data).length) await (prisma as any).buxInvoice.update({ where: { id: existing.id }, data })
+    if (Object.keys(data).length) await tx.buxInvoice.update({ where: { id: existing.id }, data })
     return { id: existing.id, added: false }
   }
-  const created = await (prisma as any).buxInvoice.create({
+  const created = await tx.buxInvoice.create({
     data: {
       orgId, source: 'didox', roamingId: inv.roamingId || null,
       invoiceNumber: inv.invoiceNumber.slice(0, 60), invoiceDate: inv.invoiceDate || uzToday(),
@@ -79,10 +91,6 @@ async function saveFactura(orgId: string, inv: RoamingInvoice): Promise<{ id: st
       quantity: inv.quantity, totalSum: inv.totalSum, packaging: null, items: inv.items,
     },
   })
-  const official = inv.buyerOblastCode && inv.buyerRayonCode && inv.buyerAddress
-    ? { addressText: inv.buyerAddress.slice(0, 300), oblastCode: inv.buyerOblastCode, rayonCode: inv.buyerRayonCode, verified: true, src: 'elex' as const }
-    : null
-  await upsertCustomer(orgId, inv.buyerTin, inv.buyerName, official, 'invoice', { legalAddress: inv.buyerAddress, ...inv.buyerDetails }).catch(() => null)
   return { id: created.id, added: true }
 }
 

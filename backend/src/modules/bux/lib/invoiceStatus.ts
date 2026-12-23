@@ -116,7 +116,7 @@ const LIST_STALE_DAYS = 3
  */
 export function ttyBlockReason(inv: { didoxDocStatus?: string | null; didoxDocStatusText?: string | null; didoxDocStatusAt?: Date | string | null }, now = Date.now()): string | null {
   const st = inv.didoxDocStatus as DocStatus | null | undefined
-  if (!st) return "Didox holati tekshirilmagan — TTY nazoratida Didox fakturalar ro'yxatini (Excel) yuklang"
+  if (!st) return "Didox holati tekshirilmagan — Didox fakturalar ro'yxatini (Excel) \"Hisob-fakturalar\" sahifasiga yuklang"
   if (st === 'rejected' || st === 'cancelled') return `Didox'da ${DOC_STATUS_LABEL[st].toLowerCase()} — bunday fakturaga TTY yozilmaydi`
   if (st === 'draft') return "Didox'da qoralama — faktura hali yuborilmagan"
   if (st !== 'signed' && st !== 'pending') return `Didox holati tushunarsiz ("${inv.didoxDocStatusText || '?'}") — Didox'da tekshiring`

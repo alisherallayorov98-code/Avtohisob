@@ -76,6 +76,7 @@ const dmy = (iso?: string | null) => {
 
 export function itemsOf(a: EttnAllocation): EttnItem[] {
   const inv = a.invoice
+  if (a.itemQty?.length) return a.itemQty.map(x => ({ ...inv.items[x.i], quantity: x.qty }))
   const all = inv.items.length ? inv.items : [{ productName: 'Sement', productMxik: DEFAULT_MXIK, unitName: 'tonna', quantity: inv.quantity, price: 0 }]
   const filtered = a.packaging === 'bag' || a.packaging === 'bulk' ? all.filter(it => effectivePackaging(inv, it) === a.packaging) : all
   return filtered.length ? filtered : all
@@ -157,7 +158,7 @@ export function buildDidoxRows(list: EttnAllocation[], s: DidoxSettings): DidoxR
     ttnNumbers.push(ttnNumber)
     const items = itemsOf(a)
     // Yaxlitlash qoldig'i oxirgi tovarga — yig'indi reys miqdoriga aniq teng
-    const qtys = splitQty(a.quantity, items.map(it => Number(it.quantity) || 0))
+    const qtys = a.itemQty?.length ? a.itemQty.map(x => x.qty) : splitQty(a.quantity, items.map(it => Number(it.quantity) || 0))
     const unloadOblast = String(a.address.oblastCode || '1726')
     const distance = oblastDistance(loadOblast, unloadOblast)
     const perKm = (a.vehicle.ownerType || 'own') === 'third_party' && !digits(a.vehicle.customerTin) ? costPerKm : 1

@@ -16,6 +16,8 @@ import { ttyBlockReason } from '../lib/invoiceStatus'
 import { loadSettings, ensureUnitCodes } from './settings'
 import { runDidoxCheck, tripItemRows, storedRows, writeDidoxWorkbook } from './didoxCheck'
 import { runInvoiceTtyCheck } from './invoiceTty'
+import { storedItemQty } from '../lib/tripItems'
+import { withOrgLock } from './orgLock'
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000
 const STATE_LABEL: Record<TtyState, string> = { sent: 'Yuborilgan', draft: 'Qoralama', rejected: 'Rad etilgan', missing: "O'tmay qolgan", waiting: 'Tasdiq kutilmoqda' }
@@ -88,6 +90,7 @@ export async function freshAllocations(orgId: string, trips: any[]) {
       quantity: num(t.quantity), packaging: (t.packaging === 'bag' || t.packaging === 'bulk') ? t.packaging : 'any',
       address: { oblastCode: address.oblastCode, rayonCode: address.rayonCode, addressText: address.addressText, street: address.street, house: address.house },
       ttnDate: t.date, ttnNumber: t.ttnNumber,
+      itemQty: storedItemQty(t.items, inv.items || [], num(t.quantity)),
     }
     const errs = [...validateAllocations([alloc]), ...validateDidox([alloc], ds)].filter(e => !settingsSet.has(e))
     if (!address.street) errs.push(`Faktura № ${inv.invoiceNumber}: tushirish manzilida ko'cha kiritilmagan`)
@@ -118,7 +121,7 @@ async function filteredTrips(req: BuxRequest) {
   const invRows = all.length ? await (prisma as any).buxInvoice.findMany({ where: { orgId, id: { in: [...new Set(all.map((t: any) => t.invoiceId))] as string[] } }, select: { id: true, didoxDocStatus: true, items: true, packaging: true, quantity: true } }) : []
   const invBy = new Map<string, any>(invRows.map((i: any) => [i.id, i]))
   const searched = f.q ? all.filter((t: any) => [t.ttnNumber, t.invoiceNumber, t.buyerName, t.buyerTin, t.plateNumber].some(x => String(x || '').toLowerCase().includes(f.q))) : all
-  const withState = searched.map((t: any) => { const st = ttyState(t); const inv = invBy.get(t.invoiceId); const issues = tripIssues(t, inv && { didoxDocStatus: inv.didoxDocStatus, itemRows: tripItemRows(inv, t.packaging) }); return { t, st, issues, grp: issues.length ? 'problem' : ttyGroup(st), days: waitingDays(t, today) } })
+  const withState = searched.map((t: any) => { const st = ttyState(t); const inv = invBy.get(t.invoiceId); const issues = tripIssues(t, inv && { didoxDocStatus: inv.didoxDocStatus, itemRows: tripItemRows(inv, t.packaging, t.items) }); return { t, st, issues, grp: issues.length ? 'problem' : ttyGroup(st), days: waitingDays(t, today) } })
   const counts = { problem: 0, waiting: 0, sent: 0, all: withState.length, waitingOld: 0 }
   for (const x of withState) { counts[x.grp as 'problem' | 'waiting' | 'sent']++; if (x.grp === 'waiting' && x.days >= 3) counts.waitingOld++ }
   const list = f.group === 'all' ? withState : withState.filter((x: any) => x.grp === f.group)
@@ -165,18 +168,20 @@ export async function listTty(req: BuxRequest, res: Response, next: NextFunction
   } catch (err) { if (!handleBuxError(err, res)) next(err) }
 }
 
+/** Didox arxivi/ro'yxatlari: avval fakturalar (arxivdagi yangi faktura qo'shiladi, holatlar), keyin reyslar holati — bitta yuklashda */
+export async function runFullCheck(orgId: string, files: Express.Multer.File[]) {
+  if (!files.length) throw new BuxError("Didox'dan yuklab olingan arxiv (zip) yoki ro'yxat faylini tanlang")
+  const invoices = await runInvoiceTtyCheck(orgId, files)
+  let tty: any = null
+  let ttyError = ''
+  try { tty = await runDidoxCheck(orgId, { orgId }, files, false) } catch (e) { if (e instanceof BuxError && invoices) ttyError = e.message; else throw e }
+  return { ...(tty || {}), tty: !!tty, ttyError, invoices }
+}
+
 /** Barcha fayllar bo'yicha Didox arxivi/ro'yxati — qaysi faylga tegishliligini sayt o'zi topadi */
 export async function checkAllTty(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
   try {
-    const { orgId } = req.buxUser!
-    const files = (req.files as Express.Multer.File[]) || []
-    if (!files.length) throw new BuxError("Didox'dan yuklab olingan arxiv (zip) yoki ro'yxat faylini tanlang")
-    // Avval fakturalar (arxivdagi yangi faktura qo'shiladi), keyin reyslar holati — ikkalasi bitta yuklashda
-    const invoices = await runInvoiceTtyCheck(orgId, files)
-    let tty: any = null
-    let ttyError = ''
-    try { tty = await runDidoxCheck(orgId, { orgId }, files, false) } catch (e) { if (e instanceof BuxError && invoices) ttyError = e.message; else throw e }
-    res.json({ success: true, data: { ...(tty || {}), tty: !!tty, ttyError, invoices } })
+    res.json({ success: true, data: await runFullCheck(req.buxUser!.orgId, (req.files as Express.Multer.File[]) || []) })
   } catch (err) { if (!handleBuxError(err, res)) next(err) }
 }
 
@@ -225,20 +230,22 @@ export async function retryTty(req: BuxRequest, res: Response, next: NextFunctio
     const totalTons = r3(fa.ok.reduce((s, o) => s + num(o.trip.quantity), 0))
     const fileName = `TTN_Didox_qayta_${uzToday().split('-').reverse().join('.')}_${fa.ok.length}reys.xlsx`
     const now = new Date()
-    const batch = await prisma.$transaction(async (tx: any) => {
+    const batch = await withOrgLock(orgId, async (tx: any) => {
       const b = await tx.buxEttnBatch.create({
         data: { orgId, kind: 'retry', fileName, file: buffer, invoiceCount: new Set(fa.ok.map(o => o.trip.invoiceId)).size, tripCount: fa.ok.length, totalTons, createdById: userId, createdByName: userName },
       })
       for (const o of fa.ok) {
         const a = o.alloc.address
-        await tx.buxTrip.updateMany({
-          where: { orgId, id: o.trip.id },
+        // Shu orada boshqa oynada qayta yuborilgan yoki holati o'zgargan bo'lsa — ikkinchi fayl berilmaydi
+        const u = await tx.buxTrip.updateMany({
+          where: { orgId, id: o.trip.id, attempts: o.trip.attempts, didoxStatus: o.trip.didoxStatus },
           data: {
             attempts: { increment: 1 }, retryBatchId: b.id, retriedAt: now, didoxLookedAt: null, didoxStatus: null, didoxSource: null,
             didoxMismatch: null, didoxQtyAt: null, fileLayout: FILE_LAYOUT,
             addrOblast: a.oblastCode, addrRayon: a.rayonCode, addrStreet: a.street || null, addrHouse: a.house || null, addrText: a.addressText || null,
           },
         })
+        if (!u.count) throw new BuxError(`TTY ${o.trip.ttnNumber} hozirgina o'zgardi (fayl allaqachon yaratilgan bo'lishi mumkin) — sahifani yangilang`, 409)
       }
       return b
     })
@@ -300,8 +307,8 @@ export async function cancelTty(req: BuxRequest, res: Response, next: NextFuncti
     const kept = trips.length - del.length
     if (!del.length) throw new BuxError("Tanlangan TTY'lar Didox'da yuborilgan — ularni bekor qilib bo'lmaydi")
     const invIds = [...new Set(del.map((t: any) => t.invoiceId))] as string[]
-    const reset = await prisma.$transaction(async (tx: any) => {
-      await tx.buxTrip.deleteMany({ where: { orgId, id: { in: del.map((t: any) => t.id) } } })
+    const reset = await withOrgLock(orgId, async (tx: any) => {
+      await tx.buxTrip.deleteMany({ where: { orgId, id: { in: del.map((t: any) => t.id) }, OR: [{ didoxStatus: null }, { didoxStatus: { not: 'sent' } }] } })
       const still = await tx.buxTrip.findMany({ where: { orgId, invoiceId: { in: invIds } }, select: { invoiceId: true }, distinct: ['invoiceId'] })
       const keep = new Set(still.map((t: any) => t.invoiceId))
       const back = invIds.filter(id => !keep.has(id))

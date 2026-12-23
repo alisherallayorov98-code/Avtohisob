@@ -106,6 +106,10 @@ hamma `bux_*` jadvallaridagi `orgId`si (asosiy korxona — `homeOrgId`ning o'zi)
 (topilmasa 403 `COMPANY_NOT_FOUND`, asosiyga jimgina O'TILMAYDI); AutoHisob avtoparki va guruh tekshiruvlari — `homeOrgId`. Tanlov har brauzer oynasida alohida (`lib/company.ts` sessionStorage), almashtirish — to'liq qayta yuklash.
 STIR hisob ichida takrorlanmaydi; PDF fakturada sotuvchi STIR'i boshqa bo'lsa qabul qilinmaydi. Mashina boshqa korxonadan qo'lda biriktiriladi (`/vehicles/attach` — nusxa, `sharedId` bilan bog'langan): mashina/haydovchi maydonlari
 (`SHARED_FIELDS`) hamma nusxada birga o'zgaradi, egalik/tashuvchi/reys limiti/faollik — alohida; kunlik reyslar ham korxonalar bo'yicha alohida sanaladi. Qo'shimcha korxonada yaratilgan xodim faqat o'shani ko'radi, asosiyniki — hammasini.
+**Qoldiq va takrorlanish himoyasi**: `lib/tripItems.ts` — `coverageOf` (faktura miqdoridan saytda YUBORILGAN va Didox'da yozilgan TTY ayiriladi, reja va fayl faqat QOLGANIGA; yuborilgan
+reyslar saqlanadi — "topUp"), `assignItems` (ko'p tovarli faktura reyslarga aniq bo'linadi, natija `bux_trips.items`da — qayta yuborish ham shundan). Faktura/reys yozadigan har joy
+`controllers/orgLock.ts` `withOrgLock` ichida (ikki marta bosish, ikki oyna, ELEX parallel) va qulf ichida holatni qayta tekshiradi — yangi yozish joyi ham shunday bo'lsin.
+**Yagona yuklash** `POST /invoices/upload`: PDF, Didox arxivi (zip) va ro'yxatlar (xlsx/csv) aralash — `isDidoxSource` ajratadi, avval PDF, keyin `runFullCheck`; boshqa korxona PDF'i o'z korxonasiga o'tadi (`routed`).
 **ELEX ulanishi** (docs.1uz.uz, rasmiy API YO'Q): Chrome kengaytmasi `agent/elex-extension/` (→ `frontend/public/downloads/AutoHisob-ELEX.zip`)
 ELEX'ning o'z gRPC-web so'rovidan sessiya sarlavhasini XOTIRADA oladi (hech qayerga yubormaydi), «Чиқувчи» ro'yxatidan yangi
 hujjatlarni `GetDocument` bilan olib, faktura JSON'ini `/api/bux/connector/*`ga (ulash kodi `X-Bux-Connector`, sha256 `elexTokenHash`) yuboradi.

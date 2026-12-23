@@ -137,7 +137,7 @@
     return grpc('GetDocument', msg).then(function (m) {
       var f7 = parseFields(m).find(function (x) { return x.f === 7 && x.wt === 2 })
       if (!f7) return null
-      try { return JSON.parse(txt(f7.v)) } catch (e) { return null }
+      return JSON.parse(txt(f7.v)) // o'qilmasa — xato: keyingi safar qayta so'raladi
     })
   }
 
@@ -146,16 +146,16 @@
     if (e.source !== window || !e.data || !e.data.__ahElexIn) return
     var cmd = e.data
     if (cmd.type === 'fetchDocs') {
-      if (state.busy || !state.headers) { post('docs', { error: state.headers ? 'band' : 'no-session', docs: [], skipped: cmd.ids || [] }); return }
+      if (state.busy || !state.headers) { post('docs', { error: state.headers ? 'band' : 'no-session', docs: [], skipped: [] }); return }
       state.busy = true
-      var ids = cmd.ids || [], docs = [], skipped = [], i = 0
+      var ids = cmd.ids || [], docs = [], skipped = [], failed = 0, i = 0
       var next = function () {
-        if (i >= ids.length) { state.busy = false; post('docs', { docs: docs, skipped: skipped }); return }
+        if (i >= ids.length) { state.busy = false; post('docs', { docs: docs, skipped: skipped, failed: failed }); return }
         var id = ids[i++]
         fetchFactura(id).then(function (f) {
           if (f && (f.facturaDoc || f.FacturaDoc)) docs.push({ documentId: id, factura: f })
           else skipped.push(id)
-        }).catch(function () { skipped.push(id) }).then(function () { setTimeout(next, 150) })
+        }).catch(function () { failed++ }).then(function () { setTimeout(next, 150) })
       }
       next()
     } else if (cmd.type === 'syncNow') {

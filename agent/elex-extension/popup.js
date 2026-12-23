@@ -1,5 +1,7 @@
 var $ = function (id) { return document.getElementById(id) }
 
+function esc(s) { var d = document.createElement('i'); d.textContent = String(s); return d.innerHTML }
+
 function fmt(iso) {
   var d = new Date(new Date(iso).getTime() + 5 * 3600000).toISOString()
   return d.slice(8, 10) + '.' + d.slice(5, 7) + '.' + d.slice(0, 4) + ' ' + d.slice(11, 16)
@@ -13,7 +15,7 @@ function render() {
     var r = st.lastRun
     if (r) {
       $('last').innerHTML = r.error
-        ? '<span class="err">Xato:</span> ' + r.error + '<br><span class="muted">' + fmt(r.at) + '</span>'
+        ? '<span class="err">Xato:</span> ' + esc(r.error) + '<br><span class="muted">' + fmt(r.at) + '</span>'
         : 'Oxirgi olish: <b>' + fmt(r.at) + '</b><br>Yangi: <b>' + (r.added || 0) + '</b>' + (r.updated ? ' · yangilangan: ' + r.updated : '')
     }
   })

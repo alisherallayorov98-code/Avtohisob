@@ -10,7 +10,7 @@ import { Modal, Button, Badge, Plate, cx } from '../ui/kit'
 
 interface TripView { id: string; ttnNumber: string; date: string; buyerName: string; buyerTin: string; plateNumber: string; quantity: number }
 interface RowView { row: number; number: string; reason?: string }
-interface Result {
+export interface Result {
   total: number
   counts: { sent: number; missing: number; draft: number; rejected: number; waiting: number; foreign: number; suspect: number; duplicates: number }
   coverage: { from: string; to: string } | null
@@ -37,13 +37,13 @@ type Tab = 'missing' | 'other' | 'ignored'
  * Didox bilan solishtirish: Didox'dan yuklab olingan "yuborilgan TTY" ro'yxati shu fayl reyslari bilan solishtiriladi.
  * Begona (boshqa korxona / bu faylda yo'q raqam) va shubhali (raqam mos, sana yoki xaridor boshqa) qatorlar hech narsaga ta'sir qilmaydi.
  */
-export default function DidoxCheckModal({ batch, onClose }: { batch?: { id: string; fileName: string; tripCount: number }; onClose: () => void }) {
+export default function DidoxCheckModal({ batch, initial, onClose }: { batch?: { id: string; fileName: string; tripCount: number }; /** Umumiy yuklashdan kelgan tayyor natija */ initial?: Result; onClose: () => void }) {
   const qc = useQueryClient()
   const nav = useNavigate()
   const [retry, setRetry] = useState<string[] | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
-  const [res, setRes] = useState<Result | null>(null)
+  const [res, setRes] = useState<Result | null>(initial || null)
   const [tab, setTab] = useState<Tab>('missing')
 
   async function upload(files: FileList | null) {
@@ -100,7 +100,7 @@ export default function DidoxCheckModal({ batch, onClose }: { batch?: { id: stri
       ) : (
         <div className="space-y-4">
           {res.invoices && <InvoiceSummary r={res.invoices} />}
-          {!hasTty && res.ttyError && <p className="text-sm text-slate-500 bg-slate-50 ring-1 ring-slate-200 rounded-xl px-3 py-2">Saytdagi TTY'lar: {res.ttyError}</p>}
+          {!hasTty && res.ttyError && !(res.invoices?.docStatus && !res.invoices.facturas && !res.invoices.waybills) && <p className="text-sm text-slate-500 bg-slate-50 ring-1 ring-slate-200 rounded-xl px-3 py-2">Saytdagi TTY'lar: {res.ttyError}</p>}
           {hasTty && <>
           {res.invoices && <p className="text-sm font-semibold text-slate-800 pt-2">Saytda yaratilgan TTY'lar</p>}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -191,6 +191,14 @@ function Trips({ list }: { list: TripView[] }) {
 function InvoiceSummary({ r }: { r: InvoiceTtyResult }) {
   const [tab, setTab] = useState<'none' | 'partial' | 'orphans'>(r.counts.none ? 'none' : r.counts.partial ? 'partial' : 'orphans')
   const list = tab === 'none' ? r.none : r.partial
+  // Faqat fakturalar ro'yxati (Excel) yuklangan: TTY'lar tekshirilmagan — "hammasi yozilgan" deb ko'rsatilmaydi
+  if (!r.facturas && !r.waybills && r.docStatus) return (
+    <div className="space-y-3">
+      <p className="text-sm font-semibold text-slate-800">Fakturalar holati yangilandi</p>
+      <DocStatusBlock d={r.docStatus} />
+      <p className="text-sm text-slate-600">Bu faylda TTY'lar yo'q, shuning uchun ular tekshirilmadi. Tekshirish uchun Didox arxivini (zip) ham yuklang.</p>
+    </div>
+  )
   return (
     <div className="space-y-3">
       <p className="text-sm font-semibold text-slate-800">Fakturalar va TTY'lar{r.period ? <span className="font-normal text-slate-500"> · {fmtDay(r.period.from)} — {fmtDay(r.period.to)}</span> : null}</p>

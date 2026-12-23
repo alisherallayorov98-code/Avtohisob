@@ -12,7 +12,7 @@ import { Card, PageHeader, Button, Badge, Input, Segmented, Empty, Spinner, Moda
 import { useBuxCan } from '../BuxApp'
 import DispatchModal from './DispatchModal'
 import InvoiceFormModal from './InvoiceFormModal'
-import DidoxCheckModal from './DidoxCheckModal'
+import DidoxCheckModal, { Result as DidoxResult } from './DidoxCheckModal'
 
 interface Invoice {
   id: string; source: string; invoiceNumber: string; invoiceDate: string; buyerTin: string; buyerName: string
@@ -27,7 +27,7 @@ type Status = 'pending' | 'written' | 'problem' | 'notty' | 'partial' | 'void' |
 const daysAgo = (d: string) => Math.max(0, Math.round((Date.now() - Date.parse(`${d}T00:00:00+05:00`)) / 86400_000))
 interface ListRes { data: Invoice[]; total: number; summary: { pending: number; written: number; pendingTons: number; writtenTons: number; void?: number } }
 interface FailedFile { fileName: string; reason: string; partial?: any; pdf?: string; foreign?: boolean }
-interface UploadRes { added: any[]; pending: any[]; written: any[]; duplicates: number; failed: FailedFile[] }
+interface UploadRes { added: any[]; pending: any[]; written: any[]; duplicates: number; failed: FailedFile[]; routed?: { company: string; added: number; old: number }[]; didox?: DidoxResult | null; didoxError?: string }
 
 const DIDOX_INV = {
   sent: { label: "Didox'da bor", cls: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },
@@ -42,6 +42,7 @@ export default function InvoicesPage() {
   const [params, setParams] = useSearchParams()
   const [status, setStatus] = useState<Status>(params.get('tty') === 'none' ? 'notty' : params.get('tty') === 'partial' ? 'partial' : (params.get('status') as any) || 'pending')
   const [didoxCheck, setDidoxCheck] = useState(false)
+  const [didoxResult, setDidoxResult] = useState<DidoxResult | null>(null)
   const [q, setQ] = useState(params.get('q') || '')
   const [debounced, setDebounced] = useState(params.get('q') || '')
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -86,19 +87,23 @@ export default function InvoicesPage() {
     return h ? [h, ...list.filter(r => r.id !== highlight)] : list
   }, [data, highlight])
   const sel = useMemo(() => rows.filter(r => selected.has(r.id)), [rows, selected])
+  const ready = useMemo(() => rows.filter(r => !r.written && !r.ttyBlock), [rows])
   const selTons = sel.reduce((s, r) => s + r.quantity, 0)
   const allChecked = rows.length > 0 && rows.every(r => selected.has(r.id))
 
   async function upload(files: FileList | File[]) {
-    const list = Array.from(files).filter(f => /\.(pdf|zip)$/i.test(f.name))
-    if (!list.length) { toast.error('Faqat PDF yoki ZIP fayllar'); return }
+    const list = Array.from(files).filter(f => /\.(pdf|zip|xlsx|csv)$/i.test(f.name))
+    if (!list.length) { toast.error('PDF, ZIP yoki Excel (xlsx, csv) fayl tanlang'); return }
     const fd = new FormData()
     list.forEach(f => fd.append('files', f))
     setUploading({ count: list.length })
     lastFiles.current = list
     try {
       const res = await buxApi.post('/invoices/upload', fd, { timeout: 600000 })
-      setResult(res.data.data)
+      const d: UploadRes = res.data.data
+      // Faqat Didox arxivi/ro'yxati tashlangan bo'lsa — darhol solishtirish natijasi
+      const pdfPart = d.added.length + d.pending.length + d.written.length + d.duplicates + d.failed.length + (d.routed?.length || 0) > 0
+      if (pdfPart || !d.didox) setResult(d); else setDidoxResult(d.didox)
       qc.invalidateQueries({ queryKey: ['bux'] })
       if (res.data.data.added.length) setStatus('pending')
     } catch (err) { toast.error(errMsg(err, 'Yuklashda xato')) } finally { setUploading(null); if (fileRef.current) fileRef.current.value = '' }
@@ -144,13 +149,13 @@ export default function InvoicesPage() {
       onDragLeave={e => { if (e.currentTarget === e.target) setDragOver(false) }}
       onDrop={e => { e.preventDefault(); setDragOver(false); if (manage) upload(e.dataTransfer.files) }}>
       <PageHeader title="Hisob-fakturalar" icon={<FileText className="w-5 h-5" />}
-        subtitle="Didox/Roaming PDF'larini yuklang, tanlang va bitta tugma bilan ETTN yarating"
+        subtitle="Hamma faylni bir joyga tashlang — tizim o'zi ajratadi, keyin bitta tugma bilan ETTN"
         actions={manage && <>
           <Button icon={<ShieldCheck className="w-4 h-4" />} onClick={() => setDidoxCheck(true)} title="Didox arxivi: qaysi fakturaga TTY yozilmagan">Didox arxivi</Button>
           <Button icon={<Plus className="w-4 h-4" />} onClick={() => setForm({})}>Qo'lda kiritish</Button>
-          <Button variant="primary" icon={<UploadCloud className="w-4 h-4" />} onClick={() => fileRef.current?.click()}>PDF / ZIP yuklash</Button>
+          <Button variant="primary" icon={<UploadCloud className="w-4 h-4" />} onClick={() => fileRef.current?.click()}>Fayl yuklash</Button>
         </>} />
-      <input ref={fileRef} type="file" multiple accept=".pdf,.zip,application/pdf,application/zip" className="hidden" onChange={e => e.target.files && upload(e.target.files)} />
+      <input ref={fileRef} type="file" multiple accept=".pdf,.zip,.xlsx,.csv,application/pdf,application/zip" className="hidden" onChange={e => e.target.files && upload(e.target.files)} />
 
       {manage && (
         <button onClick={() => fileRef.current?.click()}
@@ -160,13 +165,13 @@ export default function InvoicesPage() {
           <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white flex items-center justify-center shadow-lg shadow-indigo-500/25 shrink-0"><UploadCloud className="w-5 h-5" /></div>
           <div className="text-left">
             <p className="text-sm font-medium text-slate-800">Fayllarni shu yerga tashlang yoki bosib tanlang</p>
-            <p className="text-xs text-slate-500">PDF hisob-fakturalar yoki ZIP arxiv (ichma-ich ZIP ham) · takrorlar avtomatik aniqlanadi</p>
+            <p className="text-xs text-slate-500">PDF fakturalar, Didox arxivi (zip), fakturalar yoki TTY ro'yxati (Excel) — aralash bo'lsa ham bo'ladi</p>
           </div>
         </button>
       )}
 
       <Card>
-        <div className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100">
+        <div className="p-4 flex flex-col md:flex-row md:flex-wrap md:items-center justify-between gap-3 border-b border-slate-100">
           <Segmented value={status} onChange={setStatus} options={[
             { value: 'pending', label: <span className="inline-flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" /> Kutilmoqda <span className="text-xs text-slate-400 tabular-nums">{data?.summary.pending ?? ''}</span></span> },
             { value: 'written', label: <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5" /> Yozilgan <span className="text-xs text-slate-400 tabular-nums">{data?.summary.written ?? ''}</span></span> },
@@ -187,6 +192,14 @@ export default function InvoicesPage() {
           </div>
           </div>
         </div>
+        {manage && status === 'pending' && rows.length > 0 && (
+          <div className="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+            {ready.length > 0
+              ? <Button size="sm" variant="primary" icon={<Sparkles className="w-3.5 h-3.5" />} onClick={() => setDispatchIds(ready.slice(0, 500).map(r => r.id))}>Tayyor {ready.length} tasiga ETTN yaratish</Button>
+              : <span className="text-slate-600">Hozircha TTY yozishga tayyor faktura yo'q.</span>}
+            {rows.length > ready.length && <span className="text-slate-600">{rows.length - ready.length} tasining Didox holati tasdiqlanmagan yoki eskirgan — Didox'dan fakturalar ro'yxatini (Excel) shu sahifaga tashlang.</span>}
+          </div>
+        )}
         {uploaded && <p className="px-4 py-2 text-xs text-indigo-700 bg-indigo-50/60 border-b border-indigo-100">Faqat {fmtDay(uploaded)} kuni saytga yuklangan fakturalar</p>}
         {manage && !allIds && allChecked && (data?.total || 0) > rows.length && (
           <p className="px-4 py-2 text-sm text-slate-700 bg-amber-50/70 border-b border-amber-100">
@@ -306,9 +319,10 @@ export default function InvoicesPage() {
           </div>
         </Modal>
       )}
-      {result && <UploadResult r={result} files={lastFiles.current} onClose={() => setResult(null)} onUndo={ids => { setResult(null); setDel(ids) }} onManualSaved={showSaved} />}
+      {result && <UploadResult r={result} files={lastFiles.current} onClose={() => { const d = result.didox; setResult(null); if (d) setDidoxResult(d) }} onUndo={ids => { setResult(null); setDel(ids) }} onManualSaved={showSaved} />}
       {dispatchIds && <DispatchModal invoiceIds={dispatchIds} onClose={() => { setDispatchIds(null); setSelected(new Set()) }} />}
       {didoxCheck && <DidoxCheckModal onClose={() => setDidoxCheck(false)} />}
+      {didoxResult && <DidoxCheckModal initial={didoxResult} onClose={() => setDidoxResult(null)} />}
       {form && <InvoiceFormModal invoice={form.invoice} onClose={() => setForm(null)} onSaved={inv => { if (!form.invoice) showSaved(inv) }} />}
       <Modal open={!!del} onClose={() => { setDel(null); setPhrase('') }} size="sm" title="Fakturalarni o'chirish"
         footer={<>
@@ -381,8 +395,10 @@ function UploadResult({ r: base, files, onClose, onUndo, onManualSaved }: { r: U
   return (
     <Modal open onClose={onClose} size="lg" title="Yuklash natijasi" footer={<>
       {r.added.length > 0 && <Button variant="ghost" className="text-rose-600 hover:bg-rose-50 mr-auto" icon={<Trash2 className="w-4 h-4" />} onClick={() => onUndo(r.added.map((a: any) => a.id))}>Bu yuklashni bekor qilish ({r.added.length})</Button>}
-      <Button variant="primary" onClick={onClose}>Tayyor</Button>
+      <Button variant="primary" onClick={onClose}>{r.didox ? 'Didox natijasini ko\'rish' : 'Tayyor'}</Button>
     </>}>
+      {r.routed?.map(x => <p key={x.company} className="mb-3 text-sm text-indigo-800 bg-indigo-50 ring-1 ring-indigo-100 rounded-xl px-3 py-2"><b>{x.company}</b> korxonasiga o'tkazildi: {x.added} ta yangi{x.old ? `, ${x.old} tasi avvaldan bor` : ''}</p>)}
+      {r.didoxError && <p className="mb-3 text-sm text-amber-800 bg-amber-50 ring-1 ring-amber-200 rounded-xl px-3 py-2">Didox fayli: {r.didoxError}</p>}
       <div className="grid grid-cols-3 gap-3 mb-5">
         <div className="rounded-2xl bg-emerald-50 ring-1 ring-emerald-100 p-4"><p className="text-2xl font-semibold text-emerald-700 tabular-nums">{r.added.length}</p><p className="text-xs text-emerald-700/80 mt-1">yangi qo'shildi</p></div>
         <div className="rounded-2xl bg-slate-50 ring-1 ring-slate-200 p-4"><p className="text-2xl font-semibold text-slate-700 tabular-nums">{old.length + r.duplicates}</p><p className="text-xs text-slate-500 mt-1">avval yuklangan / takror</p></div>

@@ -57,9 +57,10 @@ export function autoSplit(totalQuantity: number, vehicles: FleetVehicle[], today
 
 /**
  * Ko'p fakturani parkka taqsimlash. initialTrips — bugun allaqachon bajarilgan reyslar
- * (kunlik limitga qo'shiladi).
+ * (kunlik limitga qo'shiladi). otherTrips — shu mashinaning boshqa korxonadagi reyslari: limitga QO'SHILMAYDI,
+ * faqat navbatda orqaroqqa suradi. Yuk bitta mashinaga sig'sa — eng kichik yetadigani olinadi (katta mashina katta yukka qolsin).
  */
-export function bulkAutoDispatch(invoices: DispatchInvoice[], fleet: FleetVehicle[], initialTrips: Record<string, number>, today: string) {
+export function bulkAutoDispatch(invoices: DispatchInvoice[], fleet: FleetVehicle[], initialTrips: Record<string, number>, today: string, otherTrips: Record<string, number> = {}) {
   const active = fleet.filter(v => isAvailable(v, today) && cap(v) > 0)
   if (invoices.length === 0 || active.length === 0) {
     return {
@@ -81,8 +82,10 @@ export function bulkAutoDispatch(invoices: DispatchInvoice[], fleet: FleetVehicl
       while (left > 0.001) {
         const available = eligible.filter(v => tripCount[v.id] < trips(v))
         if (available.length === 0) break
-        available.sort((a, b) => (tripCount[a.id] - tripCount[b.id]) || (cap(b) - cap(a)))
-        const v = available[0]
+        const load = (v: FleetVehicle) => tripCount[v.id] + (otherTrips[v.id] || 0)
+        available.sort((a, b) => (load(a) - load(b)) || (cap(b) - cap(a)))
+        const free = available.filter(v => load(v) === load(available[0]) && cap(v) >= left - 0.0005)
+        const v = free.length ? free[free.length - 1] : available[0]
         const q = Math.min(left, cap(v))
         allocations.push({ invoiceId: inv.id, vehicleId: v.id, packaging: group.packaging, tripIndex: tripCount[v.id] + 1, quantity: r3(q) })
         tripCount[v.id]++

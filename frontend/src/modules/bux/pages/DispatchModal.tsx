@@ -9,7 +9,7 @@ import { tons, fmtDay, PACKAGING } from '../lib/format'
 import { Modal, Button, Badge, Input, Select, Segmented, Plate, Spinner, cx } from '../ui/kit'
 import AddressPicker, { Address, emptyAddress } from '../ui/AddressPicker'
 
-interface PlanInvoice { id: string; invoiceNumber: string; invoiceDate: string; buyerName: string; buyerTin: string; quantity: number; contractNumber: string | null; contractDate: string | null; written: boolean; groups: { packaging: string; quantity: number }[] }
+interface PlanInvoice { id: string; invoiceNumber: string; invoiceDate: string; buyerName: string; buyerTin: string; quantity: number; fullQuantity?: number; topUp?: boolean; contractNumber: string | null; contractDate: string | null; written: boolean; groups: { packaging: string; quantity: number }[] }
 interface PlanVehicle { id: string; plateNumber: string; vehicleModel: string | null; driverName: string | null; driverPinfl: string | null; maxCapacity: number; maxDailyTrips: number; cargoType: string; customerTin: string | null; isActive: boolean; available: boolean; tripsToday: number; pausedUntil: string | null }
 interface TtnDate { date: string; auto: string; lateDays: number; backdated: boolean; future: boolean; error: string | null }
 interface Plan {
@@ -45,7 +45,7 @@ const CONFIRM: Record<string, { title: string; flag: 'confirmPartial' | 'confirm
   PARTIAL: { title: "To'liq taqsimlanmagan", flag: 'confirmPartial' },
   ALREADY_WRITTEN: { title: 'TTN avval yozilgan', flag: 'confirmRewrite' },
   BACKDATE: { title: 'Sana chegaradan orqada', flag: 'confirmBackdate' },
-  DIDOX_RISK: { title: "Didox'dan o'tmasligi mumkin", flag: 'confirmRisk' },
+  DIDOX_RISK: { title: 'Tekshirib oling', flag: 'confirmRisk' },
   DIDOX_HAS_TTY: { title: "Didox'da qisman TTY bor", flag: 'confirmDidoxTty' },
 }
 type Flags = { confirmPartial?: boolean; confirmRewrite?: boolean; confirmBackdate?: boolean; confirmRisk?: boolean; confirmDidoxTty?: boolean }
@@ -207,7 +207,8 @@ export default function DispatchModal({ invoiceIds, onClose }: { invoiceIds: str
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-semibold text-slate-900">№ {inv.invoiceNumber}</span>
                       <span className="text-xs text-slate-500">{fmtDay(inv.invoiceDate)}</span>
-                      {inv.written && <Badge className="bg-amber-50 text-amber-700 ring-amber-200">TTN avval yozilgan</Badge>}
+                      {inv.fullQuantity !== undefined && inv.fullQuantity > inv.quantity + 0.001 && <Badge className="bg-sky-50 text-sky-700 ring-sky-200">{inv.quantity > 0 ? `Qolgani: ${tons(inv.quantity)} / ${tons(inv.fullQuantity)} t` : "TTY to'liq yozilgan"}</Badge>}
+                      {inv.written && !inv.topUp && <Badge className="bg-amber-50 text-amber-700 ring-amber-200">TTN avval yozilgan</Badge>}
                       {inv.groups.map(g => <Badge key={g.packaging} className={PACKAGING[g.packaging]?.cls}>{PACKAGING[g.packaging]?.short} · {tons(g.quantity)} t</Badge>)}
                     </div>
                     <p className="text-sm text-slate-600 truncate mt-0.5">{inv.buyerName} <span className="text-slate-400">· STIR {inv.buyerTin}</span></p>

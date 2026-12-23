@@ -174,7 +174,7 @@ async function collectSources(name: string, buf: Buffer, src: Sources, depth = 0
 const RANK: Record<string, number> = { rejected: 1, draft: 2, sent: 3 }
 
 /** Reysdagi tovar qatorlari soni (qopli/sochma guruhi bo'yicha) — faylga yoziladigan bilan bir xil */
-export const tripItemRows = (inv: any, packaging: string) => inv ? itemsOf({
+export const tripItemRows = (inv: any, packaging: string, items?: unknown) => Array.isArray(items) && items.length ? items.length : inv ? itemsOf({
   invoice: { packaging: inv.packaging, quantity: Number(inv.quantity), items: Array.isArray(inv.items) ? inv.items : [] },
   packaging: packaging === 'bag' || packaging === 'bulk' ? packaging : 'any',
 } as any).length : 1
@@ -251,7 +251,7 @@ export async function runDidoxCheck(orgId: string, scopeWhere: any, files: Expre
   for (const t of trips) {
     const docs = docsBy.get(`${normNo(t.ttnNumber)}|${t.date}|${String(t.buyerTin).replace(/\D/g, '')}`)
     if (!docs || t.didoxSource === 'manual') continue // qo'lda tekshirilgan — odam qarori ustun
-    const m = waybillMismatch(Number(t.quantity), tripItemRows(invById.get(t.invoiceId), t.packaging), docs)
+    const m = waybillMismatch(Number(t.quantity), tripItemRows(invById.get(t.invoiceId), t.packaging, t.items), docs)
     mismatch.set(m, [...(mismatch.get(m) || []), t.id])
   }
   await prisma.$transaction([

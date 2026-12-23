@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AutoHisob — ELEX fakturalari",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "ELEX'da (docs.1uz.uz) chiqgan hisob-fakturalarni AutoHisob Buxgalteriyaga o'zi olib boradi. Parol va imzo saqlanmaydi.",
   "permissions": ["storage", "tabs"],
   "host_permissions": ["https://docs.1uz.uz/*", "https://avtohisob.uz/*"],
