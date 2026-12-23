@@ -38,7 +38,7 @@ export function tripIssues(t: TripCheck, inv?: { didoxDocStatus?: string | null;
   }
   if (t.didoxMismatch) out.push(t.didoxMismatch)
   else if ((t.fileLayout ?? 1) < 2 && (inv?.itemRows || 1) > 1 && !t.didoxQtyAt) {
-    out.push(`${inv!.itemRows} xil tovarli, eski fayl: Didox uni ${inv!.itemRows} ta alohida TTY qilib bo'lgan bo'lishi mumkin — Didox'da shu raqamni qidirib, miqdorini tekshiring`)
+    out.push(`${inv!.itemRows} xil tovarli, eski fayl: Didox'ga faqat 1-tovari o'tgan bo'lishi mumkin — shu raqamni Didox'da qidirib, tonnasini tekshiring. Kam bo'lsa, Didox'da bekor qilib, qayta yuboring`)
   }
   return out
 }
