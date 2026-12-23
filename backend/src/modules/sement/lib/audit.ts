@@ -125,7 +125,7 @@ function diffArrays(coll: string, label: string, oldArr: any, newArr: any, user:
     if (!oldById.has(id)) out.push(entry(user, 'create', coll, label, r));
     else {
       const o = oldById.get(id);
-      if (JSON.stringify(o) !== JSON.stringify(r)) {
+      if (o !== r && JSON.stringify(o) !== JSON.stringify(r)) {
         const changes = fieldChanges(o, r);
         if (changes.length) out.push(entry(user, 'update', coll, label, r, { changes }));
       }

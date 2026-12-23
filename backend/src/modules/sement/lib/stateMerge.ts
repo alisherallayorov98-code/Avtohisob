@@ -13,7 +13,7 @@ export type Row = Record<string, any>
 export type State = Record<string, any>
 export interface Tombstone { key: string; id: any; at: number }
 
-const ROW_LISTS: Record<string, { list: string; sum: string }[]> = {
+export const ROW_LISTS: Record<string, { list: string; sum: string }[]> = {
   debt_rows: [{ list: 'payments', sum: 'paid' }],
   advance_rows: [{ list: 'usages', sum: 'used' }],
 }

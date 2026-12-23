@@ -35,6 +35,31 @@ async function req(path, options = {}, { auth = true } = {}) {
   return res.json();
 }
 
+async function writeState(method, data) {
+  const token = getToken();
+  // Internet osilib qolsa so'rov cheksiz kutmasin — keyingi saqlash shuni kutib turadi
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), 120000);
+  try {
+    const res = await fetch(`${API_URL}/state`, {
+      method, signal: stop.signal,
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify(data),
+    });
+    const body = await res.json().catch(() => null);
+    if (res.status === 409 && body?.reload) {
+      if (typeof window !== 'undefined') {
+        alert('Baza yangilangan (tozalangan). Sahifa yangilanadi.');
+        window.location.reload();
+      }
+      return { ok: false, reload: true };
+    }
+    if (res.status === 401) { setToken(null); if (typeof window !== 'undefined') window.location.reload(); throw new Error('Avtorizatsiya muddati tugadi'); }
+    if (!res.ok || !body) throw new Error(body?.error || `API xatosi (${res.status})`);
+    return body;
+  } finally { clearTimeout(timer); }
+}
+
 const disabled = () => Promise.reject(new Error("Bu imkoniyat hozircha mavjud emas"));
 const EMPTY_LIST = () => Promise.resolve([]);
 
@@ -47,25 +72,10 @@ export const api = {
   // Holat. Baza tozalangan bo'lsa server 409 { reload:true } qaytaradi —
   // bunda eski (stale) holatni qayta yozmaymiz, balki sahifani yangilaymiz.
   getState: () => req('/state'),
-  saveState: async (state) => {
-    const token = getToken();
-    const res = await fetch(`${API_URL}/state`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-      body: JSON.stringify(state),
-    });
-    const body = await res.json().catch(() => null);
-    if (res.status === 409 && body?.reload) {
-      if (typeof window !== 'undefined') {
-        alert('Baza yangilangan (tozalangan). Sahifa yangilanadi.');
-        window.location.reload();
-      }
-      return { ok: false, reload: true };
-    }
-    if (res.status === 401) { setToken(null); if (typeof window !== 'undefined') window.location.reload(); throw new Error('Avtorizatsiya muddati tugadi'); }
-    if (!res.ok) throw new Error(body?.error || `API xatosi (${res.status})`);
-    return body;
-  },
+  // Butun holatni yozish — faqat nusxadan tiklash uchun.
+  saveState: (state) => writeState('PUT', state),
+  // Faqat o'zgargan yozuvlar. `changes` bo'sh bo'lsa — boshqalarning o'zgarishlarini so'rash.
+  patchState: (base, changes) => writeState('PATCH', { base, changes }),
 
   // Audit / Nazorat jurnali (admin)
   getAudit: (limit = 1000) => req(`/audit?limit=${limit}`),

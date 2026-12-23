@@ -2,7 +2,8 @@
 // Client butun holatni yuboradi; server versiya to'qnashuvini birlashtiradi, xavfsizlik
 // qoidalarini (admin-only bo'limlar, xodimlar, xizmat kalitlari, bot maydonlari) qo'llaydi.
 
-import { mergeStates, mergeTombstones, State } from './stateMerge'
+import { mergeStates, mergeTombstones, recomputeWorkerPaid, State } from './stateMerge'
+import { applyChanges, tombstonesOf } from './statePatch'
 import { isWeakPassword } from './password'
 
 // Faqat ADMIN o'zgartira oladigan bo'limlar
@@ -127,4 +128,14 @@ export async function computePut(args: {
     body.workers = workers
   }
   return { ok: true, next: body, merged }
+}
+
+/** PATCH: o'zgarishlar eng oxirgi holatga qo'llanadi, keyin PUT bilan bir xil qoidalardan o'tadi. */
+export async function patchNext(oldState: State, base: number, changes: any[], role: string, hash: (p: string) => Promise<string>): Promise<PutResult> {
+  const deleted = tombstonesOf(changes)
+  const body = { ...applyChanges(oldState, changes, deleted), __baseVersion: base, __deleted: deleted }
+  // currentVersion = base: o'zgarishlar allaqachon oxirgi holat ustida, yana birlashtirish kerak emas
+  const r = await computePut({ oldState, currentVersion: base, body, role, hash })
+  if (!r.ok || !changes.some(c => c?.key === 'salary_payments')) return r
+  return { ...r, next: recomputeWorkerPaid(r.next) }
 }

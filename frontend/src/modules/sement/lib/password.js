@@ -9,15 +9,3 @@ export function passwordProblem(password, name = '') {
   if (name && p === String(name).trim().toLowerCase()) return "Parol ismning o'zi bo'lmasin.";
   return '';
 }
-
-/** Saqlangan parollarni xotiradan olib tashlaydi: brauzerda ochiq parol turmasin.
- *  sent — serverga ketgan ro'yxat; shu orada yana o'zgartirilgan parolga tegilmaydi. */
-export function forgetPasswords(workers, sent) {
-  const was = new Map((sent || []).filter(w => w.password).map(w => [w.id, w.password]));
-  if (!was.size) return workers;
-  return workers.map(w => {
-    if (!w.password || was.get(w.id) !== w.password) return w;
-    const { password, ...rest } = w;
-    return { ...rest, hasPassword: !passwordProblem(password, w.name) };
-  });
-}

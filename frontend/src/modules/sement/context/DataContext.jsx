@@ -1,4 +1,3 @@
-import { forgetPasswords } from '../lib/password';
 import { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { fixSum, kgPlace } from '../lib/stockCount';
 import { api } from '../api';
@@ -11,6 +10,7 @@ import { planDebtPayment, planAdvanceSpend } from '../lib/debtAllocation';
 import { takenAt } from '../lib/saleTime';
 import { resolveType, withBrandType, brandKey } from '../lib/cementBrand';
 import { sementStorage } from '../storage';
+import { diffChanges, rebase, withDelta } from '../lib/statePatch';
 
 const DataContext = createContext();
 export const useData = () => useContext(DataContext);
@@ -197,6 +197,9 @@ export function DataProvider({ children }) {
     setCurrentUser(null);
     hydratedRef.current = false;
     baseVersionRef.current = 0;
+    ackedRef.current = null;
+    sendingRef.current = false;
+    sessionRef.current += 1;
   };
 
   // ── Dastur Sozlamalari ──────────────────────────────────────────────────
@@ -2049,16 +2052,14 @@ export function DataProvider({ children }) {
   const [retryTick, setRetryTick] = useState(0);
   const saveTimer   = useRef(null);
   const retryTimer  = useRef(null);
-  // ── O'chirilgan yozuvlarni qayd qilish (tombstone) ───────────────────────
-  // Server to'qnashuvda holatlarni birlashtiradi: clientda yo'q, serverda bor
-  // qator saqlanib qoladi. O'chirish esa aynan shunday ko'rinadi — natijada
-  // o'chirilgan yozuv boshqa xodimning eski nusxasi orqali QAYTA TIRILARDI.
-  // Shuning uchun har saqlashdan oldin oldingi holat bilan solishtirib,
-  // yo'qolgan id larni ro'yxatga olamiz va PUT bilan yuboramiz.
-  // Solishtirish usuli tanlangan: o'nlab o'chirish joyining har birini qo'lda
-  // belgilash kerak bo'lmaydi va yangi kod yozilganda ham o'zi ishlaydi.
-  const prevIdsRef  = useRef(null);   // { [key]: Set<id> }
-  const tombsRef    = useRef([]);     // [{ key, id, at }] — yuborilishi kutilayotgan
+  // Serverda bor deb bilgan holatimiz. Saqlashda shu bilan solishtirib, faqat farq yuboriladi —
+  // shuning uchun ochiq qolgan eski sahifa boshqa xodimning tuzatishini qaytarib yubormaydi.
+  const ackedRef    = useRef(null);
+  const latestRef   = useRef(null);   // ekrandagi eng oxirgi holat
+  const sendingRef  = useRef(false);  // so'rov ketyapti (saqlashlar navbat bilan)
+  const againRef    = useRef(false);  // so'rov paytida yana o'zgarish bo'ldi
+  const resyncRef   = useRef(false);  // oldingi saqlash uzildi: server uni olgan-olmagani noma'lum
+  const sessionRef  = useRef(0);      // chiqib-kirilsa oldingi seans javobi tashlab yuboriladi
   const [saveRetry, setSaveRetry] = useState(0);
   // Serverga hali yozilmagan o'zgarish bormi (debounce kutayotgan yoki yuborilayotgan)
   const [dirty, setDirty] = useState(false);
@@ -2172,58 +2173,46 @@ export function DataProvider({ children }) {
     count_rows:         countRows,
   };
 
-  // Holatdagi har bir qatorli bo'lim uchun id to'plami
-  const idMapOf = (state) => {
-    const out = {};
-    for (const [key, val] of Object.entries(state)) {
-      if (Array.isArray(val) && val.every(x => x && typeof x === 'object' && x.id !== undefined)) {
-        out[key] = new Set(val.map(x => x.id));
-      }
+  useEffect(() => { latestRef.current = snapshot; });
+
+  // Serverdan kelgan butun holatni qabul qilish (kirishda va aloqa tiklanganda)
+  const adoptRemote = (remote) => {
+    if (!remote || typeof remote !== 'object' || !Object.keys(remote).length) return;
+    const { __updatedAt, ...state } = remote;
+    ackedRef.current = state;
+    baseVersionRef.current = __updatedAt || 0;
+    resyncRef.current = false;
+    // Eskidan qolgan customers/workers uchun linkCode avtomatik berish
+    const lc = () => Math.random().toString(36).slice(2, 10).toUpperCase();
+    const withLink = (list) => list.map(c => c.linkCode ? c : { ...c, linkCode: lc() });
+    for (const [key, setter] of Object.entries(STATE_SETTERS)) {
+      if (state[key] === undefined) continue;
+      setter((key === 'customers' || key === 'workers') && Array.isArray(state[key]) ? withLink(state[key]) : state[key]);
     }
-    return out;
   };
 
-  // Oldingi holat bilan solishtirib, yo'qolgan (o'chirilgan) id larni yig'ish.
-  // Natija tombsRef ga to'planadi va keyingi PUT bilan yuboriladi.
-  const collectTombstones = (state) => {
-    const now  = idMapOf(state);
-    const prev = prevIdsRef.current;
-    prevIdsRef.current = now;
-    if (!prev) return;                       // birinchi marta — solishtiruv yo'q
-    const at = Date.now();
-    for (const [key, prevSet] of Object.entries(prev)) {
-      const nowSet = now[key];
-      if (!nowSet) continue;                 // bo'lim umuman yo'q — o'chirish deb hisoblamaymiz
-      for (const id of prevSet) {
-        if (!nowSet.has(id)) tombsRef.current.push({ key, id, at });
-      }
+  // Saqlash javobi: server aytgan qatorlar ekranga qo'yiladi. So'rov ketayotganda kiritilgan,
+  // hali yuborilmagan yozuvlar ustiga qayta qo'yiladi — ular yo'qolmaydi.
+  const adoptChanges = (known, fresh) => {
+    ackedRef.current = { ...known, ...fresh };
+    // Render kechiksa ham keyingi saqlash eski nusxani "o'zgarish" deb yubormasin
+    const now = { ...latestRef.current };
+    for (const [key, value] of Object.entries(fresh)) if (key in now) now[key] = rebase(key, known[key], now[key], value);
+    latestRef.current = now;
+    for (const [key, value] of Object.entries(fresh)) {
+      STATE_SETTERS[key]?.(prev => rebase(key, known[key], prev, value));
     }
-    // Ro'yxat cheksiz o'smasin (server ham 30 kundan eskisini tashlaydi)
-    if (tombsRef.current.length > 2000) tombsRef.current = tombsRef.current.slice(-2000);
   };
 
   // 1) Tizimga kirilgach (token bor) — serverdan butun holatni yuklab olish
   useEffect(() => {
+    sessionRef.current += 1;
     if (!token) { hydratedRef.current = false; return; }
     let cancelled = false;
     (async () => {
       try {
         const remote = await api.getState();
-        if (!cancelled && remote && typeof remote === 'object' && Object.keys(remote).length) {
-          // Eskidan qolgan customers/workers uchun linkCode avtomatik berish
-          const lc = () => Math.random().toString(36).slice(2, 10).toUpperCase();
-          if (Array.isArray(remote.customers))
-            remote.customers = remote.customers.map(c => c.linkCode ? c : { ...c, linkCode: lc() });
-          if (Array.isArray(remote.workers))
-            remote.workers = remote.workers.map(w => w.linkCode ? w : { ...w, linkCode: lc() });
-          for (const [key, setter] of Object.entries(STATE_SETTERS)) {
-            if (remote[key] !== undefined) setter(remote[key]);
-          }
-          baseVersionRef.current = remote.__updatedAt || 0;
-          // Serverdan kelgan holat — o'chirishlarni solishtirish uchun boshlang'ich
-          prevIdsRef.current = idMapOf(remote);
-          tombsRef.current = [];
-        }
+        if (!cancelled) adoptRemote(remote);
         if (!cancelled) {
           setBackendOnline(true);
           // FAQAT muvaffaqiyatli yuklashdan keyin saqlashga ruxsat beramiz.
@@ -2254,15 +2243,7 @@ export function DataProvider({ children }) {
     if (!retryTick || !token || hydratedRef.current) return;
     (async () => {
       try {
-        const remote = await api.getState();
-        if (remote && typeof remote === 'object' && Object.keys(remote).length) {
-          for (const [key, setter] of Object.entries(STATE_SETTERS)) {
-            if (remote[key] !== undefined) setter(remote[key]);
-          }
-          baseVersionRef.current = remote.__updatedAt || 0;
-          prevIdsRef.current = idMapOf(remote);
-          tombsRef.current = [];
-        }
+        adoptRemote(await api.getState());
         setBackendOnline(true);
         setTimeout(() => { markHydrated(true); }, 0);
       } catch { /* keyingi urinishda */ }
@@ -2270,65 +2251,74 @@ export function DataProvider({ children }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [retryTick]);
 
-  // 2) Har bir o'zgarishdan keyin — butun holatni serverga saqlash (debounce 800ms)
+  // Faqat o'zgargan yozuvlarni yuborish
+  const saveChanges = async () => {
+    if (!hydratedRef.current || !ackedRef.current) return;
+    if (sendingRef.current) { againRef.current = true; return; }
+    const session = sessionRef.current;
+    const alive = () => session === sessionRef.current && hydratedRef.current;
+    sendingRef.current = true;
+    againRef.current = false;
+    let next = 0;
+    try {
+      const resync = resyncRef.current;
+      const known = ackedRef.current;
+      const sent = resync ? known : { ...known, ...latestRef.current };
+      const changes = resync ? [] : diffChanges(known, sent);
+      if (!resync && !changes.length) {
+        ackedRef.current = sent;
+        if (!saveTimer.current) setDirty(false);
+        return;
+      }
+      const r = await api.patchState(baseVersionRef.current, changes);
+      if (!alive() || r?.reload) return;
+      if (r.full) {
+        // Orada juda ko'p narsa o'zgargan — hammasini qayta olamiz
+        ackedRef.current = sent;
+        resyncRef.current = true;   // yuklab olish uzilsa, qayta urinamiz
+        const { __updatedAt, ...remote } = await api.getState();
+        if (!alive()) return;
+        adoptChanges(sent, remote);
+        baseVersionRef.current = __updatedAt || r.updatedAt;
+      } else {
+        adoptChanges(sent, withDelta(sent, r));
+        baseVersionRef.current = r.updatedAt;
+      }
+      resyncRef.current = false;
+      setBackendOnline(true);
+      if (resync || againRef.current) next = 50;
+      else if (!saveTimer.current) setDirty(false);
+    } catch {
+      if (!alive()) return;
+      setBackendOnline(false);
+      resyncRef.current = true;
+      // Saqlash muvaffaqiyatsiz — 5 soniyadan keyin QAYTA urinamiz (oxirgi yozuv faqat brauzerda qolib ketmasin).
+      next = 5000;
+    } finally {
+      if (session === sessionRef.current) sendingRef.current = false;
+      if (next && alive()) {
+        if (retryTimer.current) clearTimeout(retryTimer.current);
+        retryTimer.current = setTimeout(() => setSaveRetry(x => x + 1), next);
+      }
+    }
+  };
+
+  // 2) Har bir o'zgarishdan keyin — o'zgargan yozuvlarni serverga saqlash (debounce 800ms)
   useEffect(() => {
     if (!hydratedRef.current || !token) return;
+    // Server javobidan keyingi render — yangi o'zgarish yo'q
+    const known = ackedRef.current || {};
+    if (!resyncRef.current && !sendingRef.current && Object.keys(snapshot).every(k => snapshot[k] === known[k])) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setDirty(false);
+      return;
+    }
     // "Saqlanmoqda…" ko'rsatkichi va sahifadan chiqish ogohlantirishi uchun.
     // Bu qasddan effekt ichida: belgi aynan holat o'zgarganda yonishi kerak.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setDirty(true);
     if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => {
-      // Oldingi holat bilan solishtirib, o'chirilganlarni aniqlaymiz — server
-      // birlashtirishda ularni qayta tiriltirmasligi uchun.
-      collectTombstones(snapshot);
-      // NUSXA olinadi: tombsRef.current ning o'ziga ishora qilinsa, so'rov
-      // ketayotganda yangi o'chirish qo'shilishi bilan uzunlik ham o'zgarib,
-      // quyidagi tozalash hali yuborilmagan yozuvni ham o'chirib yuborardi.
-      const sentTombs = tombsRef.current.slice();
-      const sentCount = sentTombs.length;
-      // Server bilan to'qnashuvni aniqlash uchun ko'rgan versiyamizni yuboramiz
-      api.saveState({
-        ...snapshot,
-        __baseVersion: baseVersionRef.current,
-        ...(sentTombs.length ? { __deleted: sentTombs } : {}),
-      })
-        .then(async (r) => {
-          setBackendOnline(true);
-          setDirty(false);
-          // Yuborilganlari serverda saqlandi — mahalliy navbatni tozalaymiz
-          tombsRef.current = tombsRef.current.slice(sentCount);
-          setWorkers(p => forgetPasswords(p, snapshot.workers));
-          baseVersionRef.current = r?.updatedAt || 0;
-          // Boshqa xodim bilan to'qnashuv birlashtirildi — uning yozuvlarini
-          // biz ham ko'rishimiz uchun serverdan yangi holatni olamiz.
-          if (r?.merged) {
-            try {
-              const remote = await api.getState();
-              if (remote && typeof remote === 'object') {
-                for (const [key, setter] of Object.entries(STATE_SETTERS)) {
-                  if (remote[key] !== undefined) setter(remote[key]);
-                }
-                baseVersionRef.current = remote.__updatedAt || baseVersionRef.current;
-                // Birlashtirilgan holat yangi asos bo'ladi: aks holda serverdan
-                // kelgan (boshqa xodim qo'shgan) qatorlar keyingi solishtirishda
-                // "o'chirilgan" deb qaralib, tombstone'ga tushib qolardi.
-                prevIdsRef.current = idMapOf(remote);
-              }
-            } catch { /* keyingi saqlashda */ }
-          }
-        })
-        .catch(() => {
-          setBackendOnline(false);
-          // Saqlash muvaffaqiyatsiz — 5 soniyadan keyin QAYTA urinamiz.
-          // Ilgari urinish shu yerda tugardi: keyingi o'zgarish bo'lmasa (xodim
-          // oxirgi yozuvni kiritib turib qolsa) o'sha yozuv hech qachon
-          // serverga bormasdi va faqat brauzerda qolib ketardi.
-          if (retryTimer.current) clearTimeout(retryTimer.current);
-          retryTimer.current = setTimeout(() => setSaveRetry(x => x + 1), 5000);
-        });
-    }, 800);
-    return () => { if (saveTimer.current) clearTimeout(saveTimer.current); };
+    saveTimer.current = setTimeout(() => { saveTimer.current = null; saveChanges(); }, 800);
+    return () => { if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null; } };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     saveRetry,

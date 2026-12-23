@@ -6,7 +6,7 @@ import rateLimit from 'express-rate-limit'
 import { authLimiter } from '../../../middleware/rateLimiter'
 import { requireSementAuth, requireSementAdmin, requireSementSuperadmin } from '../middleware/sementAuth'
 import { login, me } from '../controllers/auth'
-import { getState, putState, listAudit, health } from '../controllers/state'
+import { getState, putState, patchState, listAudit, health } from '../controllers/state'
 import * as sa from '../controllers/superadmin'
 
 const router = Router()
@@ -33,7 +33,8 @@ router.get('/sa/accounts/:acc/backups', requireSementSuperadmin, sa.backups)
 // Tashkilot xodimlari
 router.get('/auth/me', requireSementAuth, me)
 router.get('/state', requireSementAuth, getState)
-router.put('/state', requireSementAuth, putState)
+router.put('/state', requireSementAuth, putState) // eski ochiq sahifalar va nusxadan tiklash
+router.patch('/state', requireSementAuth, patchState)
 router.get('/audit', requireSementAuth, requireSementAdmin, listAudit)
 
 export default router

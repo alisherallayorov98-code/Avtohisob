@@ -150,6 +150,10 @@ ro'yxati/tombstone birlashtirish — PUL YO'QOLMASLIGI) ishlatadi; o'qish→birl
 bilan qulflanadi (`store.mutateState`). Audit (`lib/audit.ts`, jadval `sement_audit`): orqaga sana/o'chirish/summa kamaytirish bayroqlari.
 Xavfli amallar (`/sa/accounts/:acc/wipe|delete`): confirmPhrase (`TOZALASH` / `O'CHIRISH`) + confirmAccount + OLDINDAN majburiy zaxira
 (`sement_backups`). `server.ts`da `/api/sement` umumiy limiter va 1mb json parserdan OLDIN ulanadi (holat 25mb gacha, o'z limiteri).
+**Saqlash — faqat o'zgargan yozuv** (`PATCH /state {base, changes}`): brauzer `lib/statePatch.js` serverda bor deb bilgan holat bilan farqni (maydon darajasida) yuboradi,
+server `lib/statePatch.ts` uni OXIRGI holatga qo'llaydi va `computePut` qoidalaridan o'tkazadi (`patchNext`); javob — tegilgan qatorlar + `base`dan keyin boshqalar o'zgartirganlari
+(`__log`: faqat versiya+id, qiymatsiz; yetmasa `full` → `GET /state`). Ikki nusxa bir xil ishlashi shart: umumiy misollar `lib/__fixtures__/patch-cases.json`. Butun holatli `PUT` faqat
+nusxadan tiklash va eski ochiq sahifalar uchun qoldi — yangi joyda ISHLATILMASIN (eski nusxa boshqalarning tuzatishini qaytarib yuboradi).
 **Robot tahlilchi** (`/sement/robot`, faqat admin): `lib/robot/` — `rules.js` (qoidalar, topilma saqlanmaydi — yozuv tuzatilsa o'zi yo'qoladi),
 `answers.js` (tayyor savollar), `base.js` (kelish narxi, foyda); tashqi AI YO'Q, brauzerda hisoblanadi; "Yashirish" 30 kun `appSettings.robotHidden`.
 Yangi tekshiruv kerak bo'lsa — yangi qoida + test.

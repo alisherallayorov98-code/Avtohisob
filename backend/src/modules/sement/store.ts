@@ -6,6 +6,7 @@ import { Prisma } from '@prisma/client'
 import { prisma } from '../../lib/prisma'
 import { diffState, AuditUser } from './lib/audit'
 import { State } from './lib/stateMerge'
+import { pushLog, touchedBetween } from './lib/statePatch'
 
 const db: any = prisma
 
@@ -45,7 +46,7 @@ export async function forceBackup(slug: string, reason: string, tx: any = db): P
 export async function mutateState<T>(
   slug: string,
   fn: (row: AccountRow, tx: any) => Promise<{ next: State; extra: T; auditUser?: AuditUser } | { abort: T }>,
-): Promise<{ version: number; extra: T } | { abort: T } | null> {
+): Promise<{ version: number; extra: T; next: State } | { abort: T } | null> {
   return db.$transaction(async (tx: any) => {
     const locked: any[] = await tx.$queryRaw(Prisma.sql`SELECT slug FROM sement_accounts WHERE slug = ${slug} FOR UPDATE`)
     if (!locked.length) return null
@@ -53,14 +54,16 @@ export async function mutateState<T>(
     const res = await fn(row, tx)
     if ('abort' in res) return { abort: res.abort }
     const version = Math.max(Date.now(), row.version + 1)
-    await tx.sementAccount.update({ where: { slug }, data: { state: res.next, version: BigInt(version), updatedAt: new Date() } })
+    // Qaysi qatorlar o'zgargani — boshqa ochiq sahifalar faqat shularni so'rab oladi
+    const next = { ...res.next, __log: pushLog(row.state.__log, row.version, version, touchedBetween(row.state, res.next)) }
+    await tx.sementAccount.update({ where: { slug }, data: { state: next, version: BigInt(version), updatedAt: new Date() } })
     if (res.auditUser) {
       const entries = diffState(row.state, res.next, res.auditUser)
       if (entries.length) {
         await tx.sementAudit.createMany({ data: entries.map(e => ({ slug, ts: BigInt(e.ts), entry: e })) })
       }
     }
-    return { version, extra: res.extra }
+    return { version, extra: res.extra, next }
   }, { timeout: 20000 })
 }
 
