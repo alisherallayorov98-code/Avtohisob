@@ -154,6 +154,11 @@ Xavfli amallar (`/sa/accounts/:acc/wipe|delete`): confirmPhrase (`TOZALASH` / `O
 server `lib/statePatch.ts` uni OXIRGI holatga qo'llaydi va `computePut` qoidalaridan o'tkazadi (`patchNext`); javob — tegilgan qatorlar + `base`dan keyin boshqalar o'zgartirganlari
 (`__log`: faqat versiya+id, qiymatsiz; yetmasa `full` → `GET /state`). Ikki nusxa bir xil ishlashi shart: umumiy misollar `lib/__fixtures__/patch-cases.json`. Butun holatli `PUT` faqat
 nusxadan tiklash va eski ochiq sahifalar uchun qoldi — yangi joyda ISHLATILMASIN (eski nusxa boshqalarning tuzatishini qaytarib yuboradi).
+**Yozuvlar jadvalda** (`sement_rows`: slug+bo'lim+id = bitta qator; `sement_accounts.rowsAt` > 0 bo'lsa shu rejim, qolgan mayda bo'limlar `state`da): bo'lish/yig'ish `lib/rowSplit.ts`
+(sof), saqlashda faqat tegilgan qatorlar o'qiladi va yoziladi (`store.mutateState(slug, fn, {changes, since})`). Eski tashkilot o'zi ko'chadi (`ensureRows`: server yurganiga 5 daqiqa bo'lgach
+birinchi `GET /state`da; majburiy zaxira → yozish → qayta o'qib solishtirish, bitta farq bo'lsa bekor, eski rejim davom etadi, 1 soatdan keyin qayta urinadi).
+**Kodni shundan oldingi versiyaga qaytarishdan OLDIN** har tashkilotga `POST /sa/accounts/:acc/storage {mode:'json', confirmAccount}` — aks holda eski kod yozuvlarni ko'rmaydi.
+Brauzer boshqalarning yangi yozuvini 8 soniyada bir so'raydi (o'zgarish bo'lmasa server faqat versiyani tekshiradi). 300 dan katta ro'yxat `localStorage`da saqlanmaydi.
 **Robot tahlilchi** (`/sement/robot`, faqat admin): `lib/robot/` — `rules.js` (qoidalar, topilma saqlanmaydi — yozuv tuzatilsa o'zi yo'qoladi),
 `answers.js` (tayyor savollar), `base.js` (kelish narxi, foyda); tashqi AI YO'Q, brauzerda hisoblanadi; "Yashirish" 30 kun `appSettings.robotHidden`.
 Yangi tekshiruv kerak bo'lsa — yangi qoida + test.
@@ -164,7 +169,8 @@ Yangi tekshiruv kerak bo'lsa — yangi qoida + test.
 (qoldiq formulalariga `fixSum` orqali qo'shiladi); sanashdan keyin eski sanaga kiritilgan yozuv farqni o'zi kichraytiradi, to'g'rilangan bo'lsa "qayta to'g'rilash" so'raladi.
 Server: admin bo'lmagan xodim faqat yangi sanash qo'shadi; client yubormagan bo'lim o'chmaydi (`statePut.ts`).
 **Sahifa ruxsati**: YAGONA manba `menu.ts` `canOpen` (menyu, havolalar va `App.jsx` darvozasi shundan so'raydi); yangi sahifa menu.ts'ga yozilmasa hech kimga ochilmaydi
-(test `lib/access.test.js`). Bu faqat ekran himoyasi — `GET /state` hamma xodimga butun holatni beradi.
+(test `lib/access.test.js`). Ma'lumot himoyasi — serverda, YAGONA manba `lib/roleView.ts`: admin bo'lmaganga oylik, zavod to'lovi, haydovchi puli,
+sotuvchi/kassirga yukning kelish narxi, omborchiga kassa/bank/Click puli yuborilmaydi (va u ko'rmagan maydonni o'zgartira olmaydi). Yangi maxfiy maydon qo'shilsa — shu yerga ham.
 Frontend — eski JSX o'zgarishsiz ko'chirilgan (`allowJs`), `router.jsx` (absolyut yo'llarga `/sement` qo'shadi), `storage.js`
 (localStorage kalitlari `sement:` bilan), CSS `.sement-root` ichida. `lib/*.test.js` — `node --test` bilan (jestda EMAS):
 `cd frontend && node --test src/modules/sement/lib/*.test.js src/modules/sement/lib/robot/*.test.js`. 1-versiyada YO'Q: Telegram botlar (zayavka, xabarnoma, haydovchi), SMS,

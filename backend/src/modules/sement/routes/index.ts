@@ -1,12 +1,12 @@
 // Sement moduli — /api/sement. Ish holati akkaunt bo'yicha Postgres'da (bitta JSON).
 // Telegram bot / SMS bu versiyada YO'Q (ular har tashkilot uchun alohida token talab qiladi).
 
-import { Router } from 'express'
+import express, { Router } from 'express'
 import rateLimit from 'express-rate-limit'
 import { authLimiter } from '../../../middleware/rateLimiter'
 import { requireSementAuth, requireSementAdmin, requireSementSuperadmin } from '../middleware/sementAuth'
 import { login, me } from '../controllers/auth'
-import { getState, putState, patchState, listAudit, health } from '../controllers/state'
+import { getState, putState, putStateFile, patchState, listAudit, health } from '../controllers/state'
 import * as sa from '../controllers/superadmin'
 
 const router = Router()
@@ -28,12 +28,14 @@ router.post('/sa/accounts/:acc/password', requireSementSuperadmin, sa.setPasswor
 router.post('/sa/accounts/:acc/status', requireSementSuperadmin, sa.setStatus)
 router.post('/sa/accounts/:acc/wipe', requireSementSuperadmin, sa.wipe)
 router.post('/sa/accounts/:acc/delete', requireSementSuperadmin, sa.remove)
+router.post('/sa/accounts/:acc/storage', requireSementSuperadmin, sa.storage)
 router.get('/sa/accounts/:acc/backups', requireSementSuperadmin, sa.backups)
 
 // Tashkilot xodimlari
 router.get('/auth/me', requireSementAuth, me)
 router.get('/state', requireSementAuth, getState)
 router.put('/state', requireSementAuth, putState) // eski ochiq sahifalar va nusxadan tiklash
+router.put('/state/file', requireSementAuth, requireSementAdmin, express.raw({ type: 'application/octet-stream', limit: '60mb' }), putStateFile)
 router.patch('/state', requireSementAuth, patchState)
 router.get('/audit', requireSementAuth, requireSementAdmin, listAudit)
 

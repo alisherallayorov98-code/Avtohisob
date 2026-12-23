@@ -35,16 +35,16 @@ async function req(path, options = {}, { auth = true } = {}) {
   return res.json();
 }
 
-async function writeState(method, data) {
+async function writeState(method, data, path = '/state') {
   const token = getToken();
   // Internet osilib qolsa so'rov cheksiz kutmasin — keyingi saqlash shuni kutib turadi
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), 120000);
   try {
-    const res = await fetch(`${API_URL}/state`, {
+    const res = await fetch(`${API_URL}${path}`, {
       method, signal: stop.signal,
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-      body: JSON.stringify(data),
+      headers: { 'Content-Type': data instanceof Blob ? 'application/octet-stream' : 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: data instanceof Blob ? data : JSON.stringify(data),
     });
     const body = await res.json().catch(() => null);
     if (res.status === 409 && body?.reload) {
@@ -73,7 +73,12 @@ export const api = {
   // bunda eski (stale) holatni qayta yozmaymiz, balki sahifani yangilaymiz.
   getState: () => req('/state'),
   // Butun holatni yozish — faqat nusxadan tiklash uchun.
-  saveState: (state) => writeState('PUT', state),
+  saveState: async (state) => {
+    // Siqib yuboriladi: katta baza ham serverning so'rov hajmi chegarasiga sig'adi
+    if (typeof CompressionStream === 'undefined') return writeState('PUT', state);
+    const zipped = new Blob([JSON.stringify(state)]).stream().pipeThrough(new CompressionStream('gzip'));
+    return writeState('PUT', await new Response(zipped).blob(), '/state/file');
+  },
   // Faqat o'zgargan yozuvlar. `changes` bo'sh bo'lsa — boshqalarning o'zgarishlarini so'rash.
   patchState: (base, changes) => writeState('PATCH', { base, changes }),
 

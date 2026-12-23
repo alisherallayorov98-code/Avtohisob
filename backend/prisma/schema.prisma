@@ -4341,10 +4341,27 @@ model SementAccount {
   state     Json     @default("{}")
   version   BigInt   @default(0)
   disabled  Boolean  @default(false)
+  rowsAt    BigInt? // yozuvlar sement_rows jadvaliga ko'chirilgan versiya; null — hammasi `state` ichida
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now())
 
   @@map("sement_accounts")
+}
+
+// Holatdagi ro'yxat yozuvlari (sotuv, qarz, kassa...) — har biri alohida qator. O'chirilgani ham qoladi (deleted),
+// boshqa ochiq sahifalar o'chirilganini bilishi uchun.
+model SementRow {
+  slug    String
+  coll    String
+  rid     String
+  data    Json?
+  ver     BigInt
+  pos     BigInt  @default(autoincrement())
+  deleted Boolean @default(false)
+
+  @@id([slug, coll, rid])
+  @@index([slug, ver])
+  @@map("sement_rows")
 }
 
 // Holatning zaxira nusxalari (tozalash/o'chirishdan oldin majburiy)

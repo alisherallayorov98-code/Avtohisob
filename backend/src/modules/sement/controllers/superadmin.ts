@@ -4,7 +4,7 @@
 import { Response } from 'express'
 import bcrypt from 'bcrypt'
 import { SementRequest } from '../middleware/sementAuth'
-import { listAccounts, getAccount, createAccount, mutateState, setDisabled, forceBackup, deleteAccount, listBackups } from '../store'
+import { listAccounts, getAccount, createAccount, mutateState, setDisabled, forceBackup, deleteAccount, listBackups, convertToJson, convertToRows, allowRows } from '../store'
 import { EMPTY_STATE, REF_STATE, sanitizeSlug } from '../lib/emptyState'
 
 const fail = (res: Response, status: number, error: string) => res.status(status).json({ ok: false, error })
@@ -14,18 +14,11 @@ export async function list(_req: SementRequest, res: Response): Promise<void> {
   const rows = await listAccounts()
   res.json({
     ok: true,
-    accounts: rows.map(a => {
-      const s = a.state
-      const workers: any[] = Array.isArray(s.workers) ? s.workers : []
-      const count = (k: string) => (Array.isArray(s[k]) ? s[k].length : 0)
-      const debtTotal = (Array.isArray(s.debt_rows) ? s.debt_rows : [])
-        .reduce((t: number, r: any) => t + Math.max(0, Number(r.amount || 0) - Number(r.paid || 0)), 0)
-      return {
-        account: a.slug, name: a.name, disabled: a.disabled, updatedAt: a.version,
-        workers: workers.length, admins: workers.filter(w => (w.role || '') === 'admin').map(w => w.name),
-        customers: count('customers'), sales: count('sales_rows'), recv: count('recv_rows'), debtTotal,
-      }
-    }),
+    accounts: rows.map(a => ({
+      account: a.slug, name: a.name, disabled: a.disabled, updatedAt: a.version,
+      workers: a.workers.length, admins: a.workers.filter(w => (w.role || '') === 'admin').map(w => w.name),
+      customers: a.counts.customers || 0, sales: a.counts.sales_rows || 0, recv: a.counts.recv_rows || 0, debtTotal: a.debtTotal,
+    })),
   })
 }
 
@@ -116,6 +109,17 @@ export async function remove(req: SementRequest, res: Response): Promise<void> {
   const backupId = await forceBackup(slug, 'DELETE-OLDIDAN')
   await deleteAccount(slug)
   res.json({ ok: true, backupId })
+}
+
+// POST /sa/accounts/:acc/storage { mode: 'json' | 'rows', confirmAccount } — saqlash usulini almashtirish.
+// Dasturni eski versiyaga qaytarishdan OLDIN 'json' qilinadi: eski kod jadvaldagi yozuvlarni ko'rmaydi.
+export async function storage(req: SementRequest, res: Response): Promise<void> {
+  const slug = sanitizeSlug(req.params.acc), mode = req.body?.mode
+  if (sanitizeSlug(req.body?.confirmAccount) !== slug || !['json', 'rows'].includes(mode)) return void fail(res, 400, 'mode va confirmAccount kerak')
+  if (!(await getAccount(slug))) return void fail(res, 404, 'Tashkilot topilmadi')
+  if (mode === 'json') await convertToJson(slug)
+  else { await allowRows(slug); await convertToRows(slug) }
+  res.json({ ok: true, mode: (await getAccount(slug))!.rowsAt ? 'rows' : 'json' })
 }
 
 // GET /sa/accounts/:acc/backups

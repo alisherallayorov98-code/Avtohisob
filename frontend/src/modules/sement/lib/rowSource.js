@@ -77,8 +77,11 @@ export function rowFields(kind, row) {
     add('Sement turi', row.cementType);
     add('Mashina №', row.vehicleNo);
     add('Tonna', `${fmtT(row.tons)} tn`);
-    add('Olish narxi (1 tn)', `${fmt(row.pricePerTon)} so'm`);
-    add('Summa', `${fmt(num(row.tons) * num(row.pricePerTon))} so'm`);
+    // Zavod narxi faqat ko'rishi mumkin bo'lgan xodimga keladi (server: lib/roleView.ts)
+    if (row.pricePerTon !== undefined) {
+      add('Olish narxi (1 tn)', `${fmt(row.pricePerTon)} so'm`);
+      add('Summa', `${fmt(num(row.tons) * num(row.pricePerTon))} so'm`);
+    }
     add('Zavod vaqti', row.factoryTime);
   } else if (kind === 'debt') {
     add('Mijoz', row.customer);

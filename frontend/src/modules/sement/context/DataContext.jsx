@@ -30,8 +30,12 @@ const load = (key, fallback) => {
 // ya'ni dastur butunlay ishlamay qoladi. Asosiy manba baribir server, shuning
 // uchun keshga yozib bo'lmasa — jimgina davom etamiz.
 let _quotaWarned = false;
+// Katta ro'yxat keshlanmaydi: har o'zgarishda butun ro'yxatni matnga aylantirish ekranni qotirardi,
+// brauzer xotirasi esa baribir yetmasdi. Dastur ochilganda ma'lumot serverdan keladi.
+const CACHE_MAX = 300;
 const save = (key, val) => {
   try {
+    if (Array.isArray(val) && val.length > CACHE_MAX) { sementStorage.removeItem(key); return; }
     sementStorage.setItem(key, JSON.stringify(val));
   } catch (e) {
     if (!_quotaWarned) {
@@ -2251,15 +2255,15 @@ export function DataProvider({ children }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [retryTick]);
 
-  // Faqat o'zgargan yozuvlarni yuborish
-  const saveChanges = async () => {
+  // Faqat o'zgargan yozuvlarni yuborish. `poll` — yuboradigan narsa bo'lmasa ham boshqa xodimlarning yangi yozuvlarini so'rash.
+  const saveChanges = async (poll = false) => {
     if (!hydratedRef.current || !ackedRef.current) return;
-    if (sendingRef.current) { againRef.current = true; return; }
+    if (sendingRef.current) { if (!poll) againRef.current = true; return; }
     const session = sessionRef.current;
     const alive = () => session === sessionRef.current && hydratedRef.current;
     sendingRef.current = true;
     againRef.current = false;
-    let next = 0;
+    let next = 0, asking = false;
     try {
       const resync = resyncRef.current;
       const known = ackedRef.current;
@@ -2268,8 +2272,9 @@ export function DataProvider({ children }) {
       if (!resync && !changes.length) {
         ackedRef.current = sent;
         if (!saveTimer.current) setDirty(false);
-        return;
+        if (!poll) return;
       }
+      asking = !resync && !changes.length;
       const r = await api.patchState(baseVersionRef.current, changes);
       if (!alive() || r?.reload) return;
       if (r.full) {
@@ -2291,6 +2296,7 @@ export function DataProvider({ children }) {
     } catch {
       if (!alive()) return;
       setBackendOnline(false);
+      if (asking) return; // hech narsa yuborilmagan edi — keyingi so'rovda
       resyncRef.current = true;
       // Saqlash muvaffaqiyatsiz — 5 soniyadan keyin QAYTA urinamiz (oxirgi yozuv faqat brauzerda qolib ketmasin).
       next = 5000;
@@ -2334,6 +2340,20 @@ export function DataProvider({ children }) {
     // Birja importi/yopilishi ham shu yerda bo'lishi SHART (snapshot'dagi har bo'lim kabi).
     birjaRows, birjaClosed, countRows,
   ]);
+
+  // 2a) Boshqa xodimlarning yozuvi o'zi kelib turadi: sahifa ochiq turganda har 8 soniyada, unga qaytilganda darhol.
+  // Yangilik bo'lmasa server bir necha bayt qaytaradi.
+  useEffect(() => {
+    if (!hydrated) return;
+    const ask = () => {
+      if (document.visibilityState === 'visible' && !saveTimer.current && !resyncRef.current) saveChanges(true);
+    };
+    const t = setInterval(ask, 8000);
+    document.addEventListener('visibilitychange', ask);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', ask); };
+    // saveChanges faqat ref'lardan o'qiydi — eskirib qolmaydi
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated]);
 
   // 2b) Saqlanmagan o'zgarish bilan sahifani yopishdan ogohlantirish.
   // Saqlash 800ms kechikish bilan ketadi va tarmoq sekin bo'lsa bir necha

@@ -4,12 +4,18 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 // 'dd.mm.yyyy' -> timestamp
+const days = new Map(); // bir kun minglab qatorda takrorlanadi
 export const parseDate = (s) => {
   if (!s) return 0;
-  const p = String(s).split('.');
-  if (p.length !== 3) return 0;
-  const [d, m, y] = p.map(Number);
-  return new Date(y, m - 1, d).getTime();
+  let t = days.get(s);
+  if (t === undefined) {
+    const p = String(s).split('.');
+    const [d, m, y] = p.map(Number);
+    t = p.length !== 3 ? 0 : new Date(y, m - 1, d).getTime();
+    if (days.size > 5000) days.clear();
+    days.set(s, t);
+  }
+  return t;
 };
 
 export const rowTs = (r) => parseDate(r.date) || Number(r.createdAt || r.id || 0);

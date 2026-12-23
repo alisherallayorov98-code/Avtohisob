@@ -16,11 +16,22 @@
 // Ism kaliti: registr, ortiqcha probel va apostrof turlari farqi yo'qoladi.
 // Mijoz, yetkazib beruvchi va haydovchi — hammasi ism bilan bog'lanadi,
 // shuning uchun kalit umumiy.
-export const nameKey = (s) => String(s ?? '')
+const makeKey = (s) => s
   .trim()
   .toLowerCase()
   .replace(/[ʻʼ'`’‘]/g, "'")
   .replace(/\s+/g, ' ');
+// Bir xil ismlar o'n minglab qatorda takrorlanadi — natija eslab qolinadi
+const keys = new Map();
+export const nameKey = (v) => {
+  const s = String(v ?? '');
+  let k = keys.get(s);
+  if (k === undefined) {
+    if (keys.size > 20000) keys.clear();
+    keys.set(s, k = makeKey(s));
+  }
+  return k;
+};
 
 // Ikki ism bir shaxsni/tashkilotni bildiradimi?
 export const sameName = (a, b) => {
