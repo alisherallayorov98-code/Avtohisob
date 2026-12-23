@@ -9,6 +9,8 @@ export const AUDIT_HELP = {
   'worker-paid-mismatch':  ["Ishchining nomini bosib, berilgan pullarni tekshiring.", '/worker_salary', 'Ishchilar oyligi'],
   'duplicate-id':          ["Bittasini o'chirsangiz, ikkalasi ketadi. O'chirmang, dastur egasiga ayting."],
   'negative-amount':       ["Bunday yozuv hisobotni teskari qiladi. Topib, to'g'rilang."],
+  'payment-cash-mismatch': ["To'lov qarzda bor, kassada yo'q (yoki aksincha). Shu kunlardagi to'lovlarni Kassir yozuvlari bilan solishtiring.", '/debts', 'Qarzlar'],
+  'sale-money-mismatch':   ["Shu sotuvni oching va qayta saqlang, puli o'zi qayta hisoblanadi.", '/distribution', 'Yuk taqsimlash'],
   'orphan-auto-row':       ["Kassada kimniki ekani noma'lum pul turibdi. O'zingiz o'chirolmaysiz, dastur egasiga ayting."],
   'negative-balance':      ["Biror kirim yozilmay qolgan yoki boshida bor pul kiritilmagan.", '/gen_info', 'Qoldiqlar'],
   'negative-cement':       ["Zavoddan kelgan yuk yozilmay qolgan yoki turi noto'g'ri tanlangan.", '/recv_tons', 'Olingan tonna'],

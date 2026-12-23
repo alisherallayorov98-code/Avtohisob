@@ -9,6 +9,7 @@ const CHECKS = [
   "Qarz to'lovlari va ularning jamisi", "Qarzidan ko'p to'lagan mijozlar", 'Avansdan ishlatilgan pul', "Ishchilarga berilgan oylik",
   'Ikki marta saqlangan yozuvlar', 'Minus bilan yozilgan summa va tonna', "Sotuvi o'chirilgan, puli qolgan yozuvlar", 'Kassa, bank, Click va sement minusda emasligi',
   "Mijozlar ro'yxati", "Zavodga ortiqcha to'lov", "Mashinadan kelganidan ko'p sotilgan sement", 'Tasdiqlanmagan yukdan sotuv', "Kassadan bankka ko'chirilgan pul", "Noto'g'ri yozilgan sanalar",
+  "Qarzga to'langan pul kassada borligi", 'Har sotuvning puli yoki qarzi',
 ];
 
 export default function SelfAudit() {

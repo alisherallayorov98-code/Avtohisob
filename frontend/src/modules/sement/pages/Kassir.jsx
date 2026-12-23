@@ -96,7 +96,7 @@ export default function Kassir() {
     advanceBalanceOf, debtRows,
     salesRows,
     appSettings, currentWorker, setCurrentWorker, workers,
-    addSkladSotuv, totalSkladKg, skladRows, updateSkladRow, deleteSkladSotuv,
+    addSkladSotuv, totalSkladKg, skladRows, updateSkladRow, deleteSkladSotuv, cancelPayment,
     cementTypes, skladKgByType, skladKgUntyped, currentUser, custRef,
     customers,
   } = data;
@@ -173,7 +173,7 @@ export default function Kassir() {
         addAdvanceRow(kirim.customer, amt, kirim.note, kirim.channel);
         showToast(`${fmt(amt)} so'm avans sifatida qabul qilindi`);
       } else if (res.leftover > 0) {
-        addAdvanceRow(kirim.customer, res.leftover, `${kirim.note} (ortiqcha)`, kirim.channel);
+        addAdvanceRow(kirim.customer, res.leftover, `${kirim.note} (ortiqcha)`, kirim.channel, { group: res.group });
         showToast(`${fmt(res.applied)} qarz ✓ · ${fmt(res.leftover)} avans`);
       } else {
         showToast(`${fmt(res.applied)} so'm qarz to'lovi qabul qilindi`);
@@ -349,6 +349,10 @@ export default function Kassir() {
     )) return;
     if (deleteTransfer(r.transferId)) showToast("O'tkazma bekor qilindi");
   };
+
+  // Mijozdan olingan pul: qarzi, avansi va kassasi birga qaytadi
+  const isTaken = (r) => r.auto && (r.sourceType === 'debt_payment' || r.sourceType === 'advance');
+  const handleCancelTaken = (r) => { if (cancelPayment({ row: r })) showToast('Pul bekor qilindi'); };
 
   const handleDelRow = (r) => {
     const amt = Math.abs(Number(r.amount || 0));
@@ -618,6 +622,7 @@ export default function Kassir() {
                           {/* O'tkazma JUFTLIGI bilan o'chadi (aks holda pul yo'qdan paydo
                               bo'ladi). Avtomatik yozuvlar o'z bo'limidan o'chadi. */}
                           {r.transferId ? <button className="q" onClick={() => handleDelTransfer(r)}>Bekor qilish</button>
+                            : isTaken(r) ? <button className="q" onClick={() => handleCancelTaken(r)}>Bekor qilish</button>
                             : !r.auto && <button className="q" onClick={() => handleDelRow(r)}>O'chirish</button>}
                         </div>}</td>
                       </tr>
@@ -666,7 +671,7 @@ export default function Kassir() {
       {editSkladRow && (
         <SkladEditModal
           row={editSkladRow}
-          onSave={(fields) => { updateSkladRow(editSkladRow.id, fields); setEditSkladRow(null); showToast('Saqlandi'); }}
+          onSave={(fields) => { if (!updateSkladRow(editSkladRow.id, fields)) return; setEditSkladRow(null); showToast('Saqlandi'); }}
           onClose={() => setEditSkladRow(null)}
         />
       )}

@@ -190,7 +190,7 @@ function Panel({ info, onLogout }) {
 // ── Tashkilotlar ─────────────────────────────────────────────────────────────
 function AccountsTab({ accounts, loading, reload, notify, resetKeySet }) {
   const [showNew, setShowNew] = useState(false);
-  const [form, setForm] = useState({ account: '', adminName: '', password: '' });
+  const [form, setForm] = useState({ account: '', adminName: '', password: '', demo: false });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [action, setAction] = useState(null); // { type, acc }
@@ -199,9 +199,9 @@ function AccountsTab({ accounts, loading, reload, notify, resetKeySet }) {
     e.preventDefault();
     setErr(''); setBusy(true);
     try {
-      await saApi.createAccount(form.account, form.adminName, form.password);
+      await saApi.createAccount(form.account, form.adminName, form.password, form.demo);
       notify(`✅ "${form.account}" ochildi. Login: ${form.adminName}`);
-      setForm({ account: '', adminName: '', password: '' });
+      setForm({ account: '', adminName: '', password: '', demo: false });
       setShowNew(false);
       reload();
     } catch (e2) { setErr(e2.message); }
@@ -253,6 +253,10 @@ function AccountsTab({ accounts, loading, reload, notify, resetKeySet }) {
               <div style={{ fontSize: 10, color: C.dim, marginTop: 4 }}>Mijozga shu parolni yetkazasiz</div>
             </div>
           </div>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, marginTop: 16, cursor: 'pointer' }}>
+            <input type="checkbox" checked={form.demo} onChange={e => setForm({ ...form, demo: e.target.checked })} />
+            Sinab ko'rish uchun: ichini o'ylab topilgan ma'lumot bilan to'ldirish
+          </label>
           {err && <div style={{ background: '#7f1d1d', color: '#fecaca', padding: '9px 12px', borderRadius: 6, fontSize: 12, marginTop: 14 }}>{err}</div>}
           <button type="submit" disabled={busy} style={{ ...btn(C.ok), marginTop: 16, opacity: busy ? 0.6 : 1 }}>
             {busy ? 'Ochilmoqda…' : '✓ Tashkilot ochish'}

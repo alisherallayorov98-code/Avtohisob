@@ -12,6 +12,7 @@ const codes = (st) => auditState(st).map(f => f.code);
 test('toza holatda hech qanday topilma yo\'q', () => {
   const st = {
     debtRows: [{ id: 1, customer: 'Ali', amount: 1000, paid: 400, payments: [{ id: 9, amount: 400 }] }],
+    cashRows: [{ id: 10, auto: true, sourceType: 'debt_payment', sourceId: '1_p9', amount: 400 }],
     customers: [{ id: 5, name: 'Ali' }],
     totalCashBalance: 500000,
   };
@@ -299,4 +300,16 @@ test('avansdan to\u2018lanmagan sotuv tekshiruvga tushmaydi', () => {
     advanceRows: [],
   });
   assert.equal(f.find(x => x.code === 'advance-sale-mismatch'), undefined);
+});
+
+test('kassaga tushmagan qarz to\'lovi va puli yo\'q yoki boshqa mijozda qolgan sotuv topiladi', () => {
+  const debt = { id: 1, customer: 'Ali', amount: 1000, paid: 400, payments: [{ id: 9, amount: 400, channel: 'bank' }] };
+  assert.ok(codes({ debtRows: [debt], customers: [{ id: 5, name: 'Ali' }] }).includes('payment-cash-mismatch'));
+  const s = { id: 2, customer: 'Ali', tons: 10, pricePerTon: 100, paymentChannel: 'nasiya', advanceUsed: 0 };
+  const link = { id: 3, auto: true, sourceType: 'sale', sourceId: 2, paid: 0, payments: [] };
+  const code = (d) => codes({ customers: [{ id: 5, name: 'Ali' }, { id: 6, name: 'Vali' }], salesRows: [s], ...d }).includes('sale-money-mismatch');
+  assert.equal(code({ debtRows: [{ ...link, customer: 'Ali', amount: 1000 }] }), false);
+  assert.equal(code({ debtRows: [{ ...link, customer: 'Ali', amount: 900 }] }), true);
+  assert.equal(code({ debtRows: [{ ...link, customer: 'Vali', amount: 1000 }] }), true);
+  assert.equal(code({ cashRows: [{ ...link, amount: 1000 }] }), true);
 });

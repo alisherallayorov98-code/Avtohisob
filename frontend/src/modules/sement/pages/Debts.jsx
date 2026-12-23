@@ -29,7 +29,7 @@ function ageLevel(days) {
 export default function Debts() {
   const navigate = useNavigate();
   const { debtRows, totalDebts, customers, currentUser,
-          advanceBalanceOf, payDebtFromAdvance } = useData();
+          advanceBalanceOf, payDebtFromAdvance, cancelPayment } = useData();
 
   const [reminder, setReminder] = useState(null);
   const [search,   setSearch]   = useState('');
@@ -98,6 +98,7 @@ export default function Debts() {
     phone:         findCust(customers, g.customer)?.phone || '',
   }));
 
+  const isAdmin = currentUser?.role === 'admin';
   const isPay = canOpen('/kassir', currentUser?.role || '');
   const sumOf = (l) => l.reduce((s, g) => s + Math.max(0, g.remaining), 0);
   const open = groups.filter(g => g.remaining > 0);
@@ -180,9 +181,9 @@ export default function Debts() {
             <header><b>{hist.customer} to'lovlari</b><button onClick={() => setHistoryKey(null)} aria-label="Yopish">✕</button></header>
             <p>Jami olgan {fmt(hist.totalAmount)}, to'lagan {fmt(hist.totalPaid)}, qolgani {fmt(hist.remaining)} so'm.</p>
             <table className="tb">
-              <thead><tr><th>Sana</th><th className="n">Summa</th><th>Qanday</th><th>Kim yozgan</th><th>Izoh</th></tr></thead>
+              <thead><tr><th>Sana</th><th className="n">Summa</th><th>Qanday</th><th>Kim yozgan</th><th>Izoh</th>{isAdmin && <th />}</tr></thead>
               <tbody>{payments.map((p, i) => (
-                <tr key={p.id || i}><td className="h">{p.date || '—'}</td><td className="n" data-l="Summa">{fmt(p.amount)}</td><td data-l="Qanday">{{ naqd: 'Naqd', bank: 'Bank', click: 'Click', avans: 'Avansdan' }[p.channel] || 'Naqd'}</td><td data-l="Kim yozgan">{p.worker || '—'}</td><td data-l="Izoh">{p.note || p._debtNote || '—'}</td></tr>
+                <tr key={p.id || i}><td className="h">{p.date || '—'}</td><td className="n" data-l="Summa">{fmt(p.amount)}</td><td data-l="Qanday">{{ naqd: 'Naqd', bank: 'Bank', click: 'Click', avans: 'Avansdan' }[p.channel] || 'Naqd'}</td><td data-l="Kim yozgan">{p.worker || '—'}</td><td data-l="Izoh">{p.note || p._debtNote || '—'}</td>{isAdmin && <td className="a"><div className="rb-b"><button className="q" onClick={() => cancelPayment({ paymentId: p.id })}>Bekor qilish</button></div></td>}</tr>
               ))}</tbody>
             </table>
           </div>

@@ -85,8 +85,10 @@ export function protect(role: string, old: State, next: State): State {
       for (const f of Object.keys(o)) if (!(f in seen) && (r[f] === undefined || k === 'recv_rows') && r[f] !== o[f]) (fixed ||= { ...r })[f] = o[f]
       return fixed || r
     })
+    // Ko'ra olmaydigan turdagi yangi yozuvni qo'sha ham olmaydi (omborchi kassaga qo'lda pul yozolmaydi)
+    const mine = kept.filter((r: Row) => oldById.has(r.id) || m(r))
     const lost = old[k].filter((r: Row) => !here.has(r.id) && !m(r))
-    out[k] = lost.length ? [...kept, ...lost] : kept
+    out[k] = lost.length ? [...mine, ...lost] : mine
   }
   return out
 }

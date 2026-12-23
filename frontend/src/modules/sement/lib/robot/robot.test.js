@@ -16,7 +16,8 @@ const people = ['Ali', 'Vali', 'Soli', 'Goli'].map((name, i) => ({ id: i + 1, na
 
 test("bo'sh va toza holatda robot jim", () => {
   assert.deepEqual(codes({}), []);
-  assert.deepEqual(codes({ customers: people, recvRows: [recv(3, 30, 600, { toStock: { at: 1 } })], salesRows: [sale(1, 'Ali', 5, 700)], totalCementBalance: 25 }), []);
+  const s = sale(1, 'Ali', 5, 700);
+  assert.deepEqual(codes({ customers: people, recvRows: [recv(3, 30, 600, { toStock: { at: 1 } })], salesRows: [s], cashRows: [{ id: 1, auto: true, sourceType: 'sale', sourceId: s.id, amount: 3500, date: s.date, createdAt: s.createdAt }], totalCementBalance: 25 }), []);
 });
 
 test('zararga sotuv: aniq yuk narxi ustun, zarar summasi hisoblanadi', () => {

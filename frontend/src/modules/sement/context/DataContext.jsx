@@ -4,6 +4,9 @@ import { api } from '../api';
 import { sameCust, custRows, custFields, findCust, custKey, sameName, uniqueNames } from '../lib/customerRef';
 import { ticketKey } from '../lib/birjaRecon';
 import { bankKey, splitImported } from '../lib/bankImport';
+import { findPayment, cancelText } from '../lib/cancelPayment';
+import { driverCashRows } from '../lib/driverBalance';
+import { dayOf } from '../lib/excelDate';
 import { debtAfterPrice } from '../lib/loadControl';
 import { parseNum } from '../lib/parseNum';
 import { planDebtPayment, planAdvanceSpend } from '../lib/debtAllocation';
@@ -58,24 +61,18 @@ const fmtTons = (n) => { const v = Number(n || 0); return v % 1 === 0 ? String(v
 // Taqsimlash (bir chekdan bir necha sotuv) kabi sinxron sikllarda bu bir xil id'li
 // yozuvlar yaratardi — bittasini o'chirsa ikkalasi ham o'chib ketardi.
 // uid() har chaqiruvda qat'iy o'suvchi va takrorlanmas son qaytaradi.
+//
+// Kasr qismi — shu ochiq sahifaning belgisi: ikki xodim aynan bir millisekundda yozsa ham id bir xil chiqmaydi
+// (aks holda biri ikkinchisining yozuvi ustidan tushardi).
 let _lastId = 0;
+const TAB = Math.floor(Math.random() * 1000) / 1000;
 const uid = () => {
   const now = Date.now();
   _lastId = now > _lastId ? now : _lastId + 1;
-  return _lastId;
+  return Math.round((_lastId + TAB) * 1000) / 1000;
 };
 
 // Tashqi manbadan (Excel) kelgan sonni ishonchli o'qish — lib/parseNum.js
-
-// Erkin kiritilgan sana/vaqtni (masalan "2026-07-20 14:30" yoki "20.07.2026")
-// tizim standarti "kk.oo.yyyy" ga keltirish. Tanib bo'lmasa — null.
-const toLocalDate = (s) => {
-  const str = String(s || '').trim();
-  if (!str) return null;
-  if (/^\d{2}\.\d{2}\.\d{4}$/.test(str)) return str;      // allaqachon to'g'ri
-  const d = new Date(str.replace(' ', 'T'));
-  return isNaN(d.getTime()) ? null : d.toLocaleDateString('ru-RU');
-};
 
 // Ichki bildirishnoma ovozi (internetsiz ham ishlaydi — Web Audio "beep")
 function beep() {
@@ -107,9 +104,8 @@ const blockIfDebtPaid = (debtRows, sourceType, sourceId) => {
     .reduce((s, r) => s + Number(r.paid || 0), 0);
   if (paid > 0) {
     alert(
-      `Bu sotuvdan yaratilgan qarzga ${paid.toLocaleString('ru-RU')} so'm to'lov qayd etilgan.\n\n` +
-      `Sotuvni o'chirsak, qarz yo'qoladi-yu olingan pul kassada egasiz qoladi.\n` +
-      `Avval to'lovni bekor qiling, keyin sotuvni o'chiring.`
+      `Shu sotuvning qarziga ${paid.toLocaleString('ru-RU')} so'm to'langan, shuning uchun uni o'zgartirib yoki o'chirib bo'lmaydi.\n\n` +
+      `Avval to'lovni bekor qiling: Qarzlar sahifasida mijozning "To'lovlari"ni oching. Bugungi to'lov bo'lsa, Kassirda ham bekor qilsa bo'ladi.`
     );
     return true;
   }
@@ -126,16 +122,29 @@ const guardAutoDelete = (rows, id) => {
       sold:         "Bu qarz eski sotuv (nasiya)dan avtomatik yaratilgan.\nO'chirish uchun \"Sotilgan tonna\" bo'limidan tegishli sotuvni o'chiring.",
       sklad_sale:   "Bu yozuv sklad (kg) sotuvidan avtomatik yaratilgan.\nO'chirish uchun \"Kassir → Sklad savdo tarixi\"dan tegishli sotuvni o'chiring.",
       recv:         "Bu yozuv sement olishdan avtomatik yaratilgan.\nO'chirish uchun \"Olingan tonna\" bo'limidan tegishli qatorni o'chiring.",
-      debt_payment: "Bu yozuv qarz to'lovidan avtomatik yaratilgan.\nUni alohida o'chirib bo'lmaydi.",
-      advance:      "Bu yozuv avans qabul qilishdan avtomatik yaratilgan.\nO'chirish uchun \"Avanslar\" bo'limidan tegishli avansni o'chiring.",
+      debt_payment: "Bu mijozning qarz to'lovi.\nBekor qilish uchun Qarzlar sahifasida mijozning \"To'lovlari\"ni oching.",
+      advance:      "Bu mijoz oldindan bergan pul.\nBekor qilish uchun \"Avanslar\" sahifasini oching.",
       salary:       "Bu yozuv xodim oyligidan avtomatik yaratilgan.\nO'chirish uchun \"Ishchilar oyligi\" bo'limidan to'lovni bekor qiling.",
       driver:       "Bu yozuv haydovchi to'lovidan avtomatik yaratilgan.\nO'chirish uchun \"Haydovchilar\" bo'limidan to'lovni o'chiring.",
     };
     alert(msgs[src] || "Bu yozuv avtomatik yaratilgan va alohida o'chirib bo'lmaydi.");
     return rows;
   }
+  if (row?.transferId) {
+    alert("Bu pul ko'chirish yozuvi, ikki tomoni bor. Kassirda \"Bekor qilish\"ni bosing.");
+    return rows;
+  }
   return rows.filter(r => r.id !== id);
 };
+
+// Bir bosishda ketma-ket yoziladigan ro'yxat. React holati faqat keyingi chizishda yangilanadi, `ref` esa DARHOL:
+// shu bosishdagi keyingi amal oldingisining natijasini ko'radi (yuk tasdiqlandi → undan sotildi → skladga o'tdi).
+function useRows(key) {
+  const [rows, set] = useState(() => load(key, []));
+  const ref = useRef(rows);
+  useEffect(() => save(key, rows), [rows]);
+  return [rows, (upd) => { ref.current = typeof upd === 'function' ? upd(ref.current) : upd; set(ref.current); }, ref];
+}
 
 export function DataProvider({ children }) {
 
@@ -421,11 +430,7 @@ export function DataProvider({ children }) {
   // MUHIM: sement olish HAR DOIM yetkazib beruvchidan QARZGA olinadi.
   // Kassadan pul YECHILMAYDI (pul kamaymaydi). Yetkazib beruvchiga to'lov
   // keyinroq "Yetkazib beruvchi qarzlari" bo'limidan alohida kiritiladi.
-  const [recvRows, setRecvRows] = useState(() => {
-    const ftToDate = (ft) => { const d = new Date((ft || '').replace(' ', 'T')); return isNaN(d.getTime()) ? null : d.toLocaleDateString('ru-RU'); };
-    return load('recv_rows', []).map(r => r.factoryTime ? { ...r, date: ftToDate(r.factoryTime) || r.date } : r);
-  });
-  useEffect(() => save('recv_rows', recvRows), [recvRows]);
+  const [recvRows, setRecvRows, recvRef] = useRows('recv_rows');
   const addRecvRow = (entry) => {
     // parseNum: "12,5" kabi vergulli kasr Number() da NaN berib, to'g'ri
     // kiritilgan yuk ham rad etilardi.
@@ -433,9 +438,8 @@ export function DataProvider({ children }) {
     if (!(tonsN > 0)) { alert("Tonna 0 dan katta bo'lishi kerak."); return null; }
     const ts = uid();
     const today = new Date().toLocaleDateString('ru-RU');
-    const ftDate = (() => { const d = new Date((entry.factoryTime || '').replace(' ', 'T')); return isNaN(d.getTime()) ? null : d.toLocaleDateString('ru-RU'); })();
     const row = {
-      id: ts, createdAt: ts, worker: currentWorker, date: ftDate || today,
+      id: ts, createdAt: ts, worker: currentWorker, date: dayOf(entry.factoryTime) || today,
       source: entry.source || '', brand: entry.brand || '',
       vehicleNo: entry.vehicleNo || '', tons: tonsN,
       pricePerTon: parseNum(entry.pricePerTon),
@@ -449,66 +453,93 @@ export function DataProvider({ children }) {
     setRecvRows(p => [...p, row]);
     return row;
   };
-  // Yukni tahrirlash. Tonna KAMAYTIRILSA, shu yukdan allaqachon chiqarilgan
-  // miqdordan past tushib ketmasligi kerak: sotuv 30 tn, sklad 10 tn bo'lsa-yu
-  // yuk 20 tn ga tushirilsa — sement qoldig'i minusga ketardi (chiqim bor,
-  // kirim yo'q). deleteRecvRow da bunday himoya bor edi, tahrirda yo'q edi.
-  const updateRecvRow = (id, fields) => {
-    if (fields && fields.tons !== undefined) {
-      const newTons = parseNum(fields.tons);
-      if (!(newTons > 0)) { alert("Tonna 0 dan katta bo'lishi kerak."); return false; }
-      const soldTons = salesRows
-        .filter(s => s.recvId === id)
-        .reduce((s, r) => s + Number(r.tons || 0), 0);
-      const skladTons = skladRows
-        .filter(r => r.type === 'kirim' && r.sourceId === id)
-        .reduce((s, r) => s + Number(r.kg || 0), 0) / 1000;
-      const used = soldTons + skladTons;
-      if (newTons < used - 0.001) {
+  // Yukdan chiqarilgan tonna: mijozlarga sotilgani va kilolab skladga o'tkazilgani
+  const usedOfLoad = (id, exceptSale = null) => ({
+    sold: salesRef.current.filter(s => s.recvId === id && s.id !== exceptSale).reduce((s, r) => s + Number(r.tons || 0), 0),
+    sklad: skladRef.current.filter(r => r.type === 'kirim' && r.sourceId === id).reduce((s, r) => s + Number(r.kg || 0), 0) / 1000,
+  });
+  const LOAD_EPS = 0.05; // 50 kg gacha farq — tarozi xatosi (lib/loadControl.js bilan bir xil)
+  // Yukda boridan ko'p sotib bo'lmaydi
+  const overLoad = (sale, exceptSale = null) => {
+    const load = sale.recvId != null && recvRef.current.find(r => r.id === sale.recvId);
+    if (!load) return false;
+    const u = usedOfLoad(load.id, exceptSale), left = Number(load.tons || 0) - u.sold - u.sklad;
+    if (Number(sale.tons) <= left + LOAD_EPS) return false;
+    alert(`Bu yukda ${fmtTons(Math.max(0, left))} tonna qolgan, siz ${fmtTons(sale.tons)} tonna yozdingiz.\n\nYuk ko'proq kelgan bo'lsa, avval "Olingan tonna" sahifasida yuk tonnasini tuzating.`);
+    return true;
+  };
+  // Yukni tuzatish. Shu yukdan qilingan sotuvlar ham ergashadi: ombor va sement turi har doim yuknikidek,
+  // mashina, tiket va sana esa yukdan ko'chgan bo'lsa (qo'lda o'zgartirilgani tegilmaydi).
+  // dry — faqat tekshirish, hech narsa yozilmaydi.
+  const updateRecvRow = (id, fields = {}, dry = false) => {
+    const old = recvRef.current.find(r => r.id === id);
+    if (!old) return false;
+    const next = { ...old, ...fields };
+    if (fields.pricePerTon !== undefined) next.pricePerTon = Math.max(0, parseNum(fields.pricePerTon));
+    if (fields.tons !== undefined) {
+      next.tons = parseNum(fields.tons);
+      if (!(next.tons > 0)) { alert("Tonna 0 dan katta bo'lishi kerak."); return false; }
+      const { sold, sklad } = usedOfLoad(id), used = sold + sklad;
+      if (next.tons < Number(old.tons || 0) && next.tons < used - LOAD_EPS) {
         alert(
-          `Tonnani ${fmtTons(newTons)} ga tushirib bo'lmaydi.\n\n` +
+          `Tonnani ${fmtTons(next.tons)} ga tushirib bo'lmaydi.\n\n` +
           `Bu yukdan allaqachon chiqarilgan: ${fmtTons(used)} tn` +
-          (soldTons ? `\n · sotuv: ${fmtTons(soldTons)} tn` : '') +
-          (skladTons ? `\n · skladga: ${fmtTons(skladTons)} tn` : '') +
-          `\n\nAvval o'sha sotuv/o'tkazmani bekor qiling.`
+          (sold ? `\n · sotuv: ${fmtTons(sold)} tn` : '') +
+          (sklad ? `\n · skladga: ${fmtTons(sklad)} tn` : '') +
+          `\n\nAvval o'sha sotuv yoki o'tkazmani bekor qiling.`
         );
         return false;
       }
     }
-    setRecvRows(p => p.map(r => r.id === id ? { ...r, ...fields } : r));
+    if (fields.factoryTime !== undefined && fields.date === undefined && String(fields.factoryTime) !== String(old.factoryTime || '')) next.date = dayOf(fields.factoryTime) || old.date;
+    const typeMoved = (next.cementType || '') !== (old.cementType || '');
+    const kirim = skladRef.current.filter(r => r.type === 'kirim' && r.sourceId === id && (r.cementType || '') !== (next.cementType || ''));
+    if (typeMoved && kirim.length && skladShort(kirim)) return false;
+    if (dry) return true;
+
+    setRecvRows(p => p.map(r => r.id === id ? next : r));
+    if (typeMoved && kirim.length) setSkladRows(p => p.map(r => r.type === 'kirim' && r.sourceId === id ? { ...r, cementType: next.cementType || '' } : r));
+    const same = (a, b) => String(a ?? '') === String(b ?? '');
+    salesRef.current.filter(s => s.recvId === id).forEach(s => {
+      const f = {};
+      if (whOf(next) !== whOf(old)) f.warehouseId = next.warehouseId;
+      if (typeMoved) f.cementType = next.cementType || '';
+      for (const k of ['vehicleNo', 'contractNo', 'factoryTime', 'date']) if (!same(next[k], old[k]) && (same(s[k], old[k]) || (k !== 'date' && !s[k]))) f[k] = next[k];
+      if (Object.keys(f).length) updateSaleRow(s.id, f);
+    });
     return true;
+  };
+  // Kilolab skladdan shu kirimlar olib tashlansa, o'sha turdagi sement yetmay qoladimi (kilosi sotilgan)
+  const skladShort = (kirim) => {
+    for (const type of new Set(kirim.map(r => r.cementType || ''))) {
+      const kg = (rows) => rows.filter(r => (r.cementType || '') === type).reduce((s, r) => s + Number(r.kg || 0), 0);
+      const take = kg(kirim), left = kg(skladRef.current) + (type ? fixSum(countRows, p => p === kgPlace(type)) * 1000 : 0);
+      if (take > 0 && left - take < -0.001) {
+        alert(`Bu yukdan kilolab sotishga ${Math.round(take)} kg o'tkazilgan va uning bir qismi sotilgan.\n\nAvval Kassirdagi "Kilolab sotuvlar"dan tegishli sotuvni o'chiring.`);
+        return true;
+      }
+    }
+    return false;
   };
   const deleteRecvRow = (id) => {
     // Taqsimlash orqali shu yukdan qilingan sotuvlar bo'lsa — yukni o'chirish
     // ularni "arvoh" qilib qoldiradi: sement kelmagan, lekin sotuv bor.
     // Sotuvni jimgina o'chirib bo'lmaydi (unga mijoz qarzi/to'lovi bog'langan),
     // shuning uchun foydalanuvchini avval o'sha sotuvlarga yo'naltiramiz.
-    const linked = salesRows.filter(s => s.recvId === id);
+    const linked = salesRef.current.filter(s => s.recvId === id);
     if (linked.length) {
       alert(
         `Bu yukdan ${linked.length} ta sotuv qilingan:\n` +
         linked.slice(0, 5).map(s => `· ${s.customer} — ${fmtTons(s.tons)} tn`).join('\n') +
         (linked.length > 5 ? `\n· ...yana ${linked.length - 5} ta` : '') +
-        `\n\nAvval "Sotish" bo'limidan shu sotuvlarni o'chiring.`
+        `\n\nAvval shu sotuvlarni o'chiring.`
       );
       return false;
     }
     // Bu yukdan chakana skladga o'tkazilgan kg allaqachon sotilgan bo'lsa,
     // yukni o'chirish sklad kirimини yo'q qilib, qoldiqни minusга tushiradi
     // (kirim yo'qoladi, sotuv chiqimи qoladi). Shuni bloklaymiz.
-    const myKirimKg = skladRows
-      .filter(r => r.type === 'kirim' && r.sourceId === id)
-      .reduce((s, r) => s + Number(r.kg || 0), 0);
-    if (myKirimKg > 0) {
-      const skladNet = skladRows.reduce((s, r) => s + Number(r.kg || 0), 0);
-      if (skladNet - myKirimKg < -0.001) {
-        alert(
-          `Bu yukdan skladga ${Math.round(myKirimKg)} kg o'tkazilgan va uning bir qismi allaqachon sotilgan.\n\n` +
-          `Yukni o'chirsa sklad qoldig'i minusга tushadi. Avval tegishli sklad sotuvini bekor qiling.`
-        );
-        return false;
-      }
-    }
+    if (skladShort(skladRef.current.filter(r => r.type === 'kirim' && r.sourceId === id))) return false;
     setRecvRows(p => p.filter(r => r.id !== id));
     // Cascade: eski versiyalarda yaratilgan auto chiqim yozuvlari bo'lsa ham o'chirish.
     // sourceType tekshiruvi MUHIM — busiz boshqa bo'limning bir xil id'li yozuvi
@@ -517,6 +548,7 @@ export function DataProvider({ children }) {
     setCashRows(rm); setBankRows(rm); setClickRows(rm);
     // Shu recvRow'dan sklad kirim yozuvlari (taqsimlash orqali yaratilgan)
     setSkladRows(p => p.filter(r => !(r.type === 'kirim' && r.sourceId === id)));
+    return true;
   };
   // Excel'dan ko'plab "Olingan tonna" import — TEKSHIRILMAGAN (pending) holatda.
   // Pul (zavodga to'lov) tasdiqlangandagina yoziladi.
@@ -525,7 +557,7 @@ export function DataProvider({ children }) {
     // o'sha diapazonni keyingi yozuvlar qayta band qilishi mumkin edi.
     setRecvRows(p => [...p, ...rows.map((r) => { const id = uid(); return {
       id, createdAt: id, worker: currentWorker,
-      date: r.date || (() => { const d = new Date((r.factoryTime || '').replace(' ', 'T')); return isNaN(d.getTime()) ? new Date().toLocaleDateString('ru-RU') : d.toLocaleDateString('ru-RU'); })(),
+      date: dayOf(r.date) || dayOf(r.factoryTime) || new Date().toLocaleDateString('ru-RU'),
       source: r.source || '', brand: r.brand || '', vehicleNo: r.vehicleNo || '',
       tons: parseNum(r.tons), pricePerTon: parseNum(r.pricePerTon),
       paymentChannel: r.paymentChannel || 'bank',
@@ -538,7 +570,7 @@ export function DataProvider({ children }) {
   // Tasdiqlash: maydonlarni yangilab, pending'ni olib tashlaydi.
   // Kassadan pul YECHILMAYDI — bu summa yetkazib beruvchi qarzimizga qo'shiladi.
   const verifyRecvRow = (id, patch = {}) => {
-    const cur = recvRows.find(r => r.id === id);
+    const cur = recvRef.current.find(r => r.id === id);
     if (!cur || !cur.pending) return false;
     const m = { ...cur, ...patch, pending: false };
     // Excel importida tonna tekshirilmaydi (fayl har xil bo'lishi mumkin), shu
@@ -548,6 +580,7 @@ export function DataProvider({ children }) {
       alert("Tonna 0 dan katta bo'lishi kerak. Tasdiqlashdan oldin to'g'rilang.");
       return false;
     }
+    m.tons = parseNum(m.tons); m.pricePerTon = parseNum(m.pricePerTon);
     setRecvRows(p => p.map(r => r.id === id ? m : r));
     return true;
   };
@@ -673,19 +706,12 @@ export function DataProvider({ children }) {
   // e'lon qilingach hisoblanadi.
 
   // ── 11. Qarzlar ───────────────────────────────────────────────────────────
-  const [debtRows, _setDebtRows] = useState(() => load('debt_rows', []));
-  useEffect(() => save('debt_rows', debtRows), [debtRows]);
-  // advanceRef bilan bir xil sabab: bitta render ichida qarzlar ketma-ket bir
+  // Bitta render ichida qarzlar ketma-ket bir
   // necha marta o'zgartirilsa (masalan oborotkani "Hammasini tasdiqlash" —
   // payCustomerDebt sikl ichida), har bir chaqiruv ESKI debtRows'ni ko'rar va
   // bitta qarzni bir necha marta "yopib", paid > amount holatiga olib kelardi.
-  // Shuning uchun setDebtRows o'ralgan: ref DARHOL yangilanadi, o'qish esa
-  // hisob-kitoblarda debtRef.current dan boradi.
-  const debtRef = useRef(debtRows);
-  const setDebtRows = (upd) => {
-    debtRef.current = typeof upd === 'function' ? upd(debtRef.current) : upd;
-    _setDebtRows(debtRef.current);
-  };
+  // Shuning uchun hisob-kitob debtRef.current dan o'qiydi (useRows — darhol yangilanadi).
+  const [debtRows, setDebtRows, debtRef] = useRows('debt_rows');
   const addDebtRow = (customer, amount, note = '') => {
     // Manfiy qarz umumiy qarz summasini kamaytirib, hisobotni buzardi.
     if (!(parseNum(amount) > 0)) { alert("Qarz summasi 0 dan katta bo'lishi kerak."); return false; }
@@ -701,38 +727,30 @@ export function DataProvider({ children }) {
   const payDebt = (id, payAmount, payNote = '', channel = 'naqd') => {
     const amt = parseNum(payAmount);
     // Mijoz ismini topamiz (description uchun)
-    const debtRow = debtRows.find(r => r.id === id);
+    const debtRow = debtRef.current.find(r => r.id === id);
     const customer = debtRow?.customer || '';
     // Manfiy/nol to'lov kassaga manfiy kirim yozib, qoldiqni buzardi.
-    if (!(amt > 0)) { alert("To'lov summasi 0 dan katta bo'lishi kerak."); return false; }
-    // Qarzdan ortiq to'lov: qoldiq Math.max(0,...) bilan hisoblangani uchun
-    // ortiqcha summa hech qaysi bo'limda ko'rinmay yo'qolardi (paySupplier
-    // bilan bir xil holat — u yerda ogohlantirish bor edi, bu yerda yo'q).
-    const rem = debtRow ? Math.max(0, Number(debtRow.amount) - Number(debtRow.paid)) : 0;
-    if (amt > rem + 0.001 && !window.confirm(
-      `Qolgan qarz: ${rem.toLocaleString('ru-RU')} so'm\n` +
-      `To'lamoqchisiz: ${amt.toLocaleString('ru-RU')} so'm\n\n` +
-      `${(amt - rem).toLocaleString('ru-RU')} so'm ORTIQCHA — bu summa qarz hisobida ko'rinmaydi.\n` +
-      `Ortiqcha pulni avans sifatida kiritish to'g'riroq. Davom etamizmi?`
+    if (!debtRow || !(amt > 0)) { alert("To'lov summasi 0 dan katta bo'lishi kerak."); return false; }
+    // Qarzdan ortig'i qarzga yozilmaydi (hech qaysi bo'limda ko'rinmay yo'qolardi) — avans bo'ladi
+    const rem = Math.max(0, Number(debtRow.amount) - Number(debtRow.paid)), pay = Math.min(rem, amt), over = amt - pay;
+    if (over > 0.001 && !window.confirm(
+      `Qolgan qarz: ${rem.toLocaleString('ru-RU')} so'm\nSiz yozdingiz: ${amt.toLocaleString('ru-RU')} so'm\n\n` +
+      `Ortgan ${over.toLocaleString('ru-RU')} so'm mijozning avansiga yoziladi. Davom etilsinmi?`
     )) return false;
     const ts = uid();
     const today = new Date().toLocaleDateString('ru-RU');
-    setDebtRows(p => p.map(r => {
-      if (r.id !== id) return r;
-      return {
-        ...r,
-        paid: Number(r.paid) + amt,
-        payments: [...(r.payments || []), { id: ts, date: today, amount: amt, note: payNote, worker: currentWorker, channel }],
-      };
-    }));
-    // ── INTEGRATSIYA: qarz to'lovi → tegishli kassaga kirim ─────────────────
-    const tag  = `🔗 Qarz to'lovi: ${customer}`;
-    // customer maydonini linkga qo'shamiz — balans tarixida "manbaga o'tish"
-    // shu orqali mijoz kartochkasini topadi (ilgari yo'q edi, manba ko'rinmasdi).
-    const link = { auto: true, sourceType: 'debt_payment', sourceId: `${id}_p${ts}`, createdAt: ts, worker: currentWorker, date: today, customer };
-    if      (channel === 'naqd')  setCashRows(p  => [...p, { ...link, id: uid(), amount:  amt, desc: tag }]);
-    else if (channel === 'bank')  setBankRows(p  => [...p, { ...link, id: uid(), amount:  amt, desc: tag }]);
-    else if (channel === 'click') setClickRows(p => [...p, { ...link, id: uid(), amount:  amt, desc: tag }]);
+    if (pay > 0) {
+      setDebtRows(p => p.map(r => (r.id !== id ? r : {
+        ...r, paid: Number(r.paid) + pay,
+        payments: [...(r.payments || []), { id: ts, group: ts, date: today, amount: pay, note: payNote, worker: currentWorker, channel }],
+      })));
+      // ── INTEGRATSIYA: qarz to'lovi → tegishli kassaga kirim ───────────────
+      const row = { id: uid(), auto: true, sourceType: 'debt_payment', sourceId: `${id}_p${ts}`, group: ts, createdAt: ts, worker: currentWorker, date: today, customer, amount: pay, desc: `🔗 Qarz to'lovi: ${customer}` };
+      if      (channel === 'naqd')  setCashRows(p  => [...p, row]);
+      else if (channel === 'bank')  setBankRows(p  => [...p, row]);
+      else if (channel === 'click') setClickRows(p => [...p, row]);
+    }
+    if (over > 0.001) addAdvanceRow(customer, over, payNote, channel, { group: ts });
     return true;
   };
   // Mijozning QOLDIQ AVANSINI uning qarzlariga qo'llash (eskisidan boshlab).
@@ -744,7 +762,7 @@ export function DataProvider({ children }) {
     const cRef  = custRef(customer);
     const avail = custRows(advanceRef.current, cRef)
       .reduce((s, r) => s + Math.max(0, Number(r.amount) - Number(r.used)), 0);
-    const myDebts = custRows(debtRows, cRef);
+    const myDebts = custRows(debtRef.current, cRef);
     const owed = myDebts.reduce((s, r) => s + Math.max(0, Number(r.amount) - Number(r.paid)), 0);
     if (!(avail > 0)) { alert(`"${customer}" da qoldiq avans yo'q.`); return false; }
     if (!(owed  > 0)) { alert(`"${customer}" da qolgan qarz yo'q.`); return false; }
@@ -773,7 +791,7 @@ export function DataProvider({ children }) {
         ...r,
         paid: Number(r.paid) + pay,
         payments: [...(r.payments || []), {
-          id: uid(), date: today, amount: pay, channel: 'avans',
+          id: uid(), group: ts, date: today, amount: pay, channel: 'avans',
           note: 'Avansdan yopildi', worker: currentWorker,
         }],
       };
@@ -787,11 +805,11 @@ export function DataProvider({ children }) {
     // ishonchli topib o'chirib bo'lmaydi (bitta to'lov bir necha qarzga taqsimlangan
     // bo'lishi mumkin). O'chirsak — qarz yo'qoladi-yu, olingan pul kassada osilib
     // qoladi. Shuning uchun avval to'lovni bekor qilishni talab qilamiz.
-    const d = debtRows.find(r => r.id === id);
+    const d = debtRef.current.find(r => r.id === id);
     if (d && Number(d.paid) > 0) {
       alert(
         `Bu qarzda ${Number(d.paid).toLocaleString('ru-RU')} so'm to'lov qayd etilgan.\n\n` +
-        `Avval to'lovni bekor qiling (Kassa yoki Qarzlar bo'limidan), keyin qarzni o'chiring.`
+        `Avval to'lovni bekor qiling: Qarzlar sahifasida mijozning "To'lovlari"ni oching.`
       );
       return false;
     }
@@ -829,7 +847,7 @@ export function DataProvider({ children }) {
     // mumkin edi (Qarzlar sahifasi bu id'ni to'lov vaqti sifatida o'qiydi).
     const payRec = {};
     for (const rid of Object.keys(plan)) {
-      payRec[rid] = { id: uid(), date: today, amount: plan[rid], note: note || 'Kassaga to\'lov', worker: currentWorker, channel };
+      payRec[rid] = { id: uid(), group: base, date: today, amount: plan[rid], note: note || 'Kassaga to\'lov', worker: currentWorker, channel };
     }
     const apply = (rows) => rows.map(r => {
       const rec = payRec[r.id];
@@ -840,14 +858,33 @@ export function DataProvider({ children }) {
 
     // Kassaga bitta umumiy kirim (sotuvdan farqlash uchun sourceType: debt_payment)
     const tag  = `🔗 Qarz to'lovi: ${customer}`;
-    const link = { auto: true, sourceType: 'debt_payment', sourceId: `${customer}_pc${base}`, createdAt: base, worker: currentWorker, date: today, customer, ...(extra.bankKey ? { bankKey: extra.bankKey } : {}) };
+    const link = { auto: true, sourceType: 'debt_payment', sourceId: `${customer}_pc${base}`, group: base, createdAt: base, worker: currentWorker, date: today, customer, ...(extra.bankKey ? { bankKey: extra.bankKey } : {}) };
     // id uid() dan: "base + 1" generator hisoblagichini surmaydi va o'sha
     // qiymatni keyingi yozuv qayta band qilib, ikkalasi bir id bilan qolardi.
     if      (channel === 'naqd')  setCashRows(p  => [...p, { ...link, id: uid(), amount: applied, desc: tag }]);
     else if (channel === 'bank')  setBankRows(p  => [...p, { ...link, id: uid(), amount: applied, desc: tag }]);
     else if (channel === 'click') setClickRows(p => [...p, { ...link, id: uid(), amount: applied, desc: tag }]);
 
-    return { applied, leftover };
+    // group — ortgani avansga yozilsa, bekor qilishda ikkalasi birga qaytishi uchun
+    return { applied, leftover, group: base };
+  };
+
+  // ── Olingan pulni bekor qilish (qarz to'lovi, avans yoki avansdan yopilgan qarz) ─────
+  // target: { paymentId } | { advanceId } | { row }. Nimalar birga qaytishi — lib/cancelPayment.js.
+  // Sotuvi yoki sharti o'zgarmaydi: qarz yana ochiladi, kassadagi pul ayriladi.
+  const cancelPayment = (target) => {
+    const x = findPayment({ debtRows: debtRef.current, advanceRows: advanceRef.current, cashRows, bankRows, clickRows, salesRows: salesRef.current, soldRows, skladRows: skladRef.current }, target);
+    if (!x.ok) { alert(x.reason); return false; }
+    if (!window.confirm(cancelText(x))) return false;
+    if (x.payIds.size) setDebtRows(p => p.map(r => {
+      const mine = (r.payments || []).filter(q => x.payIds.has(q.id));
+      if (!mine.length) return r;
+      return { ...r, paid: Math.max(0, Number(r.paid) - mine.reduce((s, q) => s + Number(q.amount || 0), 0)), payments: r.payments.filter(q => !x.payIds.has(q.id)) };
+    }));
+    if (x.cash.size) { const rm = (rows) => rows.filter(r => !x.cash.has(r.id)); setCashRows(rm); setBankRows(rm); setClickRows(rm); }
+    if (x.advIds.size) setAdvanceRows(p => p.filter(r => !x.advIds.has(r.id)));
+    if (x.usageId != null) restoreAdvanceForSale(x.usageId);
+    return true;
   };
 
   // ── Excel importi uchun umumiy tayyorgarlik ───────────────────────────────
@@ -908,22 +945,11 @@ export function DataProvider({ children }) {
   const totalDebtsAll  = debtRows.reduce((s, r) => s + Number(r.amount), 0);
 
   // ── 12. Avanslar ──────────────────────────────────────────────────────────
-  const [advanceRows, _setAdvanceRows] = useState(() => load('advance_rows', []));
-  useEffect(() => save('advance_rows', advanceRows), [advanceRows]);
   // advanceRows ning sinxron nusxasi — consumeAdvance bir tikda bir necha marta
   // chaqirilganda (taqsimlash) har chaqiruv oldingisining natijasini ko'rishi uchun.
   //
-  // SETTER O'RALGAN (debtRef bilan bir xil sabab): ilgari ref ba'zi joylarda
-  // qo'lda yangilanar, ba'zilarida (addAdvanceRow, deleteAdvanceRow) umuman
-  // yangilanmasdi — ya'ni avans qo'shilgandan keyin darhol qilingan sotuv uni
-  // KO'RMAY qolishi mumkin edi. Bundan tashqari qo'lda yangilashda `apply`
-  // funksiyasi IKKI MARTA chaqirilib, ichidagi uid() har safar boshqa id
-  // berardi: ref bilan state bir-biridan uzilardi.
-  const advanceRef = useRef(advanceRows);
-  const setAdvanceRows = (upd) => {
-    advanceRef.current = typeof upd === 'function' ? upd(advanceRef.current) : upd;
-    _setAdvanceRows(advanceRef.current);
-  };
+  // Shuning uchun useRows: avans qo'shilgandan keyin darhol qilingan sotuv uni ko'radi.
+  const [advanceRows, setAdvanceRows, advanceRef] = useRows('advance_rows');
   const addAdvanceRow = (customer, amount, note = '', channel = 'naqd', extra = {}) => {
     const sum = parseNum(amount);
     // Manfiy/nol avansda quyidagi `if (sum > 0)` sharti ishlamay, kassaga
@@ -934,12 +960,12 @@ export function DataProvider({ children }) {
     const today = extra.date || new Date().toLocaleDateString('ru-RU');
     setAdvanceRows(p => [...p, {
       id: ts, createdAt: ts, worker: currentWorker, date: today,
-      ...custFields(customers, customer), amount: sum, used: 0, note, usages: [],
+      ...custFields(customers, customer), amount: sum, used: 0, note, usages: [], ...(extra.group ? { group: extra.group } : {}),
     }]);
     // ── INTEGRATSIYA: avans → tegishli kassaga kirim ─────────────────────────
     {
       const tag  = `🔗 Avans: ${customer}`;
-      const link = { auto: true, sourceType: 'advance', sourceId: ts, createdAt: ts, worker: currentWorker, date: today, customer, ...(extra.bankKey ? { bankKey: extra.bankKey } : {}) };
+      const link = { auto: true, sourceType: 'advance', sourceId: ts, createdAt: ts, worker: currentWorker, date: today, customer, ...(extra.bankKey ? { bankKey: extra.bankKey } : {}), ...(extra.group ? { group: extra.group } : {}) };
       if      (channel === 'naqd')  setCashRows(p  => [...p, { ...link, id: uid(), amount:  sum, desc: tag }]);
       else if (channel === 'bank')  setBankRows(p  => [...p, { ...link, id: uid(), amount:  sum, desc: tag }]);
       else if (channel === 'click') setClickRows(p => [...p, { ...link, id: uid(), amount:  sum, desc: tag }]);
@@ -989,22 +1015,7 @@ export function DataProvider({ children }) {
     return { debts, advances };
   };
 
-  const deleteAdvanceRow = (id) => {
-    // Sotuvga ishlatilgan avansni o'chirib bo'lmaydi — aks holda sotuv
-    // "to'langan" bo'lib qoladi-yu, puli hech qayerda ko'rinmaydi.
-    const adv = advanceRows.find(r => r.id === id);
-    if (adv && Number(adv.used) > 0) {
-      alert(
-        `Bu avansdan ${Number(adv.used).toLocaleString('ru-RU')} so'm allaqachon sotuvga ishlatilgan.\n` +
-        `Avval tegishli sotuvni o'chiring — avans avtomatik qaytadi.`
-      );
-      return;
-    }
-    setAdvanceRows(p => p.filter(r => r.id !== id));
-    // Faqat SHU avansdan yaratilgan avtomatik yozuvni o'chiramiz
-    const rm = (rows) => rows.filter(r => !(r.auto && r.sourceType === 'advance' && r.sourceId === id));
-    setCashRows(rm); setBankRows(rm); setClickRows(rm);
-  };
+  const deleteAdvanceRow = (id) => cancelPayment({ advanceId: id });
   const totalAdvances     = advanceRows.reduce((s, r) => s + Math.max(0, Number(r.amount) - Number(r.used)), 0);
   const totalAdvancesUsed = advanceRows.reduce((s, r) => s + Number(r.used), 0);
   const totalAdvancesAll  = advanceRows.reduce((s, r) => s + Number(r.amount), 0);
@@ -1061,8 +1072,7 @@ export function DataProvider({ children }) {
       + (tiket ? ` | 🎫 ${tiket}` : '')
       + (sale.vehicleNo ? ` | 🚛 ${sale.vehicleNo}` : '');
   };
-  const [salesRows, setSalesRows] = useState(() => load('sales_rows', []));
-  useEffect(() => save('sales_rows', salesRows), [salesRows]);
+  const [salesRows, setSalesRows, salesRef] = useRows('sales_rows');
   const addSaleRow = (entry) => {
     // MANFIY SOTUV HIMOYASI. Tonna maydoniga "-5" yozilsa, sum manfiy chiqib
     // `if (sum > 0)` sharti ishlamas — kassaga ham, qarzga ham yozuv tushmasdi,
@@ -1078,12 +1088,13 @@ export function DataProvider({ children }) {
       alert("Narx noto'g'ri kiritilgan.");
       return null;
     }
+    if (overLoad(entry)) return null;
     const ts = uid();
     const sale = { id: ts, createdAt: ts, worker: currentWorker, date: new Date().toLocaleDateString('ru-RU'), ...entry, ...custFields(customers, entry?.customer) };
     // Sanani tizim standartiga keltirish. Taqsimlashda "zavod vaqti" (erkin matn,
     // masalan "2026-07-20 14:30") sana sifatida kelib qolardi — natijada sotuv
     // hech qaysi kunlik/oylik filtrga tushmay, hisobotlardan yo'qolardi.
-    sale.date = toLocalDate(sale.date) || new Date().toLocaleDateString('ru-RU');
+    sale.date = dayOf(sale.date) || new Date().toLocaleDateString('ru-RU');
 
     // ── INTEGRATSIYA: savdo → tegishli bo'limga avtomatik yozuv ─────────────
     // Pul/qarz/qoldiq shu orqali yangilanadi. Avtomatik yozuvlar belgilanadi
@@ -1163,9 +1174,15 @@ export function DataProvider({ children }) {
   // Endi pulga taalluqli maydon o'zgarsa, bog'langan avtomatik yozuvlar
   // qayta yaratiladi (o'chirish + qo'shish bilan bir xil mantiq).
   const updateSaleRow = (id, fields) => {
-    const old = salesRows.find(r => r.id === id);
+    const old = salesRef.current.find(r => r.id === id);
     if (!old) return false;
     const next = { ...old, ...fields };
+    if (fields.tons !== undefined) next.tons = parseNum(fields.tons);
+    if (fields.pricePerTon !== undefined) next.pricePerTon = parseNum(fields.pricePerTon);
+    if (fields.date !== undefined) next.date = dayOf(fields.date) || old.date;
+    if (!(next.tons > 0)) { alert("Tonna 0 dan katta bo'lishi kerak."); return false; }
+    if (!(next.pricePerTon >= 0)) { alert("Narx noto'g'ri kiritilgan."); return false; }
+    if ((next.tons > Number(old.tons) || next.recvId !== old.recvId) && overLoad(next, id)) return false;
 
     const money = (r) => Number(r.tons || 0) * Number(r.pricePerTon || 0);
     const chOf  = (r) => r.paymentChannel || 'naqd';
@@ -1174,21 +1191,24 @@ export function DataProvider({ children }) {
       chOf(old) !== chOf(next) ||
       !sameCust(old.customer, next.customer);
 
-    if (!needsRelink) {                       // izoh, mashina raqami va h.k.
+    if (!needsRelink) {                       // izoh, mashina raqami, tiket, sana va h.k.
       setSalesRows(p => p.map(r => r.id === id ? next : r));
-      // Sana o'zgargan bo'lsa — undan yaratilgan qarz/kassa yozuvlari ham
-      // ko'chsin. Aks holda sotuv bir kunga, uning qarzi boshqa kunga tushib,
-      // kunlik hisobotlar mos kelmasdi (sanani keyin tuzatish odatiy hol).
-      if (old.date !== next.date) {
-        const shift = (rows) => rows.map(r =>
-          (r.auto && r.sourceType === 'sale' && r.sourceId === id) ? { ...r, date: next.date } : r);
-        setCashRows(shift); setBankRows(shift); setClickRows(shift); setDebtRows(shift);
+      // Undan yaratilgan qarz va kassa yozuvlari ham ergashadi: sana (kunlik hisobot), tiket, zavod vaqti va izohdagi
+      // mashina raqami. Qo'lda yozilgan izoh tegilmaydi — faqat eski matn yangisiga almashadi.
+      const was = saleTag(old, id), now = saleTag(next, id);
+      if (old.date !== next.date || was !== now || (old.contractNo || '') !== (next.contractNo || '') || (old.factoryTime || '') !== (next.factoryTime || '')) {
+        // Summasiz qator — omborchiga puli ko'rsatilmagan yozuv: matnini ko'rmaydi, lekin yangisi yozilishi kerak
+        const follow = (rows) => rows.map(r => (!(r.auto && r.sourceType === 'sale' && r.sourceId === id) ? r : {
+          ...r, date: next.date, contractNo: next.contractNo || '', factoryTime: next.factoryTime || '',
+          ...(r.desc ? { desc: String(r.desc).replace(was, () => now) } : r.amount === undefined ? { desc: now } : {}), ...(r.note ? { note: String(r.note).replace(was, () => now) } : {}),
+        }));
+        setCashRows(follow); setBankRows(follow); setClickRows(follow); setDebtRows(follow);
       }
       return true;
     }
 
     // To'lovi bor qarzni qayta yaratib bo'lmaydi — to'lov kassada egasiz qolardi
-    if (blockIfDebtPaid(debtRows, 'sale', id)) return false;
+    if (blockIfDebtPaid(debtRef.current, 'sale', id)) return false;
 
     // Eski izlarni tozalaymiz (avansni qaytarish ham shu yerda)
     if (old.advanceUsed) restoreAdvanceForSale(id);
@@ -1226,9 +1246,9 @@ export function DataProvider({ children }) {
   // rad etadi (qarz qayta yaratilsa to'lovlar egasiz qolardi) — bu yerda qarz summasi
   // JOYIDA o'zgaradi, to'lovlar saqlanadi. Mijoz yangi narxdan ko'p to'lagan bo'lsa — false.
   const fixSalePrice = (id, price) => {
-    const sale = salesRows.find(r => r.id === id);
+    const sale = salesRef.current.find(r => r.id === id);
     if (!sale) return false;
-    const debt = debtRows.find(r => r.auto && r.sourceType === 'sale' && r.sourceId === id);
+    const debt = debtRef.current.find(r => r.auto && r.sourceType === 'sale' && r.sourceId === id);
     if (!debt || !(Number(debt.paid) > 0)) return updateSaleRow(id, { pricePerTon: price });
     const amount = debtAfterPrice(sale, debt, price);
     if (amount === null) return false;
@@ -1238,8 +1258,8 @@ export function DataProvider({ children }) {
   };
   // Savdo o'chsa — u yaratgan barcha avtomatik yozuvlar ham o'chadi
   const deleteSaleRow = (id) => {
-    if (blockIfDebtPaid(debtRows, 'sale', id)) return false;
-    const sale = salesRows.find(r => r.id === id);
+    if (blockIfDebtPaid(debtRef.current, 'sale', id)) return false;
+    const sale = salesRef.current.find(r => r.id === id);
     if (sale && sale.advanceUsed) restoreAdvanceForSale(id); // ishlatilgan avansni qaytarish
     setSalesRows(p  => p.filter(r => r.id !== id));
     const rm = (rows) => rows.filter(r => !(r.auto && r.sourceType === 'sale' && r.sourceId === id));
@@ -1292,8 +1312,7 @@ export function DataProvider({ children }) {
   };
 
   // ── Asosiy sklad (kilogram hisob — CHAKANA) ──────────────────────────────────
-  const [skladRows, setSkladRows] = useState(() => load('sklad_rows', []));
-  useEffect(() => save('sklad_rows', skladRows), [skladRows]);
+  const [skladRows, setSkladRows, skladRef] = useRows('sklad_rows');
 
   // Har bir recvRow uchun qancha kg sklad kirim sifatida yozilganini hisoblaymiz.
   // Taqsimlash (split) holatida recvRow qisman skladga ketishi mumkin —
@@ -1323,11 +1342,11 @@ export function DataProvider({ children }) {
     // Bitta yuk (recvRow) o'zida boridan ko'proq skladga o'tkazilishini bloklaymiz.
     // Aks holda ulgurji qoldiq Math.max(0,...) bilan nolda ushlanib, farq
     // hech qayerda ko'rinmay sement "yo'qolib" qolardi.
-    const src = recvRows.find(r => r.id === recvRowId);
+    const src = recvRef.current.find(r => r.id === recvRowId);
     if (src) {
-      const alreadyKg = _skladKgByRecvId[recvRowId] || 0;
-      const capacityKg = Number(src.tons || 0) * 1000 - alreadyKg;
-      if (kgN > capacityKg + 0.001) {
+      const u = usedOfLoad(recvRowId); // mijozga sotilgani ham shu yukdan ketgan
+      const capacityKg = Math.max(0, (Number(src.tons || 0) - u.sold - u.sklad) * 1000);
+      if (kgN > capacityKg + 0.5) {
         alert(
           `Skladga o'tkazib bo'lmadi.\n\n` +
           `Bu yukda qolgani: ${(capacityKg / 1000).toFixed(3)} tn (${Math.round(capacityKg)} kg)\n` +
@@ -1388,17 +1407,39 @@ export function DataProvider({ children }) {
   // beradi — bog'langan qarz va kassa yozuvi ham o'sha mijozga o'tishi kerak,
   // aks holda qarz eski mijozda qolib, yangisida ko'rinmasdi.
   const updateSkladRow = (id, fields) => {
-    const cf = fields.customer !== undefined ? custFields(customers, fields.customer) : null;
-    const patch = cf ? { ...fields, ...cf } : fields;
-    setSkladRows(p => p.map(r => r.id === id ? { ...r, ...patch } : r));
-    if (!cf) return;
-    const relink = (rows) => rows.map(r =>
-      (r.auto && r.sourceType === 'sklad_sale' && r.sourceId === id) ? { ...r, ...cf } : r);
-    setCashRows(relink); setBankRows(relink); setClickRows(relink); setDebtRows(relink);
+    const old = skladRef.current.find(r => r.id === id);
+    if (!old) return false;
+    if (fields.customer === undefined || sameCust(fields.customer, old.customer)) {
+      const { customer: _same, ...rest } = fields;
+      setSkladRows(p => p.map(r => r.id === id ? { ...r, ...rest } : r));
+      return true;
+    }
+    // Mijoz almashdi: qarzi ham, avansdan yechilgani ham yangi mijozniki bo'lishi kerak
+    if (blockIfDebtPaid(debtRef.current, 'sklad_sale', id)) return false;
+    const cf = custFields(customers, fields.customer), onDebt = old.channel === 'nasiya' || old.channel === 'avans';
+    const mine = (r) => r.auto && r.sourceType === 'sklad_sale' && r.sourceId === id;
+    const next = { ...old, ...fields, customer: cf.customer, customerId: cf.customerId };
+    const tag = `🏗 Sklad: ${cf.customer} (${Math.abs(Number(old.kg || 0))} kg)`;
+    if (onDebt) {
+      const sum = Math.abs(Number(old.kg || 0)) * Number(old.pricePerKg || 0);
+      if (Number(old.advanceUsed) > 0) restoreAdvanceForSale(id);
+      setDebtRows(p => p.filter(r => !mine(r)));
+      next.advanceUsed = sum > 0 ? consumeAdvance(cf.customer, sum, id) : 0;
+      const rem = sum - next.advanceUsed;
+      if (rem > 0) setDebtRows(p => [...p, {
+        auto: true, sourceType: 'sklad_sale', sourceId: id, createdAt: old.createdAt || id, worker: currentWorker, date: old.date, ...cf,
+        id: uid(), amount: rem, paid: 0, payments: [], note: next.advanceUsed > 0 ? `${tag} (avansdan ${next.advanceUsed.toLocaleString('ru-RU')} so'm yechildi)` : tag,
+      }]);
+    } else {
+      const relink = (rows) => rows.map(r => (mine(r) ? { ...r, customer: cf.customer, customerId: cf.customerId, desc: tag } : r));
+      setCashRows(relink); setBankRows(relink); setClickRows(relink);
+    }
+    setSkladRows(p => p.map(r => r.id === id ? next : r));
+    return true;
   };
 
   const deleteSkladSotuv = (id) => {
-    if (blockIfDebtPaid(debtRows, 'sklad_sale', id)) return false;
+    if (blockIfDebtPaid(debtRef.current, 'sklad_sale', id)) return false;
     // Avansdan to'langan bo'lsa — avansni QAYTARAMIZ. Aks holda sotuv
     // o'chadi-yu, mijozning avansi ishlatilgan bo'lib qolardi (pul ham,
     // sement ham unda ko'rinmasdi). Ulgurji sotuvda bu allaqachon bor edi.
@@ -1414,7 +1455,7 @@ export function DataProvider({ children }) {
   // ── Tur bo'yicha balanslar ─────────────────────────────────────────────────────
   const cementBalanceByType = Object.fromEntries(
     cementTypes.map(type => {
-      const recv    = recvRows.filter(r => r.cementType === type).reduce((s, r) => {
+      const recv    = _recvOk.filter(r => r.cementType === type).reduce((s, r) => {
         const skladTons = (_skladKgByRecvId[r.id] || 0) / 1000;
         return s + Math.max(0, Number(r.tons || 0) - skladTons);
       }, 0);
@@ -1550,7 +1591,7 @@ export function DataProvider({ children }) {
         const res = payCustomerDebt(cust, row.amount, 'bank', desc, { date: row.date, bankKey: key });
         let advance = 0;
         if (res.applied === 0)      { addAdvanceRow(cust, row.amount, desc, 'bank', { date: row.date, bankKey: key }); advance = Number(row.amount); }
-        else if (res.leftover > 0)  { addAdvanceRow(cust, res.leftover, `${desc} (ortiqcha)`, 'bank', { date: row.date, bankKey: '+' }); advance = res.leftover; }
+        else if (res.leftover > 0)  { addAdvanceRow(cust, res.leftover, `${desc} (ortiqcha)`, 'bank', { date: row.date, bankKey: '+', group: res.group }); advance = res.leftover; }
         setBankPendingRows(p => p.filter(r => r.id !== id));
         return { ok: true, applied: res.applied, advance };
       }
@@ -1968,7 +2009,9 @@ export function DataProvider({ children }) {
     const newName = String(data?.name || '').trim();
     const oldName = String(old?.name || '').trim();
     if (old && newName && newName !== oldName) {
-      const swap = (rows) => rows.map(r => sameCust(r.customer, oldName) ? { ...r, customer: newName } : r);
+      // Faqat haydovchi hisobiga kiradiganlari (lib/driverBalance.js): shu ismli MIJOZNING puli tegilmaydi
+      const mine = new Set(driverCashRows(old, { cashRows, bankRows, clickRows }).map(r => r.id));
+      const swap = (rows) => rows.map(r => mine.has(r.id) ? { ...r, customer: newName } : r);
       setCashRows(swap); setBankRows(swap); setClickRows(swap);
     }
     setDrivers(p => p.map(d => d.id === id ? { ...d, ...data } : d));
@@ -2446,7 +2489,7 @@ export function DataProvider({ children }) {
     supplierList, supplierReceivedOf, supplierPaidOf, supplierDebtOf,
     totalSupplierDebt, totalSupplierReceived, totalSupplierPaid,
     // 11. Qarzlar
-    debtRows, addDebtRow, payDebt, payCustomerDebt, payDebtFromAdvance, deleteDebtRow, importDebts, totalDebts, totalDebtsPaid, totalDebtsAll,
+    debtRows, addDebtRow, payDebt, payCustomerDebt, payDebtFromAdvance, cancelPayment, deleteDebtRow, importDebts, totalDebts, totalDebtsPaid, totalDebtsAll,
     // 12. Avanslar
     advanceRows, addAdvanceRow, deleteAdvanceRow, importAdvances, totalAdvances, totalAdvancesUsed, totalAdvancesAll, advanceBalanceOf,
     fixRowDates,

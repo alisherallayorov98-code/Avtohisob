@@ -171,6 +171,11 @@ Server: admin bo'lmagan xodim faqat yangi sanash qo'shadi; client yubormagan bo'
 **Sahifa ruxsati**: YAGONA manba `menu.ts` `canOpen` (menyu, havolalar va `App.jsx` darvozasi shundan so'raydi); yangi sahifa menu.ts'ga yozilmasa hech kimga ochilmaydi
 (test `lib/access.test.js`). Ma'lumot himoyasi — serverda, YAGONA manba `lib/roleView.ts`: admin bo'lmaganga oylik, zavod to'lovi, haydovchi puli,
 sotuvchi/kassirga yukning kelish narxi, omborchiga kassa/bank/Click puli yuborilmaydi (va u ko'rmagan maydonni o'zgartira olmaydi). Yangi maxfiy maydon qo'shilsa — shu yerga ham.
+**Zanjir testlari** (`lib/links.test.js`): bitta yozuv qayerga ta'sir qilsa — hammasi yozish/tuzatish/o'chirishda tekshiriladi (tasodifiy amallar, bir necha xodim,
+internet uzilishi ham). `lib/testing/host.js` HAQIQIY `DataContext.jsx` va server qoidalarini brauzersiz yuritadi, `testing/check.js` — hamma qoldiq va sahifalar mosligi.
+DataContext'da pul/sement yozadigan har o'zgarish shu testga qo'shilsin. Bir bosishda ketma-ket yozuv — `useRows` ref'lari orqali; matndan sana faqat `excelDate.dayOf` (`new Date(matn)` YO'Q — oy-kun almashadi).
+**Olingan pulni bekor qilish** — faqat `cancelPayment` (`lib/cancelPayment.js`): qarz to'lovi + kassa + avans birga qaytadi (`group`), avansi ishlatilgan bo'lsa rad etadi.
+**Namuna tashkilot**: `/sement/sa` → Yangi tashkilot → "Sinab ko'rish uchun" (`lib/demo.ts`, `demoState.json`, sanalar bugunga suriladi). JSON qo'lda tuzatilmaydi — `cd frontend && node src/modules/sement/lib/testing/demo.js`.
 Frontend — eski JSX o'zgarishsiz ko'chirilgan (`allowJs`), `router.jsx` (absolyut yo'llarga `/sement` qo'shadi), `storage.js`
 (localStorage kalitlari `sement:` bilan), CSS `.sement-root` ichida. `lib/*.test.js` — `node --test` bilan (jestda EMAS):
 `cd frontend && node --test src/modules/sement/lib/*.test.js src/modules/sement/lib/robot/*.test.js`. 1-versiyada YO'Q: Telegram botlar (zayavka, xabarnoma, haydovchi), SMS,

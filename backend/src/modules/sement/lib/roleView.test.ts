@@ -48,6 +48,11 @@ describe('yozishda himoya', () => {
     expect(next.sales_rows).toEqual([])
     expect(next.salary_payments).toEqual(o.salary_payments)
   })
+  test('omborchi kassaga qo\'lda pul yozolmaydi, sotuvining puli esa yoziladi', async () => {
+    const o = st(), n = [{ id: 90, amount: -5e6, desc: 'x' }, { id: 91, auto: true, sourceType: 'sale', sourceId: 95, amount: 7 }]
+    const next = protect('omborchi', o, ((await patchNext(o, 1, [{ key: 'cash_rows', up: n }], 'omborchi', hash)) as any).next)
+    expect(next.cash_rows.map((r: any) => r.id).sort()).toEqual([...o.cash_rows.map((r: any) => r.id), 91].sort())
+  })
   test('sotuvchi yukni belgilaydi, zavod narxi joyida va uni o\'zgartirolmaydi', async () => {
     const o = st(), next = protect('sotuvchi', o, ((await patchNext(o, 1, [{ key: 'recv_rows', set: [{ id: 10, f: { toStock: 1, pricePerTon: 5 } }] }], 'sotuvchi', hash)) as any).next)
     expect(next.recv_rows).toEqual([{ id: 10, tons: 30, pricePerTon: 620000, toStock: 1 }])

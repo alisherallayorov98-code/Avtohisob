@@ -279,7 +279,7 @@ export function auditState(state = {}) {
   });
   const overUsed = recvRows.filter(r => {
     const used = (soldByRecv.get(r.id) || 0) + (skladByRecv.get(r.id) || 0);
-    return used - num(r.tons) > 0.001;
+    return used - num(r.tons) > 0.051; // 50 kg gacha — tarozi farqi (lib/loadControl.js)
   });
   if (overUsed.length) {
     out.push(F('xato', 'recv-over-used',
@@ -351,7 +351,36 @@ export function auditState(state = {}) {
       'Sanasi noto\'g\'ri yozuvlar bor', badDate));
   }
 
-  // ── 15. Bank/Click sahifasidagi qoldiq to'liq balansga mos keladimi ──────
+  // ── 15. Qarzga to'langan pul kassaga tushganmi ──────────────────────────
+  // Har to'lov ikki joyda turadi: qarzda va kassada. Yig'indisi teng bo'lmasa — biri yo'qolgan.
+  const payGap = [['naqd', 'Naqd', cashRows], ['bank', 'Bank', bankRows], ['click', 'Click', clickRows]].map(([ch, name, rows]) => {
+    const a = sum(debtRows, r => sum((r.payments || []).filter(p => (p.channel || 'naqd') === ch), p => p.amount));
+    const b = sum(rows.filter(r => r.auto && r.sourceType === 'debt_payment'), r => r.amount);
+    return Math.abs(a - b) > EPS ? `${name}: qarzlarda ${money(a)} to'langan, kassada ${money(b)}` : '';
+  }).filter(Boolean);
+  if (payGap.length) out.push(F('xato', 'payment-cash-mismatch', "Qarzga to'langan pul kassadagi pulga to'g'ri kelmaydi", payGap));
+
+  // ── 16. Har sotuvning puli o'z joyidami ─────────────────────────────────
+  // Naqd/bank/click — kassada shu sotuvning kirimi, qarzga — qarz va avansdan yechilgani. Mijozi ham bir xil bo'lishi shart.
+  const linked = new Map();
+  [['naqd', cashRows], ['bank', bankRows], ['click', clickRows], ['qarz', debtRows]].forEach(([ch, rows]) => rows.forEach(r => {
+    if (!r || !r.auto || (r.sourceType !== 'sale' && r.sourceType !== 'sklad_sale')) return;
+    const k = `${r.sourceType}:${r.sourceId}`, l = linked.get(k);
+    if (l) l.push([ch, r]); else linked.set(k, [[ch, r]]);
+  }));
+  const saleBad = [];
+  const checkSale = (s, type, total, channel) => {
+    const l = linked.get(`${type}:${s.id}`) || [], ch = channel || 'naqd', onDebt = ch === 'nasiya' || ch === 'avans';
+    const got = sum(l.filter(([c]) => c === (onDebt ? 'qarz' : ch)), ([, r]) => r.amount) + (onDebt ? num(s.advanceUsed) : 0);
+    const label = `${s.customer || '—'}, ${s.date || ''}`;
+    if (Math.abs(got - total) > EPS || l.some(([c]) => c !== (onDebt ? 'qarz' : ch))) saleBad.push(`${label}: sotuv ${money(total)}, puli ${money(got)}`);
+    else if (l.some(([c, r]) => c === 'qarz' && nameKey(r.customer) !== nameKey(s.customer))) saleBad.push(`${label}: qarzi boshqa mijozda`);
+  };
+  salesRows.forEach(s => checkSale(s, 'sale', num(s.tons) * num(s.pricePerTon), s.paymentChannel));
+  skladRows.filter(r => r.type === 'chiqim').forEach(s => checkSale(s, 'sklad_sale', Math.abs(num(s.kg)) * num(s.pricePerKg), s.channel));
+  if (saleBad.length) out.push(F('xato', 'sale-money-mismatch', `${saleBad.length} ta sotuvning puli yoki qarzi o'ziga to'g'ri kelmaydi`, saleBad.slice(0, 5)));
+
+  // ── 17. Bank/Click sahifasidagi qoldiq to'liq balansga mos keladimi ──────
   // bankNetBalance faqat Kirim/Chiqim Bank sahifasi yozuvlarini oladi,
   // totalBankBalance esa avtomatik yozuvlarni ham. Farq bo'lishi normal —
   // bu tekshiruv emas, ma'lumot uchun quyida "xulosa" da beriladi.

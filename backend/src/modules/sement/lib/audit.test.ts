@@ -64,3 +64,16 @@ describe('diffState', () => {
     expect(out[0].coll).toBe('cash_opening')
   })
 })
+
+describe('olingan pulni bekor qilish rahbarga ko\'rinadi', () => {
+  const user = { sub: 2, name: 'Kassir', role: 'kassir' }
+  it('qarz to\'lovi kamaysa va avans o\'chsa belgi qo\'yiladi, to\'lov qo\'shilsa qo\'yilmaydi', () => {
+    const debt = { id: 1, date: '01.12.2026', customer: 'A', amount: 100, paid: 60 }
+    const [down] = diffState({ debt_rows: [debt] }, { debt_rows: [{ ...debt, paid: 10 }] }, user)
+    expect(analyze(down).map(f => f.type)).toContain('payment-cancel')
+    const [up] = diffState({ debt_rows: [debt] }, { debt_rows: [{ ...debt, paid: 90 }] }, user)
+    expect(analyze(up).map(f => f.type)).not.toContain('payment-cancel')
+    const [adv] = diffState({ advance_rows: [{ id: 5, date: '01.12.2026', customer: 'A', amount: 50 }] }, { advance_rows: [] }, user)
+    expect(analyze(adv).map(f => f.type)).toContain('advance-cancel')
+  })
+})

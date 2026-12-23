@@ -188,7 +188,7 @@ export function editHint(kind, row) {
   }
   if (kind === 'debt') {
     return num(row.paid) > 0
-      ? "Mijoz bu qarzga pul to'lagan. Avval o'sha to'lovni bekor qiling, keyin tuzating."
+      ? "Mijoz bu qarzga pul to'lagan. Avval o'sha to'lovni bekor qiling (Qarzlar, \"To'lovlari\" tugmasi), keyin tuzating."
       : "Bu qarzni Qarzlar sahifasida tuzatasiz.";
   }
   return null;

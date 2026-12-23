@@ -103,7 +103,7 @@ export default function Distribution() {
   // Tanlangan sklad va DAVR bo'yicha (bir kun yoki sanadan–sanagacha)
   const inSel = (r) => isRange ? inRange(r.date, range) : r.date === t;
   const todaySales = salesRows.filter(r => whOf(r) === wh && inSel(r));
-  const bugunOlingan      = recvRows.filter(r => whOf(r) === wh && inSel(r)).reduce((s, r) => s + Number(r.tons || 0), 0);
+  const bugunOlingan      = recvRows.filter(r => !r.pending && whOf(r) === wh && inSel(r)).reduce((s, r) => s + Number(r.tons || 0), 0);
   const bugunTaqsimlangan = todaySales.reduce((s, r) => s + Number(r.tons || 0), 0);
   const whQoldiq = cementBalanceOf(wh);
 

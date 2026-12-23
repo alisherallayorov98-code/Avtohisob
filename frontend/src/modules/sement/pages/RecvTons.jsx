@@ -188,7 +188,7 @@ export default function RecvTons() {
           tons,
           pricePerTon: p,
           summa:      isFinite(summa) && summa > 0 ? summa : tons * p,
-          factoryTime: row[6] ? String(row[6]).trim() : '',
+          factoryTime: typeof row[6] === 'number' ? excelDateToStr(row[6]) : row[6] ? String(row[6]).trim() : '',
           // Yuk sanasi shu yerda aniqlanadi: G ustun Excel seriya raqami
           // bo'lsa ham, matn bo'lsa ham "kk.oo.yyyy" ga keltiriladi.
           date: excelDateToStr(row[6]) || '',
@@ -251,7 +251,7 @@ export default function RecvTons() {
   };
   const closeVerify = () => { setVerifyRow(null); setSplits([]); };
 
-  const addSplit = (type) => setSplits(p => [...p, { id: Date.now(), type, customer: '', tons: '', pricePerTon: '', paymentChannel: 'naqd' }]);
+  const addSplit = (type) => setSplits(p => [...p, { id: Date.now() + Math.random(), type, customer: '', tons: '', pricePerTon: '', paymentChannel: 'naqd' }]);
   // Mijoz tanlanganda to'lov turi AVTOMATIK "Avansdan" ga o'tadi (agar mijozning
   // ishlatilmagan avansi bo'lsa va xodim to'lov turini o'zi hali tanlamagan
   // bo'lsa). Sabab: sotuvchi 400+ mijozning avansini yoddan bilmaydi —
@@ -789,8 +789,11 @@ export default function RecvTons() {
           sales={salesRows.filter(s => s.recvId === editRecv.id)}
           onSave={(recvFields, sale) => {
             // Rad etilsa (masalan tonna sotilganidan kam) oyna yopilmaydi, sotuv ham o'zgarmaydi
-            if (!updateRecvRow(editRecv.id, recvFields)) return false;
-            if (sale) updateSaleRow(sale.id, sale.fields);
+            if (!updateRecvRow(editRecv.id, recvFields, true)) return false;
+            const was = sale && salesRows.find(s => s.id === sale.id);
+            const touched = was && Object.keys(sale.fields).some(k => String(sale.fields[k] ?? '') !== String(was[k] ?? ''));
+            if (touched && !updateSaleRow(sale.id, sale.fields)) return false;
+            updateRecvRow(editRecv.id, recvFields);
             setEditRecv(null);
             return true;
           }}

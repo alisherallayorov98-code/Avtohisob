@@ -68,8 +68,11 @@ export async function listAccounts(): Promise<AccountStats[]> {
   return out
 }
 
-export async function createAccount(slug: string, name: string, state: State): Promise<void> {
-  await db.sementAccount.create({ data: { slug, name, state, version: Date.now() } })
+export async function createAccount(slug: string, name: string, state: State, audit: any[] = []): Promise<void> {
+  await db.$transaction([
+    db.sementAccount.create({ data: { slug, name, state, version: Date.now() } }),
+    ...(audit.length ? [db.sementAudit.createMany({ data: audit.map(e => ({ slug, ts: BigInt(e.ts), entry: e })) })] : []),
+  ])
 }
 
 /** Zaxira nusxa (tozalash/o'chirish/ko'chirishdan oldin majburiy). Zaxira id sini qaytaradi. */

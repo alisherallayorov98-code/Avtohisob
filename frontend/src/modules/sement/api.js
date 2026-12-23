@@ -155,8 +155,8 @@ export const saApi = {
     return { info: { name: r.name, resetKeySet: true } };
   },
   listAccounts: () => saReq('/sa/accounts'),
-  createAccount: (account, adminName, password) =>
-    saReq('/sa/accounts', { method: 'POST', body: JSON.stringify({ account, adminName, password }) }),
+  createAccount: (account, adminName, password, demo = false) =>
+    saReq('/sa/accounts', { method: 'POST', body: JSON.stringify({ account, adminName, password, demo }) }),
   setAccountPassword: (acc, workerName, password) =>
     saReq(accPath(acc, 'password'), { method: 'POST', body: JSON.stringify({ workerName, password }) }),
   setStatus: (acc, disabled) =>

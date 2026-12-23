@@ -5,6 +5,7 @@ import { Response } from 'express'
 import bcrypt from 'bcrypt'
 import { SementRequest } from '../middleware/sementAuth'
 import { listAccounts, getAccount, createAccount, mutateState, setDisabled, forceBackup, deleteAccount, listBackups, convertToJson, convertToRows, allowRows } from '../store'
+import { demoData } from '../lib/demo'
 import { EMPTY_STATE, REF_STATE, sanitizeSlug } from '../lib/emptyState'
 
 const fail = (res: Response, status: number, error: string) => res.status(status).json({ ok: false, error })
@@ -22,7 +23,7 @@ export async function list(_req: SementRequest, res: Response): Promise<void> {
   })
 }
 
-// POST /sa/accounts { account, adminName, password, name? }
+// POST /sa/accounts { account, adminName, password, name?, demo? } — demo: o'ylab topilgan ma'lumot bilan to'ldiriladi
 export async function create(req: SementRequest, res: Response): Promise<void> {
   const slug = sanitizeSlug(req.body?.account)
   const adminName = String(req.body?.adminName || '').trim()
@@ -33,16 +34,18 @@ export async function create(req: SementRequest, res: Response): Promise<void> {
   if (await getAccount(slug)) return void fail(res, 409, `"${slug}" tashkiloti allaqachon mavjud`)
 
   const ts = Date.now()
+  const demo = req.body?.demo === true ? demoData(ts, adminName) : null
+  if (demo?.state.workers.some((w: any) => w.name.toLowerCase() === adminName.toLowerCase())) return void fail(res, 400, `Namunada "${adminName}" ismli xodim bor. Boshqa ism yozing`)
   const state = {
+    warehouses: [{ id: 'main', name: 'Asosiy sklad' }],
+    cement_types: ['450 Qoplik', '550 Qoplik', '450 Rasipnoy', '550 Rasipnoy'],
+    ...EMPTY_STATE, ...REF_STATE, ...demo?.state,
     workers: [{
       id: ts, createdAt: ts, name: adminName, password: await bcrypt.hash(password, 10),
       role: 'admin', salary: 0, paid: 0, position: 'Boshqaruvchi', phone: '', note: '',
-    }],
-    warehouses: [{ id: 'main', name: 'Asosiy sklad' }],
-    cement_types: ['450 Qoplik', '550 Qoplik', '450 Rasipnoy', '550 Rasipnoy'],
-    ...EMPTY_STATE, ...REF_STATE,
+    }, ...(demo?.state.workers || [])],
   }
-  await createAccount(slug, String(req.body?.name || slug).slice(0, 100), state)
+  await createAccount(slug, String(req.body?.name || slug).slice(0, 100), state, demo?.audit)
   res.json({ ok: true, account: slug, adminName })
 }
 

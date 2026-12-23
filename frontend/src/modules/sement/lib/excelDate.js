@@ -57,3 +57,17 @@ export function excelDateToStr(v) {
 
   return s;   // tanib bo'lmadi — o'zgarishsiz qoldiramiz
 }
+
+/**
+ * Erkin yozilgan sana yoki vaqtdan ("2026-12-05 14:30", "05.12.2026 14:30", Excelning "46361.6" soni)
+ * kunni oladi: "05.12.2026". Tanib bo'lmasa — null. `new Date(matn)` ISHLATILMAYDI: u "05.12.2026" ni 12-may deb o'qiydi.
+ */
+export function dayOf(v) {
+  if (v === '' || v === null || v === undefined) return null;
+  const s = String(v).trim();
+  const out = excelDateToStr(/^\d{5}([.,]\d+)?$/.test(s) ? Number(s.replace(',', '.')) : v instanceof Date ? v : s);
+  const m = out.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+  if (!m) return null;
+  const d = new Date(+m[3], +m[2] - 1, +m[1]);
+  return d.getDate() === +m[1] && d.getMonth() === +m[2] - 1 ? out : null;
+}

@@ -233,6 +233,13 @@ export function analyze(e: any): { type: string; severity: string; text: string 
       });
     }
   }
+  // 4b) Mijozdan olingan pulni bekor qilish: qarz to'lovi (to'langani kamaydi) yoki avans o'chdi.
+  // Kassir pulni olib, yozuvini keyin bekor qilishi mumkin — rahbar shuni ko'rishi kerak.
+  const paid = e.coll === 'debt_rows' && e.action === 'update' && e.changes?.find((c: any) => c.field === 'paid')
+  if (paid && Number(paid.to) < Number(paid.from)) {
+    flags.push({ type: 'payment-cancel', severity: 'high', text: `Qarz to'lovi bekor qilindi: ${(Number(paid.from) - Number(paid.to)).toLocaleString('ru-RU')} so'm` })
+  }
+  if (e.coll === 'advance_rows' && e.action === 'delete') flags.push({ type: 'advance-cancel', severity: 'high', text: 'Mijozdan olingan avans bekor qilindi' })
   // 5) Xavfsizlik: rol yoki parol o'zgarishi
   if (e.coll === 'workers' && e.changes) {
     if (e.changes.find((c: any) => c.field === 'role'))     flags.push({ type: 'security', severity: 'high', text: 'Xodim roli o\'zgartirildi' });

@@ -18,12 +18,11 @@ const leftOf = (r) => Math.max(0, Number(r.amount) - Number(r.used));
 const statusOf = (r) => leftOf(r) <= 0 ? 'full' : Number(r.used) > 0 ? 'partial' : 'none';
 const STATUS = { none: 'Hali ishlatilmagan', partial: 'Bir qismi ishlatilgan', full: 'Tugagan' };
 
-// Bu sahifa FAQAT KO'RISH uchun, xuddi Qarzlar kabi. Avans qabul qilish — Kassirda,
-// sarflash — sotuvda "Avansidan" to'lov turi. Pul ikki joydan kirsa hisobni
-// kuzatib bo'lmaydi, shuning uchun bu yerda qo'shish/o'chirish yo'q.
+// Avans qabul qilish — Kassirda, sarflash — sotuvda "Avansidan" to'lov turi. Pul ikki joydan kirsa hisobni
+// kuzatib bo'lmaydi, shuning uchun bu yerda qo'shish yo'q. Rahbar adashib yozilgan (hali ishlatilmagan) avansni bekor qila oladi.
 export default function Advances() {
   const navigate = useNavigate();
-  const { advanceRows, totalAdvances, salesRows, soldRows, skladRows, currentUser } = useData();
+  const { advanceRows, totalAdvances, salesRows, soldRows, skladRows, currentUser, deleteAdvanceRow } = useData();
   const focusId = useFocusId();
 
   const [search, setSearch]   = useState('');
@@ -100,7 +99,7 @@ export default function Advances() {
                   <td className={`n ${Number(r.used) > 0 ? '' : 'e'}`} data-l="Ishlatilgan">{Number(r.used) > 0 ? fmt(r.used) : '—'}</td>
                   <td className="n big" data-l="Qolgani">{leftOf(r) > 0 ? fmt(leftOf(r)) : <span className="ok">Tugagan</span>}</td>
                   <td className={r.note ? '' : 'e'} data-l="Izoh"><div className="rt-w">{r.note || '—'}</div></td>
-                  <td className="a"><div className="rb-b">{(r.usages || []).length > 0 && <button onClick={() => setHistory(r.id)}>Nimaga ketgan</button>}</div></td>
+                  <td className="a"><div className="rb-b">{(r.usages || []).length > 0 && <button onClick={() => setHistory(r.id)}>Nimaga ketgan</button>}{currentUser?.role === 'admin' && !(Number(r.used) > 0) && <button className="q" onClick={() => deleteAdvanceRow(r.id)}>Bekor qilish</button>}</div></td>
                 </tr>
               ))}
             </tbody>
