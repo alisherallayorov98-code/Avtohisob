@@ -9,6 +9,7 @@ import { BuxRequest } from '../middleware/buxAuth'
 import { BuxError, handleBuxError, num, uzToday, DAY_RE } from '../lib/buxCommon'
 import { validateAllocations, EttnAllocation } from '../lib/ettnRows'
 import { buildDidoxRows, validateDidox, DidoxSettings, colIndex, FILE_LAYOUT } from '../lib/didoxRows'
+import { checkDidoxRows } from '../lib/didoxFileCheck'
 import { resolveStreetHouse } from '../lib/streetHouse'
 import { ttyState, ttyGroup, tripIssues, waitingDays, fixTarget, reverseDidoxAddress, TtyState, FixTarget } from '../lib/ttyControl'
 import { ttyBlockReason } from '../lib/invoiceStatus'
@@ -91,6 +92,7 @@ export async function freshAllocations(orgId: string, trips: any[]) {
     const errs = [...validateAllocations([alloc]), ...validateDidox([alloc], ds)].filter(e => !settingsSet.has(e))
     if (!address.street) errs.push(`Faktura № ${inv.invoiceNumber}: tushirish manzilida ko'cha kiritilmagan`)
     else if (!address.house) errs.push(`Faktura № ${inv.invoiceNumber}: tushirish manzilida uy raqami kiritilmagan`)
+    if (!errs.length) errs.push(...checkDidoxRows(buildDidoxRows([alloc], ds).rows))
     if (errs.length) blocked.push({ trip: t, reasons: [...new Set(errs)].map(reason) })
     else ok.push({ trip: t, alloc })
   }

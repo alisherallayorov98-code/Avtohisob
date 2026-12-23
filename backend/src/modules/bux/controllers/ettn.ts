@@ -8,6 +8,7 @@ import { BuxError, handleBuxError, num, uzToday, DAY_RE } from '../lib/buxCommon
 import { bulkAutoDispatch, isAvailable } from '../lib/splitter'
 import { validateAllocations, EttnAllocation, isoDate } from '../lib/ettnRows'
 import { buildDidoxRows, validateDidox, didoxWarnings, DidoxSettings, FILE_LAYOUT, colIndex } from '../lib/didoxRows'
+import { checkDidoxRows } from '../lib/didoxFileCheck'
 import { preflightFor } from './ttyAnalysis'
 import { ACTIVE_DOC } from './invoiceTty'
 import { ttyBlockReason } from '../lib/invoiceStatus'
@@ -275,6 +276,9 @@ export async function generateEttn(req: BuxRequest, res: Response, next: NextFun
       }
     }
     const built = buildDidoxRows(list, didoxSettings)
+    // Tayyor fayl qatorlarining o'zi tekshiriladi — bitta xato bo'lsa ham fayl berilmaydi
+    const fileErrors = checkDidoxRows(built.rows)
+    if (fileErrors.length) { res.status(422).json({ success: false, error: "Didox bu faylni qabul qilmaydi — tuzating", errors: fileErrors.slice(0, 100) }); return }
 
     const buffer = await writeDidoxWorkbook(built.rows)
 

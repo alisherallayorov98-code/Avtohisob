@@ -14,7 +14,7 @@ interface Result {
   total: number
   counts: { sent: number; missing: number; draft: number; rejected: number; waiting: number; foreign: number; suspect: number; duplicates: number }
   coverage: { from: string; to: string } | null
-  newlySent: number
+  reportErrors?: { ttnNumber: string; text: string }[]; newlySent: number
   missing: TripView[]; draft: TripView[]; rejected: TripView[]
   suspect: RowView[]; foreign: RowView[]; duplicates: string[]; warnings: string[]; fileRows: number; archiveDocs?: number; skippedDocs?: number
   /** Butun tashkilot rejimi: reyslar solishtirilmagan bo'lsa false (masalan, arxivda faqat fakturalar) */
@@ -87,6 +87,7 @@ export default function DidoxCheckModal({ batch, onClose }: { batch?: { id: stri
                 <li>Arxivda <b>hisob-fakturalar</b> ham bo'lsa — har fakturaga TTY yozilganmi, qismanmi yoki umuman yozilmaganmi aniqlanadi; saytda yo'q faktura avtomatik qo'shiladi.</li>
                 <li>Didox'ning <b>fakturalar ro'yxatini (Excel)</b> ham birga tanlang — <b>rad etilgan va bekor qilingan</b> fakturalar ajratiladi, ularga TTY talab qilinmaydi.</li>
               </>}
+            <li>Didox faylni <b>xatolar bilan qaytargan</b> bo'lsa, o'sha Excel'ni ham yuklang — xato matni har TTY yoniga o'zi yoziladi.</li>
             <li>Boshqa korxonaning, eski yoki Didox'ning o'zida yaratilgan TTY'lar <b>hisobga olinmaydi</b> — alohida ko'rsatiladi.</li>
             <li>Natija saqlanadi: keyin yana ro'yxat yuklasangiz, ustiga qo'shiladi. Hech narsa o'chirilmaydi.</li>
             <li>O'tmay qolganlar uchun — asl fayldagi <b>aynan o'sha</b> qatorlardan yangi Excel (raqamlar o'zgarmaydi).</li>
@@ -113,6 +114,13 @@ export default function DidoxCheckModal({ batch, onClose }: { batch?: { id: stri
             {res.archiveDocs ? <>Arxivda {res.archiveDocs} ta TTY{res.skippedDocs ? ` (+${res.skippedDocs} ta boshqa hujjat o'tkazildi)` : ''}; </> : <>Ro'yxatda {res.fileRows} qator; </>}
             {c!.foreign} ta begona va {c!.suspect} ta shubhali hisobga olinmadi.
           </p>
+          {!!res.reportErrors?.length && (
+            <div className="rounded-xl bg-rose-50 ring-1 ring-rose-200 p-3 text-sm text-rose-800">
+              <p className="font-medium">Didox {res.reportErrors.length} ta TTY'ni qabul qilmagan, sababi:</p>
+              <ul className="mt-1 space-y-1 max-h-56 overflow-y-auto">{res.reportErrors.map(e => <li key={e.ttnNumber}><b>{e.ttnNumber}</b> — {e.text}</li>)}</ul>
+            </div>
+          )}
+          {!!c!.missing && !!res.archiveDocs && <p className="text-sm text-amber-800 bg-amber-50 ring-1 ring-amber-200 rounded-xl px-3 py-2">Arxivda {res.archiveDocs} ta TTY bor. Didox'dagi TTY soni bundan ko'p bo'lsa, arxiv to'liq emas: qayta yubormang, aks holda ikki marta bo'ladi. Avval to'liq arxivni yuklang.</p>}
           {[...res.warnings].map(w => <p key={w} className="text-sm text-amber-700 bg-amber-50 ring-1 ring-amber-200 rounded-xl px-3 py-2 flex gap-2"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />{w}</p>)}
           {!!res.duplicates.length && <p className="text-xs text-amber-700">Takror uchragan: {res.duplicates.join(', ')}</p>}
 

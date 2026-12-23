@@ -167,7 +167,7 @@ export function buildDidoxRows(list: EttnAllocation[], s: DidoxSettings): DidoxR
     items.forEach((it, k) => {
       const qty = qtys[k]
       const weight = weightTons(it.unitName, qty) ?? qty
-      const price = Number(it.price) || 0
+      const price = Math.round((Number(it.price) || 0) * 1e5) / 1e5 // Didox: verguldan keyin 5 xonagacha
       const row: (string | number)[] = new Array(COLS).fill('')
       const set = (col: string, v: string | number) => { if (k === 0 || (colIndex(col) >= ITEM_FROM && colIndex(col) <= ITEM_TO)) row[colIndex(col)] = v }
       set('A', i + 1); set('B', 2); set('C', ttnNumber); set('D', dmy(a.ttnDate || inv.invoiceDate))
