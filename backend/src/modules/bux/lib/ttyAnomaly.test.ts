@@ -100,7 +100,14 @@ describe("ko'p tovarli TTY", () => {
     expect(rows[0][colIndex('Y')]).toBe('Howo A7')
     expect(rows[0][colIndex('BA')]).toBe('Sement M400')
     expect(rows[2][colIndex('BF')]).toBeCloseTo(Number(rows[2][colIndex('BC')]) / 1000, 6)
-    expect(rows.every(r => r[colIndex('C')] === '15-1')).toBe(true)
+    // TTN maydonlari faqat birinchi qatorda — aks holda Didox har tovarni alohida TTN qiladi
+    expect(rows[0][colIndex('A')]).toBe(1)
+    expect(rows[0][colIndex('C')]).toBe('15-1')
+    for (const r of rows.slice(1)) {
+      const filled = r.map((v, i) => (v === '' ? -1 : i)).filter(i => i >= 0)
+      expect(filled.every(i => i >= colIndex('AX') && i <= colIndex('BG'))).toBe(true)
+    }
+    expect(rows.map(r => r[colIndex('AX')])).toEqual([1, 2, 3])
   })
   it('ogohlantirish: aralash o\'lchov birligi va bo\'lingan faktura', () => {
     const a = alloc([

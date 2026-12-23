@@ -4307,6 +4307,9 @@ model BuxTrip {
   didoxNote     String?
   didoxMarkedByName String?
   didoxMarkedAt DateTime?
+  didoxMismatch String? // Didox'dagi miqdor/hujjatlar soni saytdagidan farqi (arxiv bo'yicha); null — farq yo'q yoki tekshirilmagan
+  didoxQtyAt    DateTime? // miqdor oxirgi marta solishtirilgan payt
+  fileLayout    Int      @default(1) // 1 — eski fayl (ko'p tovar alohida TTY bo'lib ketgan), 2 — to'g'ri tuzilish
   didoxError    String? // Didox bergan xato matni (foydalanuvchi kiritadi) — Farq tahlili o'rganadi
   didoxErrorAt  DateTime?
   didoxErrorByName String?

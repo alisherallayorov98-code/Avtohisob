@@ -112,7 +112,7 @@ describe('ettnRows', () => {
   }
   const C = (row: (string | number)[], col: string) => row[colIndex(col)]
 
-  it('Didox: 62 ustun, ko\'p tovarli TTN — TTN maydonlari har qatorda, tovar raqami 1, 2', () => {
+  it('Didox: 62 ustun, ko\'p tovarli TTN — TTN maydonlari faqat birinchi qatorda, tovar raqami 1, 2', () => {
     const r = buildDidoxRows([alloc()], settings)
     expect(DIDOX_HEADER).toHaveLength(3)
     expect(DIDOX_HEADER[2][colIndex('BB')]).toMatch(/Ед\. изм/)
@@ -127,7 +127,7 @@ describe('ettnRows', () => {
     expect([C(a, 'X'), C(a, 'Y'), C(a, 'AE'), C(a, 'AF')]).toEqual(['01 A 123 BC', 'HOWO', 31708931590013, 31708931590013])
     expect([C(a, 'AH'), C(a, 'AI'), C(a, 'AJ'), C(a, 'AM')]).toEqual([18, 6, 'Ингичка, 2', 32109966060037])
     expect([C(a, 'AN'), C(a, 'AO'), C(a, 'AP')]).toEqual([27, 1, 'Test ko`chasi, 1'])
-    expect([C(a, 'AX'), C(b, 'AX'), C(b, 'A'), C(b, 'C')]).toEqual([1, 2, 1, '15-1'])
+    expect([C(a, 'AX'), C(b, 'AX'), C(b, 'A'), C(b, 'C')]).toEqual([1, 2, '', ''])
     expect([C(a, 'AZ'), C(a, 'BB'), C(a, 'BC'), C(a, 'BE'), C(a, 'BF')]).toEqual(['02523001001000000', 1629438, 20, 1100000, 20])
     expect([C(b, 'BA'), C(b, 'BB'), C(b, 'BC')]).toEqual(['Qum', 1500000, 5])
     expect([C(a, 'BH'), C(a, 'BI'), C(a, 'BJ')]).toEqual([350, 1, 350]) // o'z mashinasi — 1 km narxi 1

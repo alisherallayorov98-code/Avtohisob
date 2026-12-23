@@ -48,7 +48,7 @@ export function normDate(v: Cell): string {
   return m ? `${m[1]}-${m[2]}-${m[3]}` : ''
 }
 
-const REJECTED = /отклон|отказ|аннул|удал|отозв|rad\s*etil|bekor|o.?chiril|reject|cancel|delet|revok/i
+const REJECTED = /отмен|недейств|возвращ|qaytaril|қайтарил|рад\s*эт|бекор|отклон|отказ|аннул|удал|отозв|rad\s*etil|bekor|o.?chiril|reject|cancel|delet|revok/i
 const DRAFT = /черновик|не\s*отправ|qoralama|yuborilmagan|draft|saqlangan/i
 const STATUS_WORD = /отправ|подпис|принят|отклон|черновик|аннул|ожида|yuborilgan|imzolangan|qabul|rad|qoralama|kutil|sent|signed|accepted|rejected|draft|pending/i
 const STATUS_HEAD = /статус|состояни|holat|status/i

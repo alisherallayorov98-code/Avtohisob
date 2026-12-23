@@ -8,11 +8,12 @@ import { prisma } from '../../../lib/prisma'
 import { BuxRequest } from '../middleware/buxAuth'
 import { BuxError, handleBuxError, num, uzToday, DAY_RE } from '../lib/buxCommon'
 import { validateAllocations, EttnAllocation } from '../lib/ettnRows'
-import { buildDidoxRows, validateDidox, DidoxSettings, colIndex } from '../lib/didoxRows'
+import { buildDidoxRows, validateDidox, DidoxSettings, colIndex, FILE_LAYOUT } from '../lib/didoxRows'
 import { resolveStreetHouse } from '../lib/streetHouse'
-import { ttyState, ttyGroup, waitingDays, fixTarget, reverseDidoxAddress, TtyState, FixTarget } from '../lib/ttyControl'
+import { ttyState, ttyGroup, tripIssues, waitingDays, fixTarget, reverseDidoxAddress, TtyState, FixTarget } from '../lib/ttyControl'
+import { ttyBlockReason } from '../lib/invoiceStatus'
 import { loadSettings, ensureUnitCodes } from './settings'
-import { runDidoxCheck, storedRows, writeDidoxWorkbook } from './didoxCheck'
+import { runDidoxCheck, tripItemRows, storedRows, writeDidoxWorkbook } from './didoxCheck'
 import { runInvoiceTtyCheck } from './invoiceTty'
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000
@@ -69,6 +70,8 @@ export async function freshAllocations(orgId: string, trips: any[]) {
     const inv = invMap.get(t.invoiceId), v = t.vehicleId ? vMap.get(t.vehicleId) : null
     const reason = (text: string): Reason => ({ text, fix: fixTarget(text), vehicleId: t.vehicleId, buyerTin: t.buyerTin, invoiceId: t.invoiceId, invoiceNumber: t.invoiceNumber })
     if (!inv) { blocked.push({ trip: t, reasons: [reason("Faktura o'chirilgan — TTY'ni bekor qilib, fakturani qayta yuklang")] }); continue }
+    const why = ttyBlockReason(inv)
+    if (why) { blocked.push({ trip: t, reasons: [reason(`Faktura № ${inv.invoiceNumber}: ${why}`)] }); continue }
     if (!v) { blocked.push({ trip: t, reasons: [reason(`Mashina ${t.plateNumber} ro'yxatda yo'q — TTY'ni bekor qilib, boshqa mashina bilan qayta taqsimlang`)] }); continue }
     const address = addressOf(t)
     if (!address) { blocked.push({ trip: t, reasons: [reason("Tushirish manzili topilmadi — TTY'ni bekor qilib, qayta taqsimlang")] }); continue }
@@ -110,8 +113,10 @@ async function filteredTrips(req: BuxRequest) {
   if (f.batchId) where.OR = [{ batchId: f.batchId }, { retryBatchId: f.batchId }]
   const all = await (prisma as any).buxTrip.findMany({ where, orderBy: [{ date: 'desc' }, { ttnNumber: 'asc' }], take: 20000 })
   const today = uzToday()
+  const invRows = all.length ? await (prisma as any).buxInvoice.findMany({ where: { orgId, id: { in: [...new Set(all.map((t: any) => t.invoiceId))] as string[] } }, select: { id: true, didoxDocStatus: true, items: true, packaging: true, quantity: true } }) : []
+  const invBy = new Map<string, any>(invRows.map((i: any) => [i.id, i]))
   const searched = f.q ? all.filter((t: any) => [t.ttnNumber, t.invoiceNumber, t.buyerName, t.buyerTin, t.plateNumber].some(x => String(x || '').toLowerCase().includes(f.q))) : all
-  const withState = searched.map((t: any) => { const st = ttyState(t); return { t, st, grp: ttyGroup(st), days: waitingDays(t, today) } })
+  const withState = searched.map((t: any) => { const st = ttyState(t); const inv = invBy.get(t.invoiceId); const issues = tripIssues(t, inv && { didoxDocStatus: inv.didoxDocStatus, itemRows: tripItemRows(inv, t.packaging) }); return { t, st, issues, grp: issues.length ? 'problem' : ttyGroup(st), days: waitingDays(t, today) } })
   const counts = { problem: 0, waiting: 0, sent: 0, all: withState.length, waitingOld: 0 }
   for (const x of withState) { counts[x.grp as 'problem' | 'waiting' | 'sent']++; if (x.grp === 'waiting' && x.days >= 3) counts.waitingOld++ }
   const list = f.group === 'all' ? withState : withState.filter((x: any) => x.grp === f.group)
@@ -129,7 +134,7 @@ export async function listTty(req: BuxRequest, res: Response, next: NextFunction
     const { orgId, list, counts } = await filteredTrips(req)
     const page = list.slice(0, 1000)
     // Muammoli TTY'lar sababi — hozirgi ma'lumot bilan qayta tekshiriladi
-    const problemTrips = page.filter((x: any) => x.grp === 'problem').map((x: any) => x.t).slice(0, 400)
+    const problemTrips = page.filter((x: any) => x.grp === 'problem' && x.st !== 'sent').map((x: any) => x.t).slice(0, 400)
     const reasons = new Map<string, Reason[]>()
     let settingsErrors: Reason[] = []
     if (problemTrips.length) {
@@ -144,7 +149,8 @@ export async function listTty(req: BuxRequest, res: Response, next: NextFunction
       counts,
       settingsErrors,
       total: list.length,
-      data: page.map(({ t, st, days }: any) => ({
+      data: page.map(({ t, st, days, issues }: any) => ({
+        issues,
         id: t.id, ttnNumber: t.ttnNumber, invoiceId: t.invoiceId, invoiceNumber: t.invoiceNumber, date: t.date,
         buyerName: t.buyerName, buyerTin: t.buyerTin, plateNumber: t.plateNumber, vehicleId: t.vehicleId, packaging: t.packaging,
         quantity: num(t.quantity), state: st, days, attempts: t.attempts ?? 1, lateDays: t.lateDays,
@@ -194,6 +200,7 @@ export async function retryTty(req: BuxRequest, res: Response, next: NextFunctio
       const st = ttyState(t)
       if (st === 'sent') skipped.push({ trip: t, reasons: [{ text: "Didox'da yuborilgan — qayta yuborilmaydi", fix: 'invoice' }] })
       else if (st === 'draft' && !includeDraft) skipped.push({ trip: t, reasons: [{ text: "Didox'da qoralama turibdi — Didox'ning o'zida yuboring (qayta yuklansa ikki marta bo'ladi)", fix: 'invoice' }] })
+      else if (st === 'waiting' && !includeDraft) skipped.push({ trip: t, reasons: [{ text: "Didox'da bor-yo'qligi tekshirilmagan — avval Didox arxivini yuklang (aks holda ikki marta yuborilishi mumkin)", fix: 'invoice' }] })
       else candidates.push(t)
     }
     const fa = candidates.length ? await freshAllocations(orgId, candidates) : { ok: [], blocked: [], settingsErrors: [] as Reason[], ds: {} as DidoxSettings }
@@ -226,6 +233,7 @@ export async function retryTty(req: BuxRequest, res: Response, next: NextFunctio
           where: { orgId, id: o.trip.id },
           data: {
             attempts: { increment: 1 }, retryBatchId: b.id, retriedAt: now, didoxLookedAt: null, didoxStatus: null, didoxSource: null,
+            didoxMismatch: null, didoxQtyAt: null, fileLayout: FILE_LAYOUT,
             addrOblast: a.oblastCode, addrRayon: a.rayonCode, addrStreet: a.street || null, addrHouse: a.house || null, addrText: a.addressText || null,
           },
         })
@@ -248,19 +256,30 @@ export async function markTty(req: BuxRequest, res: Response, next: NextFunction
     const { orgId, name: userName } = req.buxUser!
     const trips = await pickTrips(orgId, req.body?.ids)
     const ids = trips.map((t: any) => t.id)
+    if (req.body?.cancelled) {
+      // Didox'da bekor qilingan (buxgalter o'zi tekshirgan) — TTY qayta yuborishga yoki o'chirishga ochiladi
+      const note = String(req.body?.note || '').trim().slice(0, 300)
+      if (note.length < 3) throw new BuxError("Izoh yozing (masalan: \"Didox'da bekor qilindi\")")
+      const r = await (prisma as any).buxTrip.updateMany({
+        where: { orgId, id: { in: ids } },
+        data: { didoxStatus: 'rejected', didoxSource: 'manual', didoxNote: note, didoxMarkedByName: userName, didoxMarkedAt: new Date(), didoxMismatch: null, didoxQtyAt: null, fileLayout: FILE_LAYOUT },
+      })
+      res.json({ success: true, message: `${r.count} ta TTY "Didox'da bekor qilingan" deb belgilandi` })
+      return
+    }
     if (req.body?.sent) {
       const note = String(req.body?.note || '').trim().slice(0, 300)
       if (note.length < 3) throw new BuxError('Izoh yozing (masalan: "Didox\'da qo\'lda yuborildi")')
       const r = await (prisma as any).buxTrip.updateMany({
-        where: { orgId, id: { in: ids }, OR: [{ didoxStatus: null }, { didoxStatus: { not: 'sent' } }] },
-        data: { didoxStatus: 'sent', didoxSource: 'manual', didoxNote: note, didoxMarkedByName: userName, didoxMarkedAt: new Date(), didoxCheckedAt: new Date() },
+        where: { orgId, id: { in: ids } },
+        data: { didoxMismatch: null, didoxQtyAt: new Date(), didoxStatus: 'sent', didoxSource: 'manual', didoxNote: note, didoxMarkedByName: userName, didoxMarkedAt: new Date(), didoxCheckedAt: new Date() },
       })
       res.json({ success: true, message: `${r.count} ta TTY "yuborilgan" deb belgilandi` })
       return
     }
     const r = await (prisma as any).buxTrip.updateMany({
       where: { orgId, id: { in: ids }, didoxSource: 'manual' },
-      data: { didoxStatus: null, didoxSource: null, didoxNote: null, didoxMarkedByName: null, didoxMarkedAt: null },
+      data: { didoxStatus: null, didoxSource: null, didoxNote: null, didoxMarkedByName: null, didoxMarkedAt: null, didoxQtyAt: null },
     })
     res.json({ success: true, message: r.count ? `${r.count} ta TTY'dan qo'lda qo'yilgan belgi olib tashlandi` : "Qo'lda belgilangan TTY tanlanmagan (Didox'dan kelgan belgi o'zgarmaydi)" })
   } catch (err) { if (!handleBuxError(err, res)) next(err) }
@@ -304,11 +323,11 @@ export async function exportTty(req: BuxRequest, res: Response, next: NextFuncti
       { header: 'Kun', key: 'days', width: 6 }, { header: 'Fayl', key: 'file', width: 34 }, { header: 'Izoh', key: 'note', width: 30 },
     ]
     ws.getRow(1).font = { bold: true }
-    for (const { t, st, days } of list) {
+    for (const { t, st, days, issues } of list) {
       ws.addRow({
         ttn: t.ttnNumber, date: t.date.split('-').reverse().join('.'), inv: t.invoiceNumber, buyer: t.buyerName, tin: t.buyerTin, plate: t.plateNumber,
         qty: num(t.quantity), state: STATE_LABEL[st as TtyState], att: t.attempts ?? 1, days: st === 'sent' ? '' : days,
-        file: names.get(t.retryBatchId || t.batchId)?.fileName || '', note: t.didoxNote ? `${t.didoxNote} (${t.didoxMarkedByName || ''})` : '',
+        file: names.get(t.retryBatchId || t.batchId)?.fileName || '', note: issues.length ? issues.join('; ') : t.didoxNote ? `${t.didoxNote} (${t.didoxMarkedByName || ''})` : '',
       })
     }
     const fileName = `TTY_nazorati_${uzToday().split('-').reverse().join('.')}.xlsx`

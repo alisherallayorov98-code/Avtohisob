@@ -1,5 +1,5 @@
 // Buxgalteriya / ETTN — Didox bilan solishtirish: Didox'dan yuklab olingan ro'yxat ↔ saytda yaratilgan fayl reyslari.
-// Natija reyslarga belgi (didoxStatus) sifatida yoziladi — faqat oshadi (yuborilgan hech qachon pasaymaydi), hech narsa o'chmaydi.
+// Natija reyslarga belgi (didoxStatus) sifatida yoziladi — oshadi; pasayish FAQAT ro'yxatda aniq rad/bekor bo'lsa. Miqdor ham solishtiriladi (didoxMismatch). Hech narsa o'chmaydi.
 // "O'tmay qolganlar" fayli — saqlangan asl fayldan AYNAN o'sha qatorlar (raqam/ma'lumot o'zgarmaydi, yangi reys yaratilmaydi).
 
 import { Response, NextFunction } from 'express'
@@ -7,10 +7,11 @@ import ExcelJS from 'exceljs'
 import { prisma } from '../../../lib/prisma'
 import { BuxRequest } from '../middleware/buxAuth'
 import { BuxError, handleBuxError } from '../lib/buxCommon'
-import { DIDOX_SHEET, DIDOX_HEADER, DIDOX_MERGES, DIDOX_DATA_ROW, colIndex } from '../lib/didoxRows'
+import { DIDOX_SHEET, DIDOX_HEADER, DIDOX_MERGES, DIDOX_DATA_ROW, colIndex, itemsOf } from '../lib/didoxRows'
 import JSZip from 'jszip'
-import { reconcileDidox, looksLikeImportTemplate, ReconError, Cell, ReconResult, waybillRow, WAYBILL_HEADER, mergeRecon } from '../lib/didoxReconcile'
-import { ttyState, TtyState, lookedAtTargets } from '../lib/ttyControl'
+import { reconcileDidox, looksLikeImportTemplate, ReconError, Cell, ReconResult, waybillRow, WAYBILL_HEADER, mergeRecon, normNo, TripState } from '../lib/didoxReconcile'
+import { ttyState, TtyState, lookedAtTargets, waybillMismatch } from '../lib/ttyControl'
+import { parseWaybill, MWaybill } from '../lib/invoiceTtyMatch'
 import { loadSettings } from './settings'
 
 const DIDOX_COLS = DIDOX_HEADER[0].length
@@ -85,7 +86,7 @@ export async function sheetRows(name: string, buf: Buffer): Promise<Cell[][]> {
   return out
 }
 
-interface Sources { sheets: Cell[][][]; waybills: Cell[][]; skippedDocs: number }
+interface Sources { sheets: Cell[][][]; waybills: Cell[][]; skippedDocs: number; docs: MWaybill[] }
 
 /**
  * Yuklangan fayl → manbalar. Didox hujjatlar arxivi: zip ichida har hujjat alohida zip (json + pdf + imzo);
@@ -110,6 +111,8 @@ async function collectSources(name: string, buf: Buffer, src: Sources, depth = 0
     let doc: unknown
     try { doc = JSON.parse(buf.toString('utf8').replace(/^\uFEFF/, '')) } catch { src.skippedDocs++; return }
     const row = waybillRow(doc)
+    const w = row && parseWaybill(doc)
+    if (w) src.docs.push(w)
     if (row) src.waybills.push(row); else src.skippedDocs++
     return
   }
@@ -117,6 +120,12 @@ async function collectSources(name: string, buf: Buffer, src: Sources, depth = 0
 }
 
 const RANK: Record<string, number> = { rejected: 1, draft: 2, sent: 3 }
+
+/** Reysdagi tovar qatorlari soni (qopli/sochma guruhi bo'yicha) — faylga yoziladigan bilan bir xil */
+export const tripItemRows = (inv: any, packaging: string) => inv ? itemsOf({
+  invoice: { packaging: inv.packaging, quantity: Number(inv.quantity), items: Array.isArray(inv.items) ? inv.items : [] },
+  packaging: packaging === 'bag' || packaging === 'bulk' ? packaging : 'any',
+} as any).length : 1
 
 /** Fayl reyslari: asosiy fayl — batchId, qayta yuborish fayli — retryBatchId */
 export const batchTripWhere = (orgId: string, b: { id: string; kind?: string | null }) =>
@@ -134,7 +143,7 @@ export const tripView = (t: any) => ({
  */
 export async function runDidoxCheck(orgId: string, scopeWhere: any, files: Express.Multer.File[], wholeScope: boolean) {
   if (!files.length) throw new BuxError("Didox'dan yuklab olingan arxiv (zip) yoki ro'yxat faylini tanlang")
-  const src: Sources = { sheets: [], waybills: [], skippedDocs: 0 }
+  const src: Sources = { sheets: [], waybills: [], skippedDocs: 0, docs: [] }
   for (const f of files) await collectSources(f.originalname || 'fayl', f.buffer, src)
   const parts: Cell[][][] = [...src.sheets.filter(r => r.length)]
   if (src.waybills.length) parts.push([WAYBILL_HEADER, ...src.waybills])
@@ -143,16 +152,21 @@ export async function runDidoxCheck(orgId: string, scopeWhere: any, files: Expre
   const trips = await (prisma as any).buxTrip.findMany({ where: scopeWhere, orderBy: [{ date: 'asc' }, { ttnNumber: 'asc' }] })
   if (!trips.length) throw new BuxError("Solishtiriladigan TTY yo'q")
   // Har TTY necha qatordan iborat bo'lishi mumkin (ko'p tovarli) — takrorni to'g'ri aniqlash uchun: faktura tovarlari soni
-  const invs = await (prisma as any).buxInvoice.findMany({ where: { orgId, id: { in: [...new Set(trips.map((t: any) => t.invoiceId))] } }, select: { id: true, items: true } })
+  const invs = await (prisma as any).buxInvoice.findMany({ where: { orgId, id: { in: [...new Set(trips.map((t: any) => t.invoiceId))] } }, select: { id: true, items: true, packaging: true, quantity: true } })
   const itemCount = new Map<string, number>(invs.map((i: any) => [i.id, Array.isArray(i.items) ? Math.max(1, i.items.length) : 1]))
   const settings = await loadSettings(orgId)
 
   // Har manba (har Excel, arxiv JSON'lari) alohida solishtiriladi — ustun tartibi har birida boshqa
   const reconTrips = trips.map((t: any) => ({ id: t.id, ttnNumber: t.ttnNumber, date: t.date, buyerTin: t.buyerTin, itemRows: itemCount.get(t.invoiceId) || 1 }))
   const results: ReconResult[] = []
+  const listed: Record<string, TripState> = {} // faqat ro'yxat (Excel) — haqiqiy holat ustuni shunda; arxivda holat yo'q
   let lastErr = ''
   for (const part of parts) {
-    try { results.push(reconcileDidox(part, reconTrips, settings.companyTin || '')) } catch (e) { if (e instanceof ReconError) lastErr = e.message; else throw e }
+    try {
+      const r = reconcileDidox(part, reconTrips, settings.companyTin || '')
+      results.push(r)
+      if (src.sheets.includes(part) && r.columns.status !== null) for (const [id, st] of Object.entries(r.trips)) if (st !== 'missing' && (!listed[id] || RANK[st] > RANK[listed[id]])) listed[id] = st
+    } catch (e) { if (e instanceof ReconError) lastErr = e.message; else throw e }
   }
   if (!results.length) throw new BuxError(lastErr || "Faylda bizning TTY'lar topilmadi", 422)
   const result = mergeRecon(results)
@@ -160,11 +174,32 @@ export async function runDidoxCheck(orgId: string, scopeWhere: any, files: Expre
   const now = new Date()
   const groups: Record<string, string[]> = { sent: [], draft: [], rejected: [] }
   for (const t of trips) {
-    const st = result.trips[t.id]
+    // Ro'yxat aniq aytgan holat arxivdan ustun: Didox'da keyin bekor/rad qilingan TTY "yuborilgan" bo'lib qolmasin
+    const st = result.trips[t.id] = listed[t.id] || result.trips[t.id]
+    if (st === 'rejected' && t.didoxStatus !== 'rejected') { groups.rejected.push(t.id); continue }
+    // Qo'lda "Didox'da bekor qilindi" — arxiv (holatsiz) uni qaytarib "yuborilgan" qilmaydi
+    if (!listed[t.id] && t.didoxStatus === 'rejected' && t.didoxSource === 'manual') continue
     if (st !== 'missing' && (RANK[st] || 0) > (RANK[t.didoxStatus] || 0)) groups[st].push(t.id)
   }
   const looked = lookedAtTargets(trips, result.trips, result.coverage)
+  // Miqdor/hujjatlar soni — arxivdagi rasmiy TTY JSON'i bilan (har yuklashda qayta hisoblanadi)
+  const company = String(settings.companyTin || '').replace(/\D/g, '')
+  const docsBy = new Map<string, MWaybill[]>()
+  for (const d of src.docs) {
+    if (company && d.sellerTin && d.sellerTin !== company) continue
+    const k = `${normNo(d.no)}|${d.date}|${d.buyerTin}`
+    docsBy.set(k, [...(docsBy.get(k) || []), d])
+  }
+  const invById = new Map<string, any>(invs.map((i: any) => [i.id, i]))
+  const mismatch = new Map<string | null, string[]>()
+  for (const t of trips) {
+    const docs = docsBy.get(`${normNo(t.ttnNumber)}|${t.date}|${String(t.buyerTin).replace(/\D/g, '')}`)
+    if (!docs || t.didoxSource === 'manual') continue // qo'lda tekshirilgan — odam qarori ustun
+    const m = waybillMismatch(Number(t.quantity), tripItemRows(invById.get(t.invoiceId), t.packaging), docs)
+    mismatch.set(m, [...(mismatch.get(m) || []), t.id])
+  }
   await prisma.$transaction([
+    ...[...mismatch.entries()].map(([m, ids]) => (prisma as any).buxTrip.updateMany({ where: { orgId, id: { in: ids } }, data: { didoxMismatch: m, didoxQtyAt: now } })),
     ...Object.entries(groups).filter(([, ids]) => ids.length).map(([st, ids]) =>
       (prisma as any).buxTrip.updateMany({ where: { orgId, id: { in: ids } }, data: { didoxStatus: st, didoxSource: 'auto', didoxCheckedAt: now, didoxLookedAt: now } })),
     ...(looked.length ? [(prisma as any).buxTrip.updateMany({ where: { orgId, id: { in: looked }, didoxStatus: null }, data: { didoxLookedAt: now } })] : []),
@@ -187,7 +222,10 @@ export async function runDidoxCheck(orgId: string, scopeWhere: any, files: Expre
     suspect: suspect.slice(0, 200),
     foreign: foreign.slice(0, 200),
     duplicates: result.duplicates,
-    warnings: result.warnings,
+    warnings: [
+      ...result.warnings,
+      ...((n: number) => (n ? [`${n} ta TTY'ning Didox'dagi miqdori yoki soni saytdagidan FARQ qiladi — TTY nazorati → Muammoli bo'limida ko'ring`] : []))([...mismatch.entries()].reduce((s, [m, ids]) => s + (m ? ids.length : 0), 0)),
+    ],
     fileRows: rows.length - (src.waybills.length ? 1 : 0),
     archiveDocs: src.waybills.length,
     skippedDocs: src.skippedDocs,

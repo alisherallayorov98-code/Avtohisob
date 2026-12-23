@@ -5,22 +5,22 @@
 
 import { Cell, normDate, normNo } from './didoxReconcile'
 
-export type DocStatus = 'signed' | 'pending' | 'draft' | 'rejected' | 'cancelled'
+export type DocStatus = 'signed' | 'pending' | 'draft' | 'rejected' | 'cancelled' | 'unknown'
 /** Bu holatdagi fakturaga TTY yozilmaydi */
 export const NO_TTY_STATUSES: DocStatus[] = ['rejected', 'cancelled']
 
 export const DOC_STATUS_LABEL: Record<DocStatus, string> = {
-  signed: 'Imzolangan', pending: 'Imzo kutilmoqda', draft: 'Qoralama', rejected: 'Rad etilgan', cancelled: 'Bekor qilingan',
+  signed: 'Imzolangan', pending: 'Imzo kutilmoqda', draft: 'Qoralama', rejected: 'Rad etilgan', cancelled: 'Bekor qilingan', unknown: "Holati noma'lum",
 }
 
 /** Holat matni → holat; tanilmasa null */
 export function docStatus(v: Cell): DocStatus | null {
   const t = String(v ?? '').toLowerCase()
   if (!t.trim()) return null
-  if (/аннул|бекор|bekor|отозв|удал|o.?chiril|ўчирил|cancel|revok|annul/.test(t)) return 'cancelled'
+  if (/аннул|бекор|bekor|отозв|удал|o.?chiril|ўчирил|cancel|revok|annul|отмен|недейств|возвращ|расторг|qaytaril|қайтарил|haqiqiy\s*emas|ҳақиқий\s*эмас/.test(t)) return 'cancelled'
   if (/отклон|отказ|рад\s*эт|rad\s*et|reject|declin/.test(t)) return 'rejected'
   if (/черновик|қоралама|коралама|qoralama|draft|не\s*отправ|saqlangan|сақланган/.test(t)) return 'draft'
-  if (/не\s*подпис|ожида|кутил|kutil|pending|отправ|юборил|yuboril|waiting|imzolanmagan|имзоланмаган/.test(t)) return 'pending'
+  if (/не\s*подпис|не\s*принят|не\s*подтвер|ожида|кутил|kutil|pending|отправ|юборил|yuboril|waiting|imzolanmagan|имзоланмаган/.test(t)) return 'pending'
   if (/подпис|имзолан|imzolan|принят|қабул|qabul|signed|accepted|tasdiq|тасдиқ/.test(t)) return 'signed'
   return null
 }
@@ -83,8 +83,10 @@ export function parseInvoiceList(rows: Cell[][], companyTin: string): ListRow[] 
   const out: ListRow[] = []
   for (const r of data) {
     const number = String(r[cNumber] ?? '').trim()
-    const status = docStatus(r[cStatus])
-    if (!number || !status) continue
+    const rawStatus = String(r[cStatus] ?? '').trim()
+    if (!number || !rawStatus) continue
+    // Tanilmagan holat jimgina tashlab yuborilmaydi — 'unknown' bo'lib TTY yozishni to'xtatadi
+    const status: DocStatus = docStatus(rawStatus) || 'unknown'
     if (cType >= 0) { const t = text(r[cType]); if (t && !/фактур|faktura/.test(t)) continue }
     const buyerTin = cBuyer >= 0 ? digits(r[cBuyer]) : ''
     if (company && buyerTin === company) continue // kiruvchi faktura
@@ -99,6 +101,58 @@ export function matchListRow<T extends { id: string; invoiceNumber: string; invo
   const no = normNo(row.number)
   let c = invoices.filter(i => normNo(i.invoiceNumber) === no)
   if (row.buyerTin) c = c.filter(i => i.buyerTin === row.buyerTin)
-  if (row.date) { const d = c.filter(i => i.invoiceDate === row.date); if (d.length || c.length > 1) c = d }
+  if (row.date) c = c.filter(i => i.invoiceDate === row.date) // boshqa yildagi bir xil raqam holatni tasdiqlamasin
   return c.length === 1 ? c[0] : null
+}
+
+/** Holat shuncha soatdan eski bo'lsa — fakturaga TTY yozishdan oldin ro'yxat qayta yuklanadi */
+export const STATUS_FRESH_HOURS = 24
+/** Ro'yxatdagi eng yangi hujjatdan shuncha kun o'tgan bo'lsa — ro'yxat eski (yuklangan payt emas, shu sana olinadi) */
+const LIST_STALE_DAYS = 3
+
+/**
+ * Fakturaga TTY yozish mumkinmi (yangi fayl, qayta yuborish, mashina almashtirish — YAGONA qoida).
+ * Noma'lum = mumkin emas: holati Didox ro'yxati bilan tasdiqlanmagan faktura ham to'xtatiladi. null — mumkin.
+ */
+export function ttyBlockReason(inv: { didoxDocStatus?: string | null; didoxDocStatusText?: string | null; didoxDocStatusAt?: Date | string | null }, now = Date.now()): string | null {
+  const st = inv.didoxDocStatus as DocStatus | null | undefined
+  if (!st) return "Didox holati tekshirilmagan — TTY nazoratida Didox fakturalar ro'yxatini (Excel) yuklang"
+  if (st === 'rejected' || st === 'cancelled') return `Didox'da ${DOC_STATUS_LABEL[st].toLowerCase()} — bunday fakturaga TTY yozilmaydi`
+  if (st === 'draft') return "Didox'da qoralama — faktura hali yuborilmagan"
+  if (st !== 'signed' && st !== 'pending') return `Didox holati tushunarsiz ("${inv.didoxDocStatusText || '?'}") — Didox'da tekshiring`
+  const at = inv.didoxDocStatusAt ? new Date(inv.didoxDocStatusAt).getTime() : 0
+  if (!(now - at <= STATUS_FRESH_HOURS * 3600_000)) return "Didox holati eskirgan (24 soatdan oshgan) — yangi fakturalar ro'yxatini (Excel) yuklang"
+  return null
+}
+
+/** Ro'yxat qaysi paytdagi holatni ko'rsatadi: eski fayl qayta yuklansa, holat "yangi" bo'lib qolmasin */
+export function listAsOf(list: ListRow[], now = Date.now()): Date {
+  const newest = list.reduce((m, r) => (r.date > m ? r.date : m), '')
+  if (!newest) return new Date(0)
+  return new Date(Math.min(now, Date.parse(`${newest}T00:00:00+05:00`) + (LIST_STALE_DAYS + 1) * 86400_000))
+}
+
+/**
+ * Ro'yxat → har faktura uchun bitta holat. Bir fakturaga ziddiyatli qatorlar (biri bekor, biri imzolangan) — 'unknown':
+ * qaysi biri amalda ekanini odam hal qiladi.
+ */
+export function resolveStatuses<T extends { id: string; invoiceNumber: string; invoiceDate: string; buyerTin: string }>(list: ListRow[], invoices: T[]) {
+  const byNo = new Map<string, T[]>()
+  for (const i of invoices) { const k = normNo(i.invoiceNumber); const l = byNo.get(k); if (l) l.push(i); else byNo.set(k, [i]) }
+  const hits = new Map<string, ListRow[]>()
+  let unmatched = 0
+  for (const r of list) {
+    const inv = matchListRow(r, byNo.get(normNo(r.number)) || [])
+    if (!inv) { unmatched++; continue }
+    const l = hits.get(inv.id); if (l) l.push(r); else hits.set(inv.id, [r])
+  }
+  const order: DocStatus[] = ['unknown', 'signed', 'pending', 'draft', 'rejected', 'cancelled']
+  const out: { id: string; status: DocStatus; text: string }[] = []
+  for (const [id, rows] of hits) {
+    const voids = rows.filter(r => NO_TTY_STATUSES.includes(r.status))
+    if (voids.length && voids.length < rows.length) { out.push({ id, status: 'unknown', text: `ziddiyatli: ${[...new Set(rows.map(r => r.statusText))].join(' / ')}`.slice(0, 60) }); continue }
+    const best = [...rows].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status))[0]
+    out.push({ id, status: best.status, text: best.statusText })
+  }
+  return { statuses: out, unmatched }
 }

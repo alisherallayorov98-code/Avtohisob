@@ -78,7 +78,8 @@ export function saveBlob(blob: Blob, fileName: string) {
 
 export async function downloadFile(path: string, fileName: string, params?: Record<string, string>) {
   const res = await buxApi.get(path, { params, responseType: 'blob' })
-  saveBlob(res.data, fileName)
+  const served = res.headers['x-file-name']
+  saveBlob(res.data, served ? decodeURIComponent(served) : fileName)
 }
 
 export default buxApi

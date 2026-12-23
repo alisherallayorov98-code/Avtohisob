@@ -1,4 +1,4 @@
-import { ttyState, ttyGroup, waitingDays, fixTarget, reverseDidoxAddress, lookedAtTargets } from './ttyControl'
+import { ttyState, ttyGroup, waitingDays, fixTarget, reverseDidoxAddress, lookedAtTargets, tripGroup, tripIssues, waybillMismatch } from './ttyControl'
 import { reconcileDidox, mergeRecon, Cell } from './didoxReconcile'
 import { didoxDistrictId } from './didoxRows'
 
@@ -42,5 +42,25 @@ describe('TTY nazorati', () => {
     const r = reconcileDidox(rows, trips, '300000001')
     expect(r.coverage).toEqual({ from: '2026-12-10', to: '2026-12-10' })
     expect(mergeRecon([r, { ...r, coverage: { from: '2026-12-11', to: '2026-12-12' } }]).coverage).toEqual({ from: '2026-12-10', to: '2026-12-12' })
+  })
+})
+
+describe('Didox miqdori va kamchiliklar', () => {
+  const d = (localId: string, ...a: number[]) => ({ localId, products: a.map(amount => ({ amount })) })
+  it('miqdor, hujjat soni, qatorlar', () => {
+    expect(waybillMismatch(30, 1, [d('a', 30)])).toBeNull()
+    expect(waybillMismatch(30, 3, [d('a', 10, 10, 10)])).toBeNull()
+    expect(waybillMismatch(30, 3, [d('a', 10)])).toContain('10, saytda 30')
+    expect(waybillMismatch(30, 3, [d('a', 10), d('b', 10), d('c', 10)])).toContain('3 ta TTY')
+    expect(waybillMismatch(30, 1, [d('a', 30), d('a', 30)])).toBeNull()
+    expect(waybillMismatch(30, 2, [d('a', 30)])).toContain('tovar qatori')
+  })
+  it('yuborilgan bo\'lsa ham muammoli', () => {
+    const ok = { didoxStatus: 'sent', fileLayout: 2 }
+    expect(tripGroup(ok, { didoxDocStatus: 'signed', itemRows: 3 })).toBe('sent')
+    expect(tripGroup(ok, { didoxDocStatus: 'cancelled' })).toBe('problem')
+    expect(tripGroup({ ...ok, didoxMismatch: 'x' })).toBe('problem')
+    expect(tripIssues({ didoxStatus: 'sent', fileLayout: 1 }, { itemRows: 3 })).toHaveLength(1)
+    expect(tripIssues({ didoxStatus: 'sent', fileLayout: 1, didoxQtyAt: new Date() }, { itemRows: 3 })).toHaveLength(0)
   })
 })

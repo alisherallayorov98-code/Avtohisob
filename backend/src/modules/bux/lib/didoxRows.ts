@@ -1,8 +1,9 @@
 // Buxgalteriya / ETTN — Didox TTN import Excel'i ("Лист1", 62 ustun) qatorlari (pure).
 //
 // Shablon: didoxTemplate.json (asl Didox import faylidan — 3 qatorli sarlavha + birlashtirilgan kataklar,
-// ma'lumot 5-qatordan). Bir reys = bitta TTN; ko'p tovarli TTN'da har tovar alohida qator, TTN maydonlari
-// har qatorda takrorlanadi ("п.п ТТН" bir xil, "п.п Товаров" 1, 2, ...).
+// ma'lumot 5-qatordan). Bir reys = bitta TTN; ko'p tovarli TTN'da har tovar alohida qator, lekin
+// TTN va yuk maydonlari (A..AW, BH..BJ) FAQAT birinchi qatorda, keyingilarida faqat tovar (AX..BG): "п.п ТТН" yoki
+// TTN maydoni takrorlansa Didox har qatorni ALOHIDA TTN qilib bo'ladi (2026-12: 3340-8 — 30 t o'rniga 10 t).
 // Didox talablari: viloyat/tuman — Didox ID (didoxRegions.json: SOATO → ID), sana DD.MM.YYYY,
 // tashuvchi STIR (o'z mashinasi — korxona, yollangan — mashina egasi, mijoz mashinasi — mijoz),
 // mashina modeli, IKPU bo'yicha o'lchov birligi kodi (Soliq tasnifi).
@@ -118,6 +119,7 @@ export function didoxWarnings(list: EttnAllocation[]): string[] {
     if (items.length < 2) continue
     const tag = `Faktura № ${a.invoice.invoiceNumber || '?'} (${a.vehicle.plateNumber || 'mashina'})`
     const units = new Set(items.map(it => cleanText(it.unitName).toLowerCase() || 'tonna'))
+    out.push(`${tag}: ${items.length} xil tovar — Didox'ga yuklagach BITTA TTY va ${items.length} qator, jami ${a.quantity} bo'lganini tekshiring`)
     const groupQty = items.reduce((t, it) => t + (Number(it.quantity) || 0), 0)
     if (units.size > 1 && Math.abs(groupQty - a.quantity) > 0.001) out.push(`${tag}: tovarlar har xil o'lchov birligida (${[...units].join(', ')}) va faktura bir necha mashinaga bo'lingan — har tovar miqdorini faylda tekshiring`)
     const odd = items.filter(it => weightTons(it.unitName, 1) === null).map(it => cleanText(it.unitName))
@@ -130,6 +132,10 @@ export function didoxWarnings(list: EttnAllocation[]): string[] {
 export function colIndex(letters: string): number {
   return letters.split('').reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1
 }
+
+const ITEM_FROM = colIndex('AX'), ITEM_TO = colIndex('BG')
+/** Reysning fayl tuzilishi versiyasi (bux_trips.fileLayout) */
+export const FILE_LAYOUT = 2
 
 export interface DidoxRowsResult { rows: (string | number)[][]; ttnNumbers: string[] }
 
@@ -163,7 +169,7 @@ export function buildDidoxRows(list: EttnAllocation[], s: DidoxSettings): DidoxR
       const weight = weightTons(it.unitName, qty) ?? qty
       const price = Number(it.price) || 0
       const row: (string | number)[] = new Array(COLS).fill('')
-      const set = (col: string, v: string | number) => { row[colIndex(col)] = v }
+      const set = (col: string, v: string | number) => { if (k === 0 || (colIndex(col) >= ITEM_FROM && colIndex(col) <= ITEM_TO)) row[colIndex(col)] = v }
       set('A', i + 1); set('B', 2); set('C', ttnNumber); set('D', dmy(a.ttnDate || inv.invoiceDate))
       set('E', cleanText(inv.contractNumber)); set('F', dmy(inv.contractDate))
       set('G', sellerTin); set('I', buyer); set('K', buyer); set('M', numOrEmpty(carrierTinFor(a, s))); set('S', buyer)

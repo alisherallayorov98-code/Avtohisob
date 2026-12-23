@@ -20,7 +20,7 @@ interface Invoice {
   fileName: string | null; tripCount: number; groups: { packaging: string; quantity: number }[]; items: any[]; packaging: string | null
   didox?: 'problem' | 'waiting' | 'sent' | null
   ttyStatus?: 'full' | 'partial' | 'none' | null; ttyQty?: number | null; ttyNumbers?: string[] | null; ttyMatch?: string | null
-  didoxDocStatus?: string | null; didoxDocStatusText?: string | null
+  didoxDocStatus?: string | null; didoxDocStatusText?: string | null; ttyBlock?: string | null
 }
 const VOID_LABEL: Record<string, string> = { rejected: 'Didox: rad etilgan', cancelled: 'Didox: bekor qilingan' }
 type Status = 'pending' | 'written' | 'problem' | 'notty' | 'partial' | 'void' | 'all'
@@ -245,6 +245,7 @@ export default function InvoicesPage() {
                         ? <Badge className="bg-slate-100 text-slate-600 ring-slate-300" ><FileX className="w-3 h-3" /> {VOID_LABEL[r.didoxDocStatus]} · TTY kerak emas</Badge>
                         : <div className="space-y-1">
                             <Badge className="bg-amber-50 text-amber-700 ring-amber-200"><Clock className="w-3 h-3" /> Kutilmoqda</Badge>
+                            {r.ttyBlock && <p className="text-[11px] text-rose-700 max-w-[220px]">{r.ttyBlock}</p>}
                             {r.ttyStatus === 'none' && <div><Badge className={cx(daysAgo(r.invoiceDate) >= 3 ? 'bg-rose-50 text-rose-700 ring-rose-200' : 'bg-slate-100 text-slate-600 ring-slate-200')}>Didox: TTY yo'q · {daysAgo(r.invoiceDate)} kun</Badge></div>}
                             {r.ttyStatus === 'partial' && <div title={(r.ttyNumbers || []).join(', ')}><Badge className="bg-amber-50 text-amber-700 ring-amber-200">Didox'da qisman: {tons(r.ttyQty || 0)} / {tons(r.quantity)}</Badge></div>}
                           </div>}

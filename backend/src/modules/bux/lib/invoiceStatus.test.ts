@@ -1,4 +1,4 @@
-import { docStatus, parseInvoiceList, matchListRow } from './invoiceStatus'
+import { docStatus, parseInvoiceList, matchListRow, ttyBlockReason, resolveStatuses, listAsOf, ListRow } from './invoiceStatus'
 
 const CO = '300000001'
 
@@ -53,5 +53,35 @@ describe('Didox fakturalar ro\'yxati', () => {
     ]
     expect(matchListRow({ number: '3258', date: '2026-12-10', buyerTin: '200000002', status: 'rejected', statusText: '' }, invs)?.id).toBe('a')
     expect(matchListRow({ number: '77', date: '', buyerTin: '', status: 'rejected', statusText: '' }, invs)).toBeNull()
+  })
+})
+
+describe('TTY yozish qoidasi: noma\'lum = mumkin emas', () => {
+  const now = Date.parse('2026-12-23T10:00:00Z')
+  const at = new Date(now - 3600_000)
+  it('faqat yangi tasdiqlangan imzolangan/kutilayotgan faktura o\'tadi', () => {
+    expect(ttyBlockReason({ didoxDocStatus: 'signed', didoxDocStatusAt: at }, now)).toBeNull()
+    expect(ttyBlockReason({ didoxDocStatus: 'pending', didoxDocStatusAt: at }, now)).toBeNull()
+    for (const st of [null, 'rejected', 'cancelled', 'draft', 'unknown', 'xyz']) expect(ttyBlockReason({ didoxDocStatus: st, didoxDocStatusAt: at }, now)).toBeTruthy()
+    expect(ttyBlockReason({ didoxDocStatus: 'signed', didoxDocStatusAt: new Date(now - 25 * 3600_000) }, now)).toContain('eskirgan')
+    expect(ttyBlockReason({ didoxDocStatus: 'signed' }, now)).toContain('eskirgan')
+  })
+  it('Отменен / Недействителен / Возвращен — bekor', () => {
+    for (const s of ['Отменен', 'Отменён', 'Недействителен', 'Возвращен', 'Qaytarilgan', 'Қайтарилган']) expect(docStatus(s)).toBe('cancelled')
+  })
+  it('tanilmagan holat tashlab yuborilmaydi', () => {
+    const r = parseInvoiceList([['Номер', 'Дата', 'ИНН покупателя', 'Статус'], ['1', '2026-12-10', '200000002', 'Qandaydir']], CO)!
+    expect(r[0].status).toBe('unknown')
+  })
+  const row = (o: Partial<ListRow>): ListRow => ({ number: '1', date: '2026-12-20', buyerTin: '2', status: 'signed', statusText: 'x', ...o })
+  const inv = { id: 'a', invoiceNumber: '1', invoiceDate: '2026-12-20', buyerTin: '2' }
+  it('ziddiyatli qatorlar — unknown; boshqa sanadagi bir xil raqam mos emas', () => {
+    expect(resolveStatuses([row({}), row({ status: 'cancelled' })], [inv]).statuses[0].status).toBe('unknown')
+    expect(resolveStatuses([row({ status: 'cancelled' })], [inv]).statuses[0].status).toBe('cancelled')
+    expect(resolveStatuses([row({ date: '2025-12-20' })], [inv])).toEqual({ statuses: [], unmatched: 1 })
+  })
+  it('eski ro\'yxat holatni yangilamaydi', () => {
+    expect(listAsOf([row({ date: '2026-12-22' })], now).getTime()).toBe(now)
+    expect(now - listAsOf([row({ date: '2026-10-28' })], now).getTime()).toBeGreaterThan(24 * 3600_000)
   })
 })

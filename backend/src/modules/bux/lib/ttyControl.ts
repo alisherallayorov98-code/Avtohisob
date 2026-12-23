@@ -25,6 +25,46 @@ export function ttyGroup(s: TtyState): TtyGroup {
   return s === 'sent' ? 'sent' : s === 'waiting' ? 'waiting' : 'problem'
 }
 
+export interface TripCheck extends TtyLike { didoxMismatch?: string | null; didoxQtyAt?: Date | string | null; fileLayout?: number | null }
+
+/**
+ * Yuborilgan-yuborilmaganidan qat'i nazar e'tibor talab qiladigan kamchiliklar:
+ * faktura rad/bekor qilingan, Didox'dagi miqdor boshqa, eski tuzilishdagi ko'p tovarli fayl (Didox alohida TTY'larga bo'lgan).
+ */
+export function tripIssues(t: TripCheck, inv?: { didoxDocStatus?: string | null; itemRows?: number } | null): string[] {
+  const out: string[] = []
+  if (inv?.didoxDocStatus === 'cancelled' || inv?.didoxDocStatus === 'rejected') {
+    out.push(`Faktura Didox'da ${inv.didoxDocStatus === 'cancelled' ? 'bekor qilingan' : 'rad etilgan'}, unga TTY yozilgan — Didox'da TTY'ni tekshirib, bekor qiling`)
+  }
+  if (t.didoxMismatch) out.push(t.didoxMismatch)
+  else if ((t.fileLayout ?? 1) < 2 && (inv?.itemRows || 1) > 1 && !t.didoxQtyAt) {
+    out.push(`${inv!.itemRows} xil tovarli, eski fayl: Didox uni ${inv!.itemRows} ta alohida TTY qilib bo'lgan bo'lishi mumkin — Didox'da shu raqamni qidirib, miqdorini tekshiring`)
+  }
+  return out
+}
+
+/** Reys guruhi: kamchiligi bo'lsa — yuborilgan bo'lsa ham "Muammoli" */
+export function tripGroup(t: TripCheck, inv?: Parameters<typeof tripIssues>[1]): TtyGroup {
+  return tripIssues(t, inv).length ? 'problem' : ttyGroup(ttyState(t))
+}
+
+const q3 = (n: number) => Math.round(n * 1000) / 1000
+
+/**
+ * Didox arxividagi shu TTY hujjatlari ↔ reys: hujjatlar soni, miqdor, tovar qatorlari. null — mos.
+ * docs — raqam+sana+xaridor bo'yicha mos kelganlar (localId bo'yicha takrorsiz).
+ */
+export function waybillMismatch(quantity: number, itemRows: number, docs: { localId: string; products: { amount: number }[] }[]): string | null {
+  const seen = new Set<string>()
+  const uniq = docs.filter(d => { if (!d.localId) return true; if (seen.has(d.localId)) return false; seen.add(d.localId); return true })
+  if (!uniq.length) return null
+  const sums = uniq.map(d => q3(d.products.reduce((s, p) => s + p.amount, 0)))
+  if (uniq.length > 1) return `Didox'da shu raqamli ${uniq.length} ta TTY bor (${sums.join(' + ')}), saytda bitta — ${q3(quantity)}`
+  if (Math.abs(sums[0] - quantity) > 0.0015) return `Didox'da miqdor boshqa: ${sums[0]}, saytda ${q3(quantity)}`
+  if (uniq[0].products.length < itemRows) return `Didox'da ${uniq[0].products.length} ta tovar qatori, saytda ${itemRows} ta`
+  return null
+}
+
 /** Oxirgi yuborishdan (fayl yoki qayta yuborish) beri necha kun o'tdi — UZT kun bo'yicha */
 export function waitingDays(t: TtyLike, today: string): number {
   const base = t.retriedAt || t.createdAt

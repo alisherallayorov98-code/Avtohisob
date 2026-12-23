@@ -27,7 +27,7 @@ export interface InvoiceTtyResult {
   period: { from: string; to: string } | null
   counts: { full: number; partial: number; none: number }
   none: InvRow[]; partial: InvRow[]; orphans: { no: string; date: string; buyerTin: string; plate: string; qty: number }[]
-  docStatus?: { rows: number; matched: number; unknown: number; byStatus: Record<string, number>; voidedWithTty: number
+  docStatus?: { stale?: boolean; rows: number; matched: number; unknown: number; byStatus: Record<string, number>; voidedWithTty: number
     voided: { id: string; invoiceNumber: string; invoiceDate: string; buyerName: string; quantity: number; status: string; hasSiteTty: boolean }[] } | null
 }
 
@@ -229,7 +229,7 @@ function InvoiceSummary({ r }: { r: InvoiceTtyResult }) {
   )
 }
 
-const DOC_LABEL: Record<string, string> = { signed: 'imzolangan', pending: 'imzo kutilmoqda', draft: 'qoralama', rejected: 'rad etilgan', cancelled: 'bekor qilingan' }
+const DOC_LABEL: Record<string, string> = { signed: 'imzolangan', pending: 'imzo kutilmoqda', draft: 'qoralama', rejected: 'rad etilgan', cancelled: 'bekor qilingan', unknown: "holati noma'lum" }
 
 /** Didox fakturalar ro'yxati: rad etilgan / bekor qilingan fakturalar (TTY talab qilinmaydi) */
 function DocStatusBlock({ d }: { d: NonNullable<InvoiceTtyResult['docStatus']> }) {
@@ -240,6 +240,9 @@ function DocStatusBlock({ d }: { d: NonNullable<InvoiceTtyResult['docStatus']> }
         Fakturalar ro'yxati: <b>{d.rows}</b> ta — {Object.entries(d.byStatus).map(([k, n]) => `${n} ${DOC_LABEL[k] || k}`).join(', ')}.
         {' '}Saytdagi {d.matched} ta fakturaga holat yozildi{d.unknown ? `, ${d.unknown} tasi saytda yo'q (arxivni ham yuklang)` : ''}.
       </p>
+      {d.stale && <p className="text-rose-700 font-medium">Bu ro'yxat eski (eng yangi fakturasi bir necha kun oldingi) — TTY yozish uchun Didox'dan bugungi ro'yxatni yuklang.</p>}
+      {!voidCount && <p className="text-amber-800">Ro'yxatda rad etilgan yoki bekor qilingan faktura yo'q. Didox'da filtr qo'yilmaganini va bekor qilinganlar ham ro'yxatga kirganini tekshiring.</p>}
+      {(d.byStatus.unknown || 0) > 0 && <p className="text-rose-700">{d.byStatus.unknown} ta fakturaning holati tushunarsiz — ularga TTY yozilmaydi.</p>}
       {voidCount > 0 && <p className="text-slate-600"><b>{voidCount}</b> ta rad etilgan / bekor qilingan faktura “TTY yozilmagan” va “Kutilmoqda” ro'yxatlaridan chiqarildi.</p>}
       {d.voidedWithTty > 0 && (
         <div className="rounded-lg bg-rose-50 ring-1 ring-rose-200 px-3 py-2 text-rose-800">

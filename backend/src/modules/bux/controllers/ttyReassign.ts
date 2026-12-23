@@ -7,6 +7,7 @@ import { prisma } from '../../../lib/prisma'
 import { BuxRequest } from '../middleware/buxAuth'
 import { BuxError, handleBuxError, num } from '../lib/buxCommon'
 import { ttyState } from '../lib/ttyControl'
+import { ttyBlockReason } from '../lib/invoiceStatus'
 import { reassignCheck, RVehicle, RTrip } from '../lib/reassign'
 
 const rv = (v: any): RVehicle => ({
@@ -59,6 +60,9 @@ export async function reassignTty(req: BuxRequest, res: Response, next: NextFunc
     const on = await tripsOnDays(orgId, [v.id], days, ids)
     const check = reassignCheck(rv(v), trips, on.get(v.id) || {})
     if (check.blockers.length) { res.status(422).json({ success: false, error: "Mashinani almashtirib bo'lmaydi", errors: check.blockers }); return }
+    const invs = await (prisma as any).buxInvoice.findMany({ where: { orgId, id: { in: [...new Set(tripRows.map((t: any) => t.invoiceId))] as string[] } }, select: { invoiceNumber: true, didoxDocStatus: true, didoxDocStatusText: true, didoxDocStatusAt: true } })
+    const bad = invs.map((i: any) => [i, ttyBlockReason(i)]).filter((x: any) => x[1]).map(([i, why]: any) => `Faktura № ${i.invoiceNumber}: ${why}`)
+    if (bad.length) { res.status(422).json({ success: false, error: bad.slice(0, 5).join('; '), errors: bad }); return }
     if (check.warnings.length && !req.body?.confirm) {
       res.status(409).json({ success: false, code: 'REASSIGN_WARN', error: 'Tekshiring — tasdiqlasangiz almashtiriladi', details: check.warnings }); return
     }

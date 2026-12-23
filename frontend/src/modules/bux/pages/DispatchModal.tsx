@@ -24,6 +24,7 @@ interface Plan {
   addresses: Record<string, Address[]>
   suggested: Record<string, { address: Address; source: 'saved' | 'soliq' | 'invoice' | 'none'; exact: boolean }>
   soliqEnabled: boolean
+  statusErrors?: string[]
 }
 
 const SOURCE_BADGE: Record<string, { label: string; cls: string }> = {
@@ -69,6 +70,7 @@ export default function DispatchModal({ invoiceIds, onClose }: { invoiceIds: str
       const res = await buxApi.post('/ettn/plan', { invoiceIds, dates: nextDates, packaging })
       const p: Plan = res.data.data
       setPlan(p)
+      setErrors(p.statusErrors || [])
       setRows(p.allocations.map(a => ({ key: newKey(), invoiceId: a.invoiceId, vehicleId: a.vehicleId, quantity: String(a.quantity), packaging: a.packaging })))
       setAddr(prev => {
         const next = { ...prev }

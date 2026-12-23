@@ -7,12 +7,12 @@ import { BuxRequest } from '../middleware/buxAuth'
 import { BuxError, handleBuxError, num, uzToday, DAY_RE } from '../lib/buxCommon'
 import { bulkAutoDispatch, isAvailable } from '../lib/splitter'
 import { validateAllocations, EttnAllocation, isoDate } from '../lib/ettnRows'
-import { buildDidoxRows, validateDidox, didoxWarnings, DidoxSettings } from '../lib/didoxRows'
+import { buildDidoxRows, validateDidox, didoxWarnings, DidoxSettings, FILE_LAYOUT, colIndex } from '../lib/didoxRows'
 import { preflightFor } from './ttyAnalysis'
 import { ACTIVE_DOC } from './invoiceTty'
-import { NO_TTY_STATUSES, DOC_STATUS_LABEL } from '../lib/invoiceStatus'
-import { writeDidoxWorkbook, batchTripWhere } from './didoxCheck'
-import { ttyState, ttyGroup, waitingDays } from '../lib/ttyControl'
+import { ttyBlockReason } from '../lib/invoiceStatus'
+import { writeDidoxWorkbook, storedRows, batchTripWhere } from './didoxCheck'
+import { ttyState, tripGroup, waitingDays } from '../lib/ttyControl'
 import { planTtnDate, checkTtnDate, DEFAULT_BACKDATE_DAYS } from '../lib/ttnDate'
 import { buildReport, PACKAGING_LABEL } from '../lib/ttnReport'
 import { Packaging } from '../lib/cargoType'
@@ -26,6 +26,7 @@ import { resolveStreetHouse } from '../lib/streetHouse'
 import { addressStatus, isValidSoato } from '../lib/customerProfile'
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000
+const statusErrors = (invoices: any[]) => invoices.map(i => [i, ttyBlockReason(i)]).filter(x => x[1]).map(([i, why]) => `Faktura № ${i.invoiceNumber}: ${why}`)
 const pkgOf = (v: unknown): Packaging => (v === 'bag' || v === 'bulk' ? v : 'any')
 
 /**
@@ -149,6 +150,7 @@ export async function planEttn(req: BuxRequest, res: Response, next: NextFunctio
       data: {
         today,
         backdateDays,
+        statusErrors: statusErrors(invoices),
         ttnDates,
         tripsOn,
         invoices: invoices.map((inv: any, i: number) => ({ ...serializeInvoice(inv), effectivePackaging: dispatchInput[i].packaging ?? null })),
@@ -180,6 +182,9 @@ export async function generateEttn(req: BuxRequest, res: Response, next: NextFun
     const today = uzToday()
     const ids = [...new Set(raw.map(a => String(a.invoiceId)))]
     const invoices = await loadInvoices(orgId, ids)
+    // Birinchi qoida: Didox holati tasdiqlanmagan / rad / bekor fakturaga TTY yozilmaydi (tasdiq bilan ham o'tmaydi)
+    const blocked = statusErrors(invoices)
+    if (blocked.length) { res.status(422).json({ success: false, error: "Bu fakturalarga TTY yozib bo'lmaydi", errors: blocked }); return }
     const invMap = new Map(invoices.map((i: any) => [i.id, i]))
     const settings = await loadSettings(orgId)
     const backdateDays = backdateOf(settings)
@@ -242,11 +247,6 @@ export async function generateEttn(req: BuxRequest, res: Response, next: NextFun
     if (sentOld.length) {
       res.status(409).json({ success: false, error: `Bu fakturalarning TTY'lari Didox'da yuborilgan (${sentOld.slice(0, 10).map((t: any) => t.ttnNumber).join(', ')}${sentOld.length > 10 ? '…' : ''}) — qayta yozib bo'lmaydi. Muammoli TTY'larni "TTY nazorati"da qayta yuboring` }); return
     }
-    // Didox'da rad etilgan / bekor qilingan fakturaga TTY yozilmaydi
-    const voided = invoices.filter((i: any) => NO_TTY_STATUSES.includes(i.didoxDocStatus))
-    if (voided.length) {
-      res.status(409).json({ success: false, error: `Didox'da ${voided.map((i: any) => `№ ${i.invoiceNumber} — ${(DOC_STATUS_LABEL as any)[i.didoxDocStatus].toLowerCase()}`).join('; ')}. Bunday fakturaga TTY yozilmaydi — tanlovdan olib tashlang` }); return
-    }
     // Didox'ning o'zida yaratilgan TTY'lar (saytdagi reyslar emas): to'liq bo'lsa — qayta yozilmaydi, qisman — tasdiq bilan
     const ownNums = new Set(((await (prisma as any).buxTrip.findMany({ where: { orgId, invoiceId: { in: ids } }, select: { ttnNumber: true } })) as any[]).map(t => String(t.ttnNumber)))
     const didoxOnly = (i: any) => (Array.isArray(i.ttyNumbers) ? i.ttyNumbers as string[] : []).filter(n => !ownNums.has(String(n)))
@@ -293,7 +293,7 @@ export async function generateEttn(req: BuxRequest, res: Response, next: NextFun
           return {
             orgId, batchId: b.id, date: ttnDates[inv.id].date, lateDays: ttnDates[inv.id].lateDays, invoiceId: inv.id, invoiceNumber: inv.invoiceNumber, ttnNumber: built.ttnNumbers[i],
             buyerTin: inv.buyerTin, buyerName: inv.buyerName, packaging: a.packaging, vehicleId: v.id, plateNumber: v.plateNumber,
-            quantity: a.quantity, createdByName: userName,
+            quantity: a.quantity, createdByName: userName, fileLayout: FILE_LAYOUT,
             // Tushirish manzili — qayta yuborish faylini hozirgi ma'lumot bilan qurish uchun
             addrOblast: a.address.oblastCode, addrRayon: a.address.rayonCode, addrStreet: a.address.street || null,
             addrHouse: a.address.house || null, addrText: a.address.addressText || null,
@@ -336,7 +336,7 @@ export async function listBatches(req: BuxRequest, res: Response, next: NextFunc
     const ids = rows.map((r: any) => r.id)
     const tripRows = ids.length ? await (prisma as any).buxTrip.findMany({
       where: { orgId: req.buxUser!.orgId, OR: [{ batchId: { in: ids } }, { retryBatchId: { in: ids } }] },
-      select: { batchId: true, retryBatchId: true, didoxStatus: true, didoxLookedAt: true },
+      select: { batchId: true, retryBatchId: true, didoxStatus: true, didoxLookedAt: true, didoxMismatch: true },
     }) : []
     const didox = new Map<string, { sent: number; checked: boolean; problem: number }>()
     const add = (id: string, t: any) => {
@@ -344,7 +344,7 @@ export async function listBatches(req: BuxRequest, res: Response, next: NextFunc
       if (t.didoxStatus || t.didoxLookedAt) d.checked = true
       const st = ttyState(t)
       if (st === 'sent') d.sent++
-      if (ttyGroup(st) === 'problem') d.problem++
+      if (tripGroup(t) === 'problem') d.problem++
       didox.set(id, d)
     }
     for (const t of tripRows) { add(t.batchId, t); if (t.retryBatchId) add(t.retryBatchId, t) }
@@ -370,7 +370,12 @@ export async function downloadBatch(req: BuxRequest, res: Response, next: NextFu
     const b = await (prisma as any).buxEttnBatch.findFirst({ where: { id: req.params.id, orgId: req.buxUser!.orgId } })
     if (!b) throw new BuxError('Fayl topilmadi', 404)
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-    res.setHeader('Content-Disposition', `attachment; filename="${b.fileName}"`)
+    // Eski tuzilishdagi ko'p tovarli fayl (Didox uni alohida TTY'larga bo'ladi) — arxiv uchun beriladi, nomi ogohlantiradi
+    const broken = (await storedRows(Buffer.from(b.file))).some(r => Number(r[colIndex('AX')]) > 1 && String(r[colIndex('A')] ?? '') !== '')
+    const name = `${broken ? 'XATO_Didoxga_yuklamang_' : ''}${b.fileName}`
+    res.setHeader('X-File-Name', encodeURIComponent(name))
+    res.setHeader('Access-Control-Expose-Headers', 'X-File-Name, Content-Disposition')
+    res.setHeader('Content-Disposition', `attachment; filename="${name}"`)
     res.send(Buffer.from(b.file))
   } catch (err) { if (!handleBuxError(err, res)) next(err) }
 }
@@ -483,12 +488,12 @@ export async function getDashboard(req: BuxRequest, res: Response, next: NextFun
     ])
     // TTY nazorati: Didox'dan o'tmagan / uzoq tasdiqlanmagan TTY'lar
     const openTrips = await (prisma as any).buxTrip.findMany({
-      where: { orgId, OR: [{ didoxStatus: null }, { didoxStatus: { not: 'sent' } }] },
-      select: { didoxStatus: true, didoxLookedAt: true, createdAt: true, retriedAt: true },
+      where: { orgId, OR: [{ didoxStatus: null }, { didoxStatus: { not: 'sent' } }, { didoxMismatch: { not: null } }] },
+      select: { didoxMismatch: true, didoxStatus: true, didoxLookedAt: true, createdAt: true, retriedAt: true },
     })
     const tty = { problem: 0, waiting: 0, waitingOld: 0 }
     for (const t of openTrips) {
-      const g = ttyGroup(ttyState(t))
+      const g = tripGroup(t)
       if (g === 'problem') tty.problem++
       else if (g === 'waiting') { tty.waiting++; if (waitingDays(t, today) >= 3) tty.waitingOld++ }
     }

@@ -13,7 +13,7 @@ import { parseWaybill, facturaWaybillIds, matchInvoiceTty, MWaybill, MInvoice, T
 import { upsertCustomer } from './customers'
 import { loadSettings, ensureUnitCodes } from './settings'
 import { sheetRows } from './didoxCheck'
-import { parseInvoiceList, matchListRow, ListRow, NO_TTY_STATUSES, DocStatus } from '../lib/invoiceStatus'
+import { parseInvoiceList, resolveStatuses, listAsOf, ListRow, NO_TTY_STATUSES, STATUS_FRESH_HOURS, DocStatus } from '../lib/invoiceStatus'
 
 /** Rad etilgan / bekor qilingan fakturalar TTY talab qilmaydi */
 export const ACTIVE_DOC = { OR: [{ didoxDocStatus: null }, { didoxDocStatus: { notIn: NO_TTY_STATUSES } }] }
@@ -184,25 +184,29 @@ async function applyDocStatuses(orgId: string, list: ListRow[]) {
   const numbers = [...new Set(list.map(r => r.number.trim()))]
   const invs = await (prisma as any).buxInvoice.findMany({
     where: { orgId, invoiceNumber: { in: numbers } },
-    select: { id: true, invoiceNumber: true, invoiceDate: true, buyerTin: true, buyerName: true, quantity: true, didoxDocStatus: true },
+    select: { id: true, invoiceNumber: true, invoiceDate: true, buyerTin: true, buyerName: true, quantity: true, didoxDocStatus: true, didoxDocStatusAt: true },
   })
-  const now = new Date()
+  const asOf = listAsOf(list)
   const byStatus: Record<string, number> = {}
-  const changed: { id: string; status: DocStatus; text: string }[] = []
-  let unknown = 0
   const hit = new Map<string, any>()
   for (const r of list) {
     byStatus[r.status] = (byStatus[r.status] || 0) + 1
-    const inv = matchListRow(r, invs as any[])
-    if (!inv) { unknown++; continue }
-    hit.set(inv.id, { ...inv, status: r.status })
-    changed.push({ id: inv.id, status: r.status, text: r.statusText })
   }
-  await prisma.$transaction(changed.map(c => (prisma as any).buxInvoice.update({ where: { id: c.id }, data: { didoxDocStatus: c.status, didoxDocStatusText: c.text, didoxDocStatusAt: now } })))
+  const { statuses, unmatched: unknown } = resolveStatuses(list, invs as any[])
+  const invBy = new Map<string, any>(invs.map((i: any) => [i.id, i]))
+  // Eski ro'yxat yangiroq holatni bosmaydi (bekor/rad — istisno: u har doim yoziladi)
+  const changed = statuses.filter(c => { const at = invBy.get(c.id).didoxDocStatusAt; return NO_TTY_STATUSES.includes(c.status) || !at || new Date(at) <= asOf })
+  const groups = new Map<string, { status: DocStatus; text: string; ids: string[] }>()
+  for (const c of changed) {
+    hit.set(c.id, { ...invBy.get(c.id), status: c.status })
+    const k = `${c.status}|${c.text}`
+    const g = groups.get(k); if (g) g.ids.push(c.id); else groups.set(k, { status: c.status, text: c.text, ids: [c.id] })
+  }
+  await prisma.$transaction([...groups.values()].map(g => (prisma as any).buxInvoice.updateMany({ where: { orgId, id: { in: g.ids } }, data: { didoxDocStatus: g.status, didoxDocStatusText: g.text, didoxDocStatusAt: asOf } })))
   const voidIds = [...hit.values()].filter(v => NO_TTY_STATUSES.includes(v.status)).map(v => v.id)
   const tripInv = new Set<string>((voidIds.length ? await (prisma as any).buxTrip.findMany({ where: { orgId, invoiceId: { in: voidIds } }, select: { invoiceId: true }, distinct: ['invoiceId'] }) : []).map((t: any) => t.invoiceId))
   const voided = voidIds.map(id => { const v = hit.get(id); return { id, invoiceNumber: v.invoiceNumber, invoiceDate: v.invoiceDate, buyerName: v.buyerName, quantity: num(v.quantity), status: v.status as DocStatus, hasSiteTty: tripInv.has(id) } })
-  return { rows: list.length, matched: changed.length, unknown, byStatus, voided: voided.slice(0, 300), voidedWithTty: voided.filter(v => v.hasSiteTty).length }
+  return { stale: Date.now() - asOf.getTime() > STATUS_FRESH_HOURS * 3600_000, rows: list.length, matched: changed.length, unknown, byStatus, voided: voided.slice(0, 300), voidedWithTty: voided.filter(v => v.hasSiteTty).length }
 }
 
 /** Fakturalar ro'yxati uchun TTY qamrovi filtri: none — TTY yozilmagan (saytda ham yozilmagan), partial — qisman */

@@ -3,7 +3,7 @@
 import { Response, NextFunction } from 'express'
 import JSZip from 'jszip'
 import { prisma } from '../../../lib/prisma'
-import { ttyState, ttyGroup } from '../lib/ttyControl'
+import { tripGroup } from '../lib/ttyControl'
 import { BuxRequest } from '../middleware/buxAuth'
 import { BuxError, handleBuxError, num, digitsOnly, DAY_RE, uzToday } from '../lib/buxCommon'
 import { parseInvoiceText } from '../lib/invoiceText'
@@ -12,7 +12,7 @@ import { packagingGroups } from '../lib/cargoType'
 import { upsertCustomer } from './customers'
 import { ensureUnitCodes } from './settings'
 import { ttyWhere, ACTIVE_DOC } from './invoiceTty'
-import { NO_TTY_STATUSES } from '../lib/invoiceStatus'
+import { NO_TTY_STATUSES, ttyBlockReason } from '../lib/invoiceStatus'
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { PDFParse } = require('pdf-parse')
@@ -22,6 +22,7 @@ const MAX_PDFS = 300
 export function serializeInvoice(inv: any, trips?: number) {
   const out: any = { ...inv, quantity: num(inv.quantity), totalSum: num(inv.totalSum), ttyQty: inv.ttyQty == null ? null : num(inv.ttyQty) }
   out.groups = packagingGroups({ packaging: inv.packaging, items: inv.items || [], quantity: num(inv.quantity) })
+  out.ttyBlock = ttyBlockReason(inv)
   if (trips !== undefined) out.tripCount = trips
   return out
 }
@@ -71,9 +72,9 @@ async function invoiceWhere(orgId: string, query: any): Promise<any> {
     if (DAY_RE.test(from) || DAY_RE.test(to)) where.invoiceDate = { ...(DAY_RE.test(from) ? { gte: from } : {}), ...(DAY_RE.test(to) ? { lte: to } : {}) }
     // Didox holati bo'yicha filtr (yozilgan fakturalar TTY'lari orqali)
     if (didox === 'problem' || didox === 'waiting' || didox === 'sent') {
-      const tw = await (prisma as any).buxTrip.findMany({ where: { orgId }, select: { invoiceId: true, didoxStatus: true, didoxLookedAt: true } })
+      const tw = await (prisma as any).buxTrip.findMany({ where: { orgId }, select: { invoiceId: true, didoxStatus: true, didoxLookedAt: true, didoxMismatch: true } })
       const per = new Map<string, string[]>()
-      for (const t of tw) { const g = ttyGroup(ttyState(t)); per.set(t.invoiceId, [...(per.get(t.invoiceId) || []), g]) }
+      for (const t of tw) { const g = tripGroup(t); per.set(t.invoiceId, [...(per.get(t.invoiceId) || []), g]) }
       where.id = { in: [...per.entries()].filter(([, gs]) => invoiceDidox(gs) === didox).map(([id]) => id) }
     }
     if (q) where.OR = [
@@ -100,12 +101,12 @@ export async function listInvoices(req: BuxRequest, res: Response, next: NextFun
     ])
     const voidCount = await (prisma as any).buxInvoice.count({ where: { orgId, didoxDocStatus: { in: NO_TTY_STATUSES } } })
     const ids = rows.map((r: any) => r.id)
-    const tripRows = ids.length ? await (prisma as any).buxTrip.findMany({ where: { orgId, invoiceId: { in: ids } }, select: { invoiceId: true, didoxStatus: true, didoxLookedAt: true } }) : []
+    const tripRows = ids.length ? await (prisma as any).buxTrip.findMany({ where: { orgId, invoiceId: { in: ids } }, select: { invoiceId: true, didoxStatus: true, didoxLookedAt: true, didoxMismatch: true } }) : []
     const tripMap = new Map<string, number>()
     const groupMap = new Map<string, string[]>()
     for (const t of tripRows) {
       tripMap.set(t.invoiceId, (tripMap.get(t.invoiceId) || 0) + 1)
-      groupMap.set(t.invoiceId, [...(groupMap.get(t.invoiceId) || []), ttyGroup(ttyState(t))])
+      groupMap.set(t.invoiceId, [...(groupMap.get(t.invoiceId) || []), tripGroup(t)])
     }
     const summary = { pending: 0, written: 0, pendingTons: 0, writtenTons: 0, void: voidCount }
     for (const c of counts) {
@@ -275,6 +276,8 @@ export async function updateInvoice(req: BuxRequest, res: Response, next: NextFu
     const ex = await (prisma as any).buxInvoice.findFirst({ where: { id: req.params.id, orgId } })
     if (!ex) throw new BuxError('Faktura topilmadi', 404)
     const data = manualData({ ...ex, quantity: num(ex.quantity), ...(req.body || {}) })
+    // Raqam/sana/xaridor o'zgarsa — bu boshqa hujjat, eski Didox holati unga tegishli emas
+    if (data.invoiceNumber !== ex.invoiceNumber || data.invoiceDate !== ex.invoiceDate || data.buyerTin !== ex.buyerTin) Object.assign(data, { didoxDocStatus: null, didoxDocStatusText: null, didoxDocStatusAt: null })
     const inv = await (prisma as any).buxInvoice.update({ where: { id: ex.id }, data })
     res.json({ success: true, data: serializeInvoice(inv) })
   } catch (err) { if (!handleBuxError(err, res)) next(err) }

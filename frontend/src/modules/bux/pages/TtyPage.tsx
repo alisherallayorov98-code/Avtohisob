@@ -18,7 +18,7 @@ interface Tty {
   id: string; ttnNumber: string; invoiceId: string; invoiceNumber: string; date: string; buyerName: string; buyerTin: string
   plateNumber: string; vehicleId: string | null; quantity: number; state: State; days: number; attempts: number
   batch: { id: string; fileName: string; kind: string } | null; retryBatch: { id: string; fileName: string } | null; retriedAt: string | null
-  didoxSource: string | null; didoxNote: string | null; markedBy: string | null; markedAt: string | null; reasons?: Reason[]
+  didoxSource: string | null; didoxNote: string | null; markedBy: string | null; markedAt: string | null; reasons?: Reason[]; issues?: string[]
   didoxError?: string | null; didoxErrorBy?: string | null; reassignedFrom?: string | null; reassignedBy?: string | null
 }
 interface Hint extends Reason { code: string; weight: number }
@@ -57,6 +57,7 @@ export default function TtyPage() {
   const [check, setCheck] = useState(false)
   const [retry, setRetry] = useState<string[] | null>(null)
   const [mark, setMark] = useState<string[] | null>(null)
+  const [voidIds, setVoidIds] = useState<string[] | null>(null)
   const [cancel, setCancel] = useState<string[] | null>(null)
   const [errFor, setErrFor] = useState<string[] | null>(null)
   const [reassign, setReassign] = useState<string[] | null>(null)
@@ -107,7 +108,7 @@ export default function TtyPage() {
 
       {/* Holat kartalari — bosilsa shu bo'lim */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
-        <GroupCard active={group === 'problem'} onClick={() => setGroup('problem')} tone="rose" icon={<AlertTriangle className="w-4 h-4" />} label="Muammoli" value={c?.problem} hint="o'tmagan · rad · qoralama" />
+        <GroupCard active={group === 'problem'} onClick={() => setGroup('problem')} tone="rose" icon={<AlertTriangle className="w-4 h-4" />} label="Muammoli" value={c?.problem} hint="o'tmagan · rad · miqdori boshqa" />
         <GroupCard active={group === 'waiting'} onClick={() => setGroup('waiting')} tone="sky" icon={<Clock className="w-4 h-4" />} label="Tasdiq kutilmoqda" value={c?.waiting} hint={c?.waitingOld ? `${c.waitingOld} tasi 3 kundan ko'p` : "Didox arxivi bilan tekshiring"} />
         <GroupCard active={group === 'sent'} onClick={() => setGroup('sent')} tone="emerald" icon={<CheckCircle2 className="w-4 h-4" />} label="Yuborilgan" value={c?.sent} hint="Didox'da bor" />
         <GroupCard active={group === 'all'} onClick={() => setGroup('all')} tone="slate" icon={<ShieldCheck className="w-4 h-4" />} label="Hammasi" value={c?.all} hint="barcha TTY'lar" />
@@ -174,6 +175,7 @@ export default function TtyPage() {
                       </p>
                     </td>
                     <td className="max-w-[380px]" onClick={e => e.stopPropagation()}>
+                      {!!r.issues?.length && <ul className="space-y-1 mb-1">{r.issues.map(x => <li key={x} className="text-xs font-medium text-rose-800 bg-rose-50 ring-1 ring-rose-200 rounded-lg px-2 py-1 flex items-start gap-1.5"><AlertTriangle className="w-3 h-3 mt-0.5 shrink-0" />{x}</li>)}</ul>}
                       {r.didoxNote && <p className="text-xs text-slate-600">“{r.didoxNote}” — {r.markedBy}{r.markedAt ? `, ${fmtDateTime(r.markedAt)}` : ''}</p>}
                       {r.reasons && r.reasons.length > 0 && (
                         <ul className="space-y-1">
@@ -220,6 +222,8 @@ export default function TtyPage() {
             <div className="w-px h-6 bg-white/15" />
             {sel.some(r => r.state === 'sent' && r.didoxSource === 'manual') &&
               <Button size="sm" className="bg-white/10 text-white ring-white/15 hover:bg-white/20 shadow-none" icon={<Undo2 className="w-3.5 h-3.5" />} onClick={() => unmark(sel.map(r => r.id))}>Belgini olish</Button>}
+            {sel.some(r => r.state === 'sent' && r.issues?.length) && <Button size="sm" className="bg-white/10 text-white ring-white/15 hover:bg-white/20 shadow-none" icon={<CheckCheck className="w-3.5 h-3.5" />} onClick={() => setMark(sel.filter(r => r.state === 'sent').map(r => r.id))}>Tekshirildi — to'g'ri</Button>}
+            <Button size="sm" className="bg-white/10 text-rose-200 ring-white/15 hover:bg-rose-500/20 shadow-none" icon={<X className="w-3.5 h-3.5" />} onClick={() => setVoidIds(sel.map(r => r.id))}>Didox'da bekor qilindi</Button>
             {sel.some(r => r.state !== 'sent') && <>
               <Button size="sm" className="bg-white/10 text-rose-200 ring-white/15 hover:bg-rose-500/20 shadow-none" icon={<Trash2 className="w-3.5 h-3.5" />} onClick={() => setCancel(sel.map(r => r.id))}>Bekor qilish</Button>
               <Button size="sm" className="bg-white/10 text-white ring-white/15 hover:bg-white/20 shadow-none" icon={<Truck className="w-3.5 h-3.5" />} onClick={() => setReassign(sel.filter(r => r.state !== 'sent').map(r => r.id))}>Mashinani almashtirish</Button>
@@ -237,6 +241,7 @@ export default function TtyPage() {
         onDone={(ids, openRetry) => { setReassign(null); setSelected(new Set()); refresh(); if (openRetry) setRetry(ids) }} />}
       {errFor && <ErrorDialog ids={errFor} initial={rows.find(r => r.id === errFor[0])?.didoxError || ''} onClose={() => setErrFor(null)} onDone={() => { setErrFor(null); setSelected(new Set()); refresh() }} />}
       {mark && <MarkDialog ids={mark} onClose={() => setMark(null)} onDone={() => { setMark(null); setSelected(new Set()); refresh() }} />}
+      {voidIds && <MarkDialog cancelled ids={voidIds} onClose={() => setVoidIds(null)} onDone={() => { setVoidIds(null); setSelected(new Set()); refresh() }} />}
       <Confirm open={!!cancel} danger loading={busy} title="TTY'larni bekor qilish" confirmText="Bekor qilish" onClose={() => setCancel(null)} onConfirm={doCancel}
         text={<>Tanlangan <b>{cancel?.length}</b> ta TTY o'chiriladi va boshqa TTY'si qolmagan fakturalar <b>“Kutilmoqda”</b>ga qaytadi — boshqa mashina yoki manzil bilan qayta taqsimlashingiz mumkin. Didox'da yuborilgan TTY'lar tegilmaydi.</>} />
     </div>
@@ -265,7 +270,7 @@ export function RetryDialog({ ids, onClose, onDone }: { ids: string[]; onClose: 
     queryKey: ['bux', 'tty-retry-dry', ids, includeDraft],
     queryFn: async () => (await buxApi.post('/tty/retry', { ids, dryRun: true, includeDraft })).data.data,
   })
-  const hasDraft = data?.blocked.some(b => b.state === 'draft')
+  const hasDraft = data?.blocked.some(b => b.state === 'draft' || b.state === 'waiting')
 
   async function build() {
     setBusy(true)
@@ -304,7 +309,7 @@ export function RetryDialog({ ids, onClose, onDone }: { ids: string[]; onClose: 
           {hasDraft && (
             <label className="flex items-start gap-2 text-sm text-amber-800 bg-amber-50 ring-1 ring-amber-200 rounded-xl p-3">
               <input type="checkbox" className="mt-0.5 accent-amber-600" checked={includeDraft} onChange={e => setIncludeDraft(e.target.checked)} />
-              <span>Didox'da <b>qoralama</b> turgan TTY'larni ham faylga qo'shish (Didox'dagi qoralamani o'chirgan bo'lsangiz — aks holda ikki marta bo'ladi)</span>
+              <span><b>Qoralama</b> va <b>tasdiq kutilayotgan</b> TTY'larni ham qo'shish — Didox'da shu raqamli TTY yo'qligini o'zim tekshirdim (aks holda ikki marta bo'ladi)</span>
             </label>
           )}
           {data.blocked.length > 0 && (
@@ -334,18 +339,18 @@ export function RetryDialog({ ids, onClose, onDone }: { ids: string[]; onClose: 
   )
 }
 
-function MarkDialog({ ids, onClose, onDone }: { ids: string[]; onClose: () => void; onDone: () => void }) {
-  const [note, setNote] = useState("Didox'da qo'lda yuborildi")
+function MarkDialog({ ids, cancelled, onClose, onDone }: { ids: string[]; cancelled?: boolean; onClose: () => void; onDone: () => void }) {
+  const [note, setNote] = useState(cancelled ? "Didox'da bekor qilindi" : "Didox'da tekshirildi")
   const [busy, setBusy] = useState(false)
   async function save() {
     setBusy(true)
-    try { const r = await buxApi.post('/tty/mark', { ids, sent: true, note }); toast.success(r.data.message); onDone() }
+    try { const r = await buxApi.post('/tty/mark', { ids, sent: !cancelled, cancelled: !!cancelled, note }); toast.success(r.data.message); onDone() }
     catch (e) { toast.error(errMsg(e)) } finally { setBusy(false) }
   }
   return (
-    <Modal open onClose={onClose} size="sm" title="Yuborilgan deb belgilash" subtitle={`${ids.length} ta TTY`}
+    <Modal open onClose={onClose} size="sm" title={cancelled ? "Didox'da bekor qilindi" : "Tekshirildi: Didox'da to'g'ri turibdi"} subtitle={`${ids.length} ta TTY`}
       footer={<><Button variant="ghost" onClick={onClose}>Bekor</Button><Button variant="primary" loading={busy} disabled={note.trim().length < 3} onClick={save}>Belgilash</Button></>}>
-      <p className="text-sm text-slate-600 mb-3">TTY Didox'da borligini o'zingiz tekshirgan bo'lsangiz (masalan, Didox'ning o'zida qo'lda yuborgan bo'lsangiz). Izoh va kim belgilagani saqlanadi, belgini keyin olib tashlash mumkin.</p>
+      <p className="text-sm text-slate-600 mb-3">{cancelled ? "Bu tugma Didox'da hech narsani bekor qilmaydi. Avval Didox'ning o'zida shu raqamli HAMMA TTY'ni bekor qiling, keyin belgilang — shundan so'ng qayta yuborish yoki saytdan o'chirish mumkin bo'ladi." : "TTY Didox'da borligini, miqdori va tovar qatorlari to'g'riligini o'zingiz tekshirgan bo'lsangiz belgilang. Izoh va kim belgilagani saqlanadi, belgini keyin olib tashlash mumkin."}</p>
       <Textarea value={note} onChange={e => setNote(e.target.value)} rows={3} placeholder="Izoh" />
     </Modal>
   )
