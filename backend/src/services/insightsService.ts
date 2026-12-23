@@ -14,6 +14,8 @@ import { buildDossier } from '../lib/insights/dossier'
 import { THRESHOLD_META, DEFAULT_THRESHOLDS, mergeThresholds, diffFromDefaults } from '../lib/insights/thresholds'
 import { tierOf } from '../lib/insights/triage'
 import { applyAccuracy } from '../lib/insights/accuracy'
+import { answerRisk, RISK_EXAMPLES } from '../lib/insights/risk/askRisk'
+import { riskPayload, riskReport, sendPlan, dismissRisk, dailyRadar } from './insightRiskService'
 
 interface AuthUserLike { id: string; role: string; branchId?: string | null }
 
@@ -173,6 +175,8 @@ export async function getInsights(user: AuthUserLike, opts: { branchId?: string;
   const { robotStats } = await import('./insightRequestsService')
   const robot = await robotStats(scope.orgId).catch(() => null)
   const branchRows = await (prisma as any).branch.findMany({ where: { id: { in: scope.branchIds } }, select: { id: true, name: true } })
+  // Xavf radari — oldindan aytish (jurnal ham shu yerda yangilanadi). Yiqilsa ham savollar ko'rinaveradi
+  const risk = await riskPayload(scope, entry.snap, prioritized).catch(e => { console.error('[Radar] xato:', e?.message); return null })
   const examplePlate = entry.snap.vehicles.find(v => v.status === 'active')?.plate || '30 574 OBA'
 
   return {
@@ -189,11 +193,12 @@ export async function getInsights(user: AuthUserLike, opts: { branchId?: string;
     robot,
     trend,
     findings: prioritized,
+    risk,
     top,
     vehicles: scoreVehicles(prioritized),
     branches: branchRows,
     rules: RULES.map(r => ({ no: r.no, key: r.key, category: r.category, name: r.name })),
-    examples: EXAMPLES.map(e => ({ group: e.group, q: e.q.replace('{plate}', examplePlate) })),
+    examples: [...RISK_EXAMPLES.map(q => ({ group: 'Oldindan bilish', q })), ...EXAMPLES].map(e => ({ group: e.group, q: e.q.replace('{plate}', examplePlate) })),
   }
 }
 
@@ -203,7 +208,8 @@ export async function askInsights(user: AuthUserLike, body: any) {
   const scope = await resolveInsightScope(user, body?.branchId ? String(body.branchId) : undefined)
   const { entry, visible } = await visibleFindings(scope)
   const withPriority = visible.map(f => ({ ...f, priority: computePriority(f) }))
-  return answerQuestion(q, buildCtx(entry.snap), withPriority)
+  const { c, rep } = await riskReport(scope.orgId, entry.snap, withPriority)
+  return answerRisk(q, c, rep) ?? answerQuestion(q, c, withPriority)
 }
 
 export async function getVehicleDossier(user: AuthUserLike, vehicleId: string) {
@@ -213,7 +219,22 @@ export async function getVehicleDossier(user: AuthUserLike, vehicleId: string) {
   const { entry, visible } = await visibleFindings(scope)
   const d = buildDossier(buildCtx(entry.snap), vehicleId, visible.map(f => ({ ...f, priority: computePriority(f) })))
   if (!d) throw new AppError('Mashina topilmadi', 404)
-  return d
+  const plan = await riskReport(scope.orgId, entry.snap, visible).then(r => r.rep.plans.find(p => p.vehicleId === vehicleId) ?? null).catch(() => null)
+  return { ...d, plan }
+}
+
+// ─── Xavf radari amallari ────────────────────────────────────────────────────
+
+export async function sendRiskPlan(user: AuthUserLike, vehicleId: string) {
+  const scope = await resolveInsightScope(user)
+  const { entry, visible } = await visibleFindings(scope)
+  return sendPlan(user, scope, entry.snap, visible, vehicleId)
+}
+
+export async function hideRisk(user: AuthUserLike, body: any) {
+  const scope = await resolveInsightScope(user)
+  const { entry, visible } = await visibleFindings(scope)
+  return dismissRisk(user, scope, entry.snap, visible, body)
 }
 
 export async function dismissInsight(user: AuthUserLike, body: any) {
@@ -428,8 +449,9 @@ export async function snapshotAllOrgs(): Promise<void> {
       const count = await db.vehicle.count({ where: { branchId: { in: branchIds } } })
       if (!count) continue
       const scope: InsightScope = { orgId, branchIds, narrowed: false }
-      const { visible } = await visibleFindings(scope, true)
+      const { entry, visible } = await visibleFindings(scope, true)
       await saveSnapshot(orgId, visible)
+      await dailyRadar(scope, entry.snap, visible).catch(e => console.error(`[Radar] org=${orgId}:`, e?.message))
       const { autoSendRequests, pickSpotChecks } = await import('./insightRequestsService')
       const sent = await autoSendRequests(orgId, visible)
       const spot = await pickSpotChecks(orgId)

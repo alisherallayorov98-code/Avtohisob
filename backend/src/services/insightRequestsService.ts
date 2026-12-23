@@ -24,7 +24,7 @@ const fmtDay = (d: Date) => uzDay(d).split('-').reverse().join('.')
 const esc = (s: string) => s.replace(/[<>&]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[ch]!))
 
 /** Telegram xabari — bot o'chiq yoki foydalanuvchi bog'lanmagan bo'lsa jim */
-async function telegram(userIds: string[], text: string) {
+export async function telegram(userIds: string[], text: string) {
   if (!userIds.length) return
   try {
     const { sendToUser } = await import('./telegramBot')
@@ -32,7 +32,7 @@ async function telegram(userIds: string[], text: string) {
   } catch { /* bot yo'q — sayt ichidagi raqam baribir ko'rinadi */ }
 }
 
-async function branchResponsibles(branchId: string): Promise<string[]> {
+export async function branchResponsibles(branchId: string): Promise<string[]> {
   const users = await db().user.findMany({
     where: { branchId, isActive: true, role: { in: ['branch_manager', 'operator', 'manager'] } },
     select: { id: true },
@@ -40,7 +40,7 @@ async function branchResponsibles(branchId: string): Promise<string[]> {
   return users.map((u: any) => u.id)
 }
 
-async function orgAdmins(orgId: string): Promise<string[]> {
+export async function orgAdmins(orgId: string): Promise<string[]> {
   const branches = await db().branch.findMany({ where: { OR: [{ id: orgId }, { organizationId: orgId }] }, select: { id: true } })
   const users = await db().user.findMany({
     where: { isActive: true, role: 'admin', branchId: { in: branches.map((b: any) => b.id) } },

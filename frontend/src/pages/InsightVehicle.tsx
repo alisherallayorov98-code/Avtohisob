@@ -8,6 +8,7 @@ import { ArrowLeft, Wrench, Cpu, Droplets, ClipboardCheck, Fuel, CircleDot, Tren
 import api from '../lib/api'
 import { cn, formatDate } from '../lib/utils'
 import { FindingRow, DismissModal, formatUzs, type Finding } from '../components/insights/parts'
+import { PlanCard, HideRiskModal, type Risk, type VehiclePlan } from '../components/insights/RiskRadar'
 import { SendModal } from '../components/insights/RequestParts'
 
 interface Metric { label: string; value: number | null; unit: string; fleet: number | null; better: 'lower' | 'higher'; note?: string }
@@ -19,6 +20,7 @@ interface DossierData {
   services: Array<{ type: string; lastDate: string | null; lastKm: number | null; leftKm: number | null }>
   timeline: TimelineEvent[]
   findings: Finding[]
+  plan: VehiclePlan | null
 }
 
 const STATUS: Record<string, string> = { active: 'Faol', maintenance: "Ta'mirda", inactive: 'Nofaol' }
@@ -66,6 +68,7 @@ export default function InsightVehicle() {
   const qc = useQueryClient()
   const [kind, setKind] = useState<string>('')
   const [dismissing, setDismissing] = useState<Finding | null>(null)
+  const [hiding, setHiding] = useState<Risk | null>(null)
   const [sending, setSending] = useState<Finding[] | null>(null)
 
   const { data, isLoading, isError } = useQuery<DossierData>({
@@ -105,6 +108,14 @@ export default function InsightVehicle() {
           <Link to={`/vehicles/${v.id}`} className="text-sm text-blue-600 dark:text-blue-400 hover:underline">Mashina kartochkasi →</Link>
         </div>
       </div>
+
+      {data.plan && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-bold text-gray-900 dark:text-white">Oldinda nima kutmoqda</h2>
+          <PlanCard p={data.plan} showPlate={false} onHide={setHiding} onChanged={onChanged} />
+          <HideRiskModal risk={hiding} onClose={() => setHiding(null)} onDone={onChanged} />
+        </section>
+      )}
 
       {/* Avtopark bilan solishtirish */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">

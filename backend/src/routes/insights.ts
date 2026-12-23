@@ -4,6 +4,7 @@ import { authorize } from '../middleware/rbac'
 import {
   getInsightsHandler, dismissInsightHandler, listDismissalsHandler, restoreDismissalHandler, askHandler, dossierHandler,
   assigneesHandler, assignHandler, unassignHandler, getSettingsHandler, saveSettingsHandler, exportHandler, recordHandler, verdictHandler, listVerdictsHandler, deleteVerdictHandler,
+  riskSendHandler, riskDismissHandler,
 } from '../controllers/insights'
 
 // Tahlil (robot yordamchi) — FAQAT admin
@@ -15,6 +16,8 @@ router.get('/', getInsightsHandler)
 router.get('/export', exportHandler)
 router.post('/ask', askHandler)
 router.get('/vehicle/:id', dossierHandler)
+router.post('/risk/dismiss', riskDismissHandler)
+router.post('/risk/send/:vehicleId', riskSendHandler)
 router.get('/record/:kind/:id', recordHandler)
 router.post('/verdict', verdictHandler)
 router.get('/verdicts', listVerdictsHandler)

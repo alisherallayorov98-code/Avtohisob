@@ -3941,6 +3941,30 @@ model InsightAssignment {
   @@map("insight_assignments")
 }
 
+// Robot oldindan aytgan xavflar jurnali: aytgan sanasidan oldin hal bo'ldimi (prevented), kech (late),
+// voqea sodir bo'ldimi (happened). key — xavf sikli (masalan aynan shu moy muddati), qoidalar lib/insights/risk.
+model InsightForecast {
+  id          String    @id @default(uuid())
+  orgId       String
+  key         String
+  kind        String
+  vehicleId   String?
+  title       String
+  level       String
+  status      String    @default("open") // open | prevented | late | happened | cleared | dropped
+  firstSeenAt DateTime  @default(now())
+  firstDueAt  DateTime?
+  dueAt       DateTime?
+  closedAt    DateTime?
+  announcedAt DateTime?
+  sentAt      DateTime?
+  sentById    String?
+
+  @@unique([orgId, key])
+  @@index([orgId, status])
+  @@map("insight_forecasts")
+}
+
 // Tashkilot sozlagan chegaralar (faqat defaultdan farq qiladiganlari saqlanadi)
 model InsightSettings {
   orgId       String   @id

@@ -1,13 +1,13 @@
-// Tahlil — admin uchun robot yordamchi. qoidalar avtopark ma'lumotlarini doimiy
-// solishtiradi va har bir topilmani aniq savol + bitta tugma ko'rinishida beradi.
+// Tahlil — admin uchun robot yordamchi. Birinchi o'rinda OLDINDAGI xavflar (RiskRadar), keyin
+// o'tgan ishlar bo'yicha savollar: har topilma aniq savol + bitta tugma.
 // Ma'lumot kiritilsa savol o'zi yo'qoladi; "Normal holat" sababi bilan yashiradi.
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import {
   Bot, RefreshCw, Search, EyeOff, CheckCircle2, ChevronDown, ChevronRight, Sparkles, TrendingDown, TrendingUp,
-  Settings2, Target, FileSearch, Send, Inbox, Gavel,
+  Settings2, Target, FileSearch, Send, Inbox, Gavel, Radar, MoreHorizontal,
 } from 'lucide-react'
 import api from '../lib/api'
 import { cn, formatDateTime } from '../lib/utils'
@@ -17,6 +17,7 @@ import {
   FindingRow, DismissModal, DismissedModal, SettingsModal, TrendBars, CATEGORIES, SEVERITY, formatUzs,
   type Finding, type RuleMeta, type Category, type Severity,
 } from '../components/insights/parts'
+import RiskRadar, { briefing, JournalModal, TrackRecord, type RiskData } from '../components/insights/RiskRadar'
 import AskBox from '../components/insights/AskBox'
 import { SendModal, RequestsTab } from '../components/insights/RequestParts'
 import { VerdictJournalModal } from '../components/insights/VerdictParts'
@@ -35,6 +36,7 @@ interface InsightsData {
   robot: { autoSent: number; verified: number; suspicious: number; waiting: number; decisions: number } | null
   trend: { previousTotal: number | null; newCount: number; resolvedCount: number; series: Array<{ date: string; total: number; critical: number }> } | null
   findings: Finding[]
+  risk: RiskData | null
   top: string[]
   vehicles: VehicleScore[]
   branches: Array<{ id: string; name: string }>
@@ -48,7 +50,7 @@ const GROUP_PREVIEW = 5
 export default function Insights() {
   const [searchParams] = useSearchParams()
   const [branchId, setBranchId] = useState('')
-  const [tab, setTab] = useState<'today' | 'questions' | 'vehicles' | 'requests'>(searchParams.get('tab') === 'requests' ? 'requests' : 'today')
+  const [tab, setTab] = useState<'radar' | 'today' | 'questions' | 'vehicles' | 'requests'>(searchParams.get('tab') === 'requests' ? 'requests' : 'radar')
   const [category, setCategory] = useState<Category | ''>('')
   const [severity, setSeverity] = useState<Severity | ''>('')
   const [onlyNew, setOnlyNew] = useState(false)
@@ -61,6 +63,7 @@ export default function Insights() {
   const [showHidden, setShowHidden] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
   const [showJournal, setShowJournal] = useState(false)
+  const [showTrack, setShowTrack] = useState(false)
 
   // Faqat "Qayta tekshirish" yoki javob saqlangandagina server keshini chetlab o'tamiz
   const forceRef = useRef(false)
@@ -74,6 +77,10 @@ export default function Insights() {
     },
     staleTime: 60_000,
   })
+  // Filial tanlanganda server faqat o'shani qaytaradi — tanlash ro'yxati to'liq qolsin
+  const [allBranches, setAllBranches] = useState<InsightsData['branches']>([])
+  useEffect(() => { if (data && !branchId) setAllBranches(data.branches) }, [data, branchId])
+  const menuRef = useRef<HTMLDetailsElement>(null)
   const forceRefresh = () => { forceRef.current = true; refetch() }
   const [robotRunning, setRobotRunning] = useState(false)
   const runRobot = async () => {
@@ -147,42 +154,38 @@ export default function Insights() {
 
   return (
     <div className="space-y-5 max-w-6xl mx-auto">
-      {/* Sarlavha */}
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <div className="h-11 w-11 rounded-xl bg-blue-600 text-white flex items-center justify-center flex-shrink-0">
-            <Bot className="w-6 h-6" />
+      {/* Sarlavha: bugungi asosiy gap + robot natijasi */}
+      <header className="rounded-2xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 p-5 sm:p-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="inline-flex items-center gap-2 text-sm font-semibold text-blue-700 dark:text-blue-300"><Bot className="w-5 h-5" /> Robot yordamchi</h1>
+          <div className="flex items-center gap-2">
+            {(allBranches.length > 1 || (data?.branches.length || 0) > 1) && (
+              <select value={branchId} onChange={e => setBranchId(e.target.value)} aria-label="Filial"
+                className="max-w-[180px] rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-1.5 text-sm">
+                <option value="">Barcha filiallar</option>
+                {(allBranches.length ? allBranches : data!.branches).map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+              </select>
+            )}
+            <Button variant="outline" size="sm" className="dark:text-gray-200 dark:border-gray-600 dark:hover:bg-gray-700" loading={isFetching} icon={<RefreshCw className="w-4 h-4" />} onClick={forceRefresh}>Yangilash</Button>
+            <details ref={menuRef} className="relative">
+              <summary aria-label="Yana" className="list-none [&::-webkit-details-marker]:hidden cursor-pointer rounded-lg border border-gray-300 dark:border-gray-600 p-2 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"><MoreHorizontal className="w-4 h-4" /></summary>
+              <div className="absolute right-0 mt-1 z-20 w-56 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-lg p-1.5" onClick={() => { if (menuRef.current) menuRef.current.open = false }}>
+                <MenuBtn icon={<EyeOff className="w-4 h-4" />} onClick={() => setShowHidden(true)}>Yashirilganlar{data?.hiddenCount ? ` (${data.hiddenCount})` : ''}</MenuBtn>
+                <MenuBtn icon={<Gavel className="w-4 h-4" />} onClick={() => setShowJournal(true)}>Hukmlar jurnali</MenuBtn>
+                <MenuBtn icon={<Settings2 className="w-4 h-4" />} onClick={() => setShowSettings(true)}>Chegaralar</MenuBtn>
+              </div>
+            </details>
           </div>
-          <div>
-            <h1 className="text-xl font-bold text-gray-900 dark:text-white">Tahlil — robot yordamchi</h1>
-            <p className="text-sm text-gray-500 dark:text-gray-400">
-              Avtopark {data?.ruleCount ?? 122} ta qoida bo'yicha doimiy tekshiriladi. Javob bersangiz yoki ma'lumot kiritsangiz, savol o'zi yo'qoladi.
+        </div>
+        {data && (
+          <div className="grid lg:grid-cols-[1fr_auto] gap-6 items-start">
+            <p className="text-2xl sm:text-3xl font-bold leading-snug text-gray-900 dark:text-white max-w-2xl text-balance">
+              {data.risk ? briefing(data.risk) : "Oldindan hisoblash hozir ishlamadi. Savollar bo'limi ochiq."}
             </p>
+            {data.risk && <div className="lg:w-60"><TrackRecord d={data.risk} onOpen={() => setShowTrack(true)} /></div>}
           </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {(data?.branches.length || 0) > 1 && (
-            <select value={branchId} onChange={e => setBranchId(e.target.value)}
-              className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm">
-              <option value="">Barcha filiallar</option>
-              {data!.branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
-            </select>
-          )}
-          {!!data?.hiddenCount && (
-            <Button variant="outline" size="sm" icon={<EyeOff className="w-4 h-4" />} onClick={() => setShowHidden(true)}>
-              Yashirilgan ({data.hiddenCount})
-            </Button>
-          )}
-          <Button variant="outline" size="sm" icon={<Gavel className="w-4 h-4" />} onClick={() => setShowJournal(true)} title="Hukmlar jurnali va savol turlari aniqligi">
-            Hukmlar
-          </Button>
-          <ExcelExportButton endpoint="/insights/export" filename="tahlil.xlsx" params={{ branchId: branchId || undefined }} size="sm" />
-          <Button variant="outline" size="sm" icon={<Settings2 className="w-4 h-4" />} onClick={() => setShowSettings(true)} title="Chegaralar" />
-          <Button variant="outline" size="sm" loading={isFetching} icon={<RefreshCw className="w-4 h-4" />} onClick={forceRefresh}>
-            Qayta tekshirish
-          </Button>
-        </div>
-      </div>
+        )}
+      </header>
 
       {isLoading && (
         <div className="glass-card rounded-xl p-10 text-center text-gray-500">
@@ -202,54 +205,11 @@ export default function Insights() {
         <>
           <AskBox examples={data.examples} branchId={branchId} />
 
-          {/* Xulosa kartochkalari */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            {(['critical', 'warning', 'info'] as Severity[]).map(sv => (
-              <button key={sv} onClick={() => { setSeverity(severity === sv ? '' : sv); setTab('questions') }}
-                className={cn('glass-card rounded-xl p-4 text-left transition-shadow hover:shadow-md border-l-4', SEVERITY[sv].bar,
-                  severity === sv && 'ring-2 ring-blue-500')}>
-                <div className="text-sm text-gray-500 dark:text-gray-400">{SEVERITY[sv].label}</div>
-                <div className={cn('text-2xl font-bold mt-1', SEVERITY[sv].text)}>{s[sv]}</div>
-              </button>
-            ))}
-            <div className="glass-card rounded-xl p-4">
-              <div className="text-sm text-gray-500 dark:text-gray-400">Kechagidan beri</div>
-              {trend && trend.previousTotal != null ? (
-                <>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                    <span className="inline-flex items-center gap-1 text-green-600 dark:text-green-400 font-semibold">
-                      <TrendingDown className="w-4 h-4" /> {trend.resolvedCount} hal qilindi
-                    </span>
-                    <button onClick={() => { setOnlyNew(!onlyNew); setTab('questions') }}
-                      className={cn('inline-flex items-center gap-1 font-semibold text-violet-600 dark:text-violet-400 rounded px-1', onlyNew && 'bg-violet-100 dark:bg-violet-900/40')}>
-                      <TrendingUp className="w-4 h-4" /> {trend.newCount} yangi
-                    </button>
-                  </div>
-                  <div className="mt-2"><TrendBars series={trend.series} /></div>
-                </>
-              ) : (
-                <p className="mt-1 text-xs text-gray-500">{trend ? "Ertadan boshlab o'zgarishlar shu yerda ko'rinadi" : 'Filial tanlanganda trend ko\'rsatilmaydi'}</p>
-              )}
-            </div>
-          </div>
-
-          {s.impactUzs > 0 && (
-            <div className="rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 px-4 py-3 text-sm text-amber-800 dark:text-amber-200">
-              Pulga baholanadigan savollar bo'yicha taxminiy ta'sir: <b>{formatUzs(s.impactUzs)}</b>.
-            </div>
-          )}
-
-          {s.total === 0 ? (
-            <div className="glass-card rounded-xl p-10 text-center">
-              <CheckCircle2 className="w-12 h-12 mx-auto text-green-500 mb-3" />
-              <p className="text-lg font-semibold text-gray-900 dark:text-white">Hozircha savol yo'q</p>
-              <p className="text-sm text-gray-500 mt-1">Barcha tekshiruvlardan o'tdi. Tizim har kuni qayta tekshiradi.</p>
-            </div>
-          ) : (
-            <>
+          <>
               {/* Tablar */}
               <div className="flex gap-1 border-b border-gray-200 dark:border-gray-700 overflow-x-auto">
-                <TabBtn active={tab === 'today'} onClick={() => setTab('today')}><Target className="w-4 h-4" /> Bugungi reja</TabBtn>
+                <TabBtn active={tab === 'radar'} onClick={() => setTab('radar')}><Radar className="w-4 h-4" /> Oldinda</TabBtn>
+                <TabBtn active={tab === 'today'} onClick={() => setTab('today')}><Target className="w-4 h-4" /> Qaroringiz kerak ({topFindings.length})</TabBtn>
                 <TabBtn active={tab === 'questions'} onClick={() => setTab('questions')}>Barcha savollar ({filtersActive ? `${filtered.length}/${s.total}` : s.total})</TabBtn>
                 <TabBtn active={tab === 'vehicles'} onClick={() => setTab('vehicles')}>Mashinalar bo'yicha ({vehicleRows.length})</TabBtn>
                 <TabBtn active={tab === 'requests'} onClick={() => setTab('requests')}>
@@ -258,7 +218,10 @@ export default function Insights() {
                 </TabBtn>
               </div>
 
-              {tab === 'requests' ? (
+              {tab === 'radar' ? (
+                data.risk ? <RiskRadar d={data.risk} branches={data.branches} onChanged={forceRefresh} onQuestions={() => setTab('questions')} />
+                  : <p className="text-sm text-gray-500 py-8 text-center">Oldindagi xavflarni hisoblab bo'lmadi. "Yangilash"ni bosing.</p>
+              ) : tab === 'requests' ? (
                 <RequestsTab onChanged={forceRefresh} />
               ) : tab === 'today' ? (
                 <div className="space-y-3">
@@ -304,6 +267,43 @@ export default function Insights() {
                 </div>
               ) : (
                 <>
+                  {/* Xulosa kartochkalari */}
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                    {(['critical', 'warning', 'info'] as Severity[]).map(sv => (
+                      <button key={sv} onClick={() => { setSeverity(severity === sv ? '' : sv); setTab('questions') }}
+                        className={cn('glass-card rounded-xl p-4 text-left transition-shadow hover:shadow-md border-l-4', SEVERITY[sv].bar,
+                          severity === sv && 'ring-2 ring-blue-500')}>
+                        <div className="text-sm text-gray-500 dark:text-gray-400">{SEVERITY[sv].label}</div>
+                        <div className={cn('text-2xl font-bold mt-1', SEVERITY[sv].text)}>{s[sv]}</div>
+                      </button>
+                    ))}
+                    <div className="glass-card rounded-xl p-4">
+                      <div className="text-sm text-gray-500 dark:text-gray-400">Kechagidan beri</div>
+                      {trend && trend.previousTotal != null ? (
+                        <>
+                          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                            <span className="inline-flex items-center gap-1 text-green-600 dark:text-green-400 font-semibold">
+                              <TrendingDown className="w-4 h-4" /> {trend.resolvedCount} hal qilindi
+                            </span>
+                            <button onClick={() => { setOnlyNew(!onlyNew); setTab('questions') }}
+                              className={cn('inline-flex items-center gap-1 font-semibold text-violet-600 dark:text-violet-400 rounded px-1', onlyNew && 'bg-violet-100 dark:bg-violet-900/40')}>
+                              <TrendingUp className="w-4 h-4" /> {trend.newCount} yangi
+                            </button>
+                          </div>
+                          <div className="mt-2"><TrendBars series={trend.series} /></div>
+                        </>
+                      ) : (
+                        <p className="mt-1 text-xs text-gray-500">{trend ? "Ertadan boshlab o'zgarishlar shu yerda ko'rinadi" : 'Filial tanlanganda trend ko\'rsatilmaydi'}</p>
+                      )}
+                    </div>
+                  </div>
+
+                  {s.impactUzs > 0 && (
+                    <div className="rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 px-4 py-3 text-sm text-amber-800 dark:text-amber-200">
+                      Pulga baholanadigan savollar bo'yicha taxminiy ta'sir: <b>{formatUzs(s.impactUzs)}</b>.
+                    </div>
+                  )}
+
                   {/* Qidiruv va filtrlar */}
                   <div className="glass-card rounded-xl p-3 space-y-3">
                     <div className="relative">
@@ -323,6 +323,7 @@ export default function Insights() {
                         )
                       })}
                     </div>
+                    <div className="flex justify-end"><ExcelExportButton endpoint="/insights/export" filename="tahlil.xlsx" params={{ branchId: branchId || undefined }} size="sm" /></div>
                     {(severity || onlyNew || onlyAssigned) && (
                       <div className="flex flex-wrap gap-2 text-xs">
                         {severity && <button onClick={() => setSeverity('')} className="px-2 py-1 rounded bg-gray-100 dark:bg-gray-700">Daraja: {SEVERITY[severity].label} ✕</button>}
@@ -341,7 +342,7 @@ export default function Insights() {
                   </div>
 
                   {filtered.length === 0 ? (
-                    <p className="text-sm text-gray-500 text-center py-8">Filtrga mos savol topilmadi.</p>
+                    <p className="text-sm text-gray-500 text-center py-8">{filtersActive ? 'Filtrga mos savol topilmadi.' : "Hozircha savol yo'q — barcha tekshiruvlardan o'tdi."}</p>
                   ) : tab === 'questions' ? (
                     <div className="space-y-3">
                       {groups.map(([key, items]) => {
@@ -406,8 +407,7 @@ export default function Insights() {
                   )}
                 </>
               )}
-            </>
-          )}
+          </>
 
           <p className="text-xs text-gray-400 text-center">Oxirgi tekshiruv: {formatDateTime(data.generatedAt)}</p>
         </>
@@ -417,9 +417,14 @@ export default function Insights() {
       <SendModal findings={sending} branches={data?.branches || []} onClose={() => setSending(null)} onSent={forceRefresh} />
       <DismissedModal open={showHidden} onClose={() => setShowHidden(false)} rules={data?.rules || []} />
       <SettingsModal open={showSettings} onClose={() => setShowSettings(false)} onSaved={forceRefresh} />
+      {data?.risk && <JournalModal d={data.risk} open={showTrack} onClose={() => setShowTrack(false)} />}
       <VerdictJournalModal open={showJournal} onClose={() => setShowJournal(false)} onChanged={forceRefresh} />
     </div>
   )
+}
+
+function MenuBtn({ icon, onClick, children }: { icon: React.ReactNode; onClick: () => void; children: React.ReactNode }) {
+  return <button onClick={onClick} className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">{icon}{children}</button>
 }
 
 function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {

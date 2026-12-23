@@ -2,7 +2,7 @@ import { Response, NextFunction } from 'express'
 import { AuthRequest, successResponse } from '../types'
 import {
   getInsights, dismissInsight, listDismissals, restoreDismissal, askInsights, getVehicleDossier,
-  listAssignees, assignInsight, unassignInsight, getInsightSettings, saveInsightSettings, buildInsightsWorkbook,
+  listAssignees, assignInsight, unassignInsight, getInsightSettings, saveInsightSettings, buildInsightsWorkbook, sendRiskPlan, hideRisk,
 } from '../services/insightsService'
 import { uzDay } from '../lib/insights/context'
 
@@ -17,6 +17,8 @@ export const getInsightsHandler = wrap(req => {
 })
 export const askHandler = wrap(req => askInsights(req.user!, req.body))
 export const dossierHandler = wrap(req => getVehicleDossier(req.user!, req.params.id))
+export const riskSendHandler = wrap(req => sendRiskPlan(req.user!, req.params.vehicleId))
+export const riskDismissHandler = wrap(req => hideRisk(req.user!, req.body))
 export const verdictHandler = wrap(async req => (await import('../services/insightVerdicts')).saveVerdict(req.user!, req.body))
 export const listVerdictsHandler = wrap(async req => (await import('../services/insightVerdicts')).listVerdicts(req.user!))
 export const deleteVerdictHandler = wrap(async req => (await import('../services/insightVerdicts')).deleteVerdict(req.user!, req.params.id))

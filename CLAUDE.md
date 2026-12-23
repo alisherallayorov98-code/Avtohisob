@@ -50,7 +50,13 @@ JONLI `effectiveServiceCurrentKm` bilan),
 `services/insightsLoader.ts`, orkestratsiya `services/insightsService.ts`, sahifa `/insights` faqat admin.
 Topilmalar saqlanmaydi — jonli hisoblanadi, ma'lumot kiritilsa savol o'zi yo'qoladi; faqat
 `insight_dismissals` ("normal holat") va `insight_snapshots` (kunlik trend, cron 06:00) saqlanadi.
-Yangi tekshiruv kerak bo'lsa — yangi qoida qo'shiladi, alohida tahlil sahifasi yozilmaydi),
+Yangi tekshiruv kerak bo'lsa — yangi qoida qo'shiladi, alohida tahlil sahifasi yozilmaydi.
+**Xavf radari** `insights/risk/` — OLDINDAGI voqealar sanasi bilan (sahifaning birinchi bo'limi "Oldinda"): `detectors.ts` (tormoz/ko'rik, hujjat, moy-filtr,
+qism yeyilishi, shina, dvigatel belgilari, ombor, kafolat, GPS kaliti), `rate.ts` (kunlik km), `lifespan.ts` (qism umri — faqat o'z tarixidan, kam ma'lumotda jim),
+`index.ts` (mashina rejasi — bir kirishda hamma ish), `outcomes.ts` (aytilgan xavf qanday tugadi), `askRisk.ts`. Qoidalar: sana hisoblab bo'lmasa xavf AYTILMAYDI, lekin
+sikl kaliti `live`ga baribir qo'shiladi (aks holda jurnal uni "tugadi" deb yopadi); taxmin (`guess`) "shu hafta"ga ko'tarilmaydi; ancha o'tib ketgani — `stale`, xavf emas.
+Servis `services/insightRiskService.ts`, jurnal `insight_forecasts` (faqat butun tashkilot ko'rinishida yoziladi), adminga kuniga ko'pi bilan BITTA sayt ichidagi xabar,
+filialga — faqat admin tugma bossa. Yangi aniqlovchi: `detectors.ts` + `renewedAt` + test),
 `workmon/` ("Xodimlar faolligi" — ishxona kompyuterlari, `/monitoring` hozircha FAQAT admin:
 `schedule.ts` ish vaqti/tushlik UZT, `classify.ts` dastur/sayt → ish/chalg'ituvchi, `ingest.ts` agent
 partiyasini tozalash, `day.ts` kunlik xulosa/jonli holat; servis `services/workmonService.ts`, router
