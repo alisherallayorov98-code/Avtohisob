@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Routes, Route, NavLink, useNavigate, Navigate, Link } from 'react-router-dom'
 import {
-  Calculator, LayoutDashboard, FileText, Truck, Users, BarChart3, FolderArchive, Settings, UserCog,
+  Building2, LayoutDashboard, FileText, Truck, Users, BarChart3, FolderArchive, Settings, UserCog,
   LogOut, Menu, X, Lock, ArrowLeft, CalendarDays, ShieldCheck,
 } from 'lucide-react'
 import { useBuxAuthStore } from './stores/buxAuthStore'
@@ -17,6 +17,8 @@ import BatchesPage from './pages/BatchesPage'
 import TtyPage from './pages/TtyPage'
 import SettingsPage from './pages/SettingsPage'
 import UsersPage from './pages/UsersPage'
+import CompaniesPage from './pages/CompaniesPage'
+import { CompanySwitcher } from './ui/Companies'
 import './ui/bux.css'
 
 const ALL_CAPS = ['ettn.view', 'ettn.manage', 'settings.manage', 'users.manage']
@@ -44,6 +46,7 @@ const NAV = [
   },
   {
     title: 'Boshqaruv', items: [
+      { to: '/bux/korxonalar', label: 'Korxonalar', icon: Building2, cap: 'settings.manage' },
       { to: '/bux/xodimlar', label: 'Xodimlar', icon: UserCog, cap: 'users.manage' },
       { to: '/bux/sozlamalar', label: 'Sozlamalar', icon: Settings, cap: 'settings.manage' },
     ],
@@ -84,15 +87,7 @@ export default function BuxApp() {
 
   const sidebar = (
     <div className="h-full flex flex-col">
-      <div className="px-5 pt-5 pb-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white flex items-center justify-center shadow-lg shadow-indigo-500/30"><Calculator className="w-5 h-5" /></div>
-          <div className="min-w-0">
-            <p className="font-semibold text-slate-900 leading-tight">Buxgalteriya</p>
-            <p className="text-xs text-slate-500 truncate">{company || 'AutoHisob'}</p>
-          </div>
-        </div>
-      </div>
+      <CompanySwitcher />
       <nav className="flex-1 overflow-y-auto bux-scroll px-3 pb-4 space-y-6">
         {NAV.map(group => {
           const items = group.items.filter(i => can(i.cap))
@@ -150,7 +145,7 @@ export default function BuxApp() {
             <button onClick={() => setMobileOpen(v => !v)} className="md:hidden p-2 -ml-2 rounded-lg text-slate-600 hover:bg-slate-100">
               {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
-            <span className="text-sm text-slate-500 hidden sm:inline">Buxgalteriya <span className="text-slate-300 mx-1.5">/</span> <span className="text-slate-800 font-medium">ETTN</span></span>
+            <span className="text-sm text-slate-500 truncate max-w-[55vw]">Korxona: <span className="text-slate-800 font-medium">{company || 'Asosiy korxona'}</span></span>
           </div>
           <span className="inline-flex items-center gap-2 text-xs font-medium text-slate-600 bg-slate-100 rounded-lg px-2.5 h-7">
             <CalendarDays className="w-3.5 h-3.5 text-slate-400" /> {fmtDay(uzToday())}
@@ -166,6 +161,7 @@ export default function BuxApp() {
               <Route path="ettn/hisobot" element={guard('ettn.view', <ReportPage />)} />
               <Route path="ettn/mashinalar" element={guard('ettn.view', <VehiclesPage />)} />
               <Route path="ettn/mijozlar" element={guard('ettn.view', <CustomersPage />)} />
+              <Route path="korxonalar" element={guard('settings.manage', <CompaniesPage />)} />
               <Route path="xodimlar" element={guard('users.manage', <UsersPage />)} />
               <Route path="sozlamalar" element={guard('settings.manage', <SettingsPage />)} />
               <Route path="*" element={<Navigate to="/bux" replace />} />

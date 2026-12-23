@@ -26,7 +26,7 @@ const VOID_LABEL: Record<string, string> = { rejected: 'Didox: rad etilgan', can
 type Status = 'pending' | 'written' | 'problem' | 'notty' | 'partial' | 'void' | 'all'
 const daysAgo = (d: string) => Math.max(0, Math.round((Date.now() - Date.parse(`${d}T00:00:00+05:00`)) / 86400_000))
 interface ListRes { data: Invoice[]; total: number; summary: { pending: number; written: number; pendingTons: number; writtenTons: number; void?: number } }
-interface FailedFile { fileName: string; reason: string; partial?: any; pdf?: string }
+interface FailedFile { fileName: string; reason: string; partial?: any; pdf?: string; foreign?: boolean }
 interface UploadRes { added: any[]; pending: any[]; written: any[]; duplicates: number; failed: FailedFile[] }
 
 const DIDOX_INV = {
@@ -409,7 +409,7 @@ function UploadResult({ r: base, files, onClose, onUndo, onManualSaved }: { r: U
                   </button>
                   {isDone
                     ? <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 shrink-0"><CheckCircle2 className="w-4 h-4" /> Qo'shildi</span>
-                    : <Button size="sm" icon={<PenLine className="w-3.5 h-3.5" />} onClick={() => setManual(f)}>Qo'lda kiritish</Button>}
+                    : !f.foreign && <Button size="sm" icon={<PenLine className="w-3.5 h-3.5" />} onClick={() => setManual(f)}>Qo'lda kiritish</Button>}
                 </div>
               )
             })}

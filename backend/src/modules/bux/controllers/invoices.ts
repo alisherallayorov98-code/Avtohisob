@@ -7,6 +7,8 @@ import { tripGroup } from '../lib/ttyControl'
 import { BuxRequest } from '../middleware/buxAuth'
 import { BuxError, handleBuxError, num, digitsOnly, DAY_RE, uzToday } from '../lib/buxCommon'
 import { parseInvoiceText } from '../lib/invoiceText'
+import { isForeignSeller } from '../lib/companies'
+import { tinOwner } from './companies'
 import { classifyInvoices } from '../lib/invoiceDedupe'
 import { packagingGroups } from '../lib/cargoType'
 import { upsertCustomer } from './customers'
@@ -145,11 +147,12 @@ async function refreshItemNames(orgId: string, id: string, fresh: any[], pending
 
 export async function uploadInvoices(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
   try {
-    const { orgId, id: userId } = req.buxUser!
+    const { orgId, homeOrgId, id: userId } = req.buxUser!
+    const own = await (prisma as any).buxSettings.findUnique({ where: { orgId }, select: { companyTin: true } })
     const files = ((req as any).files as Express.Multer.File[] | undefined) || []
     if (!files.length) throw new BuxError('PDF yoki ZIP fayllarni tanlang')
     const pdfs: { name: string; buf: Buffer }[] = []
-    const failed: { fileName: string; reason: string; partial?: any; pdf?: string }[] = []
+    const failed: { fileName: string; reason: string; partial?: any; pdf?: string; foreign?: boolean }[] = []
     // O'qilmagan PDF'ning o'zi ham qaytariladi — foydalanuvchi bir bosishda ochib ko'radi (jami 30 MB gacha)
     let pdfBudget = 30 * 1024 * 1024
     const attach = (buf: Buffer) => { if (buf.length > pdfBudget) return undefined; pdfBudget -= buf.length; return buf.toString('base64') }
@@ -170,6 +173,12 @@ export async function uploadInvoices(req: BuxRequest, res: Response, next: NextF
             : !inv.invoiceNumber ? 'Faktura raqami va sanasi topilmadi — hisob-faktura emas bo\'lishi mumkin'
             : 'Xaridor STIR topilmadi'
           failed.push({ fileName: p.name, reason, partial: inv, pdf: attach(p.buf) })
+          continue
+        }
+        // Sotuvchi — boshqa korxona: bu hisobga qo'shilmaydi (korxonalar aralashib ketmasin)
+        if (isForeignSeller(inv.sellerTin, own?.companyTin)) {
+          const other = await tinOwner(homeOrgId, inv.sellerTin, orgId)
+          failed.push({ fileName: p.name, foreign: true, reason: other ? `Bu faktura "${other}" korxonasiniki — avval o'sha korxonaga o'ting` : `Sotuvchi boshqa korxona (STIR ${inv.sellerTin}), Sozlamalardagi STIR — ${own.companyTin}` })
           continue
         }
         parsed.push({ ...inv, fileName: p.name })

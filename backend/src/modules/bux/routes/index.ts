@@ -18,6 +18,7 @@ import { listTty, checkAllTty, retryTty, markTty, cancelTty, exportTty } from '.
 import { analyzeTty, setTtyError } from '../controllers/ttyAnalysis'
 import { reassignTty } from '../controllers/ttyReassign'
 import { exportInvoiceTty } from '../controllers/invoiceTty'
+import { listCompanies, createCompany, deleteCompany, listCompanyVehicles, attachVehicles } from '../controllers/companies'
 import { elexStatus, createElexToken, revokeElexToken } from '../controllers/elex'
 
 const router = Router()
@@ -38,6 +39,11 @@ router.post('/auth/login', authLimiter, login)
 router.get('/auth/me', requireBuxAuth, me)
 
 router.use(requireBuxAuth)
+
+// ── Korxonalar (joriysi — X-Bux-Company sarlavhasi) ──
+router.get('/companies', view, listCompanies)
+router.post('/companies', settingsPerm, createCompany)
+router.delete('/companies/:id', settingsPerm, deleteCompany)
 
 // ── Bosh sahifa ──
 router.get('/dashboard', view, getDashboard)
@@ -79,6 +85,8 @@ router.get('/vehicles', view, listVehicles)
 router.post('/vehicles', manage, createVehicle)
 router.put('/vehicles/:id', manage, updateVehicle)
 router.delete('/vehicles/:id', manage, deleteVehicle)
+router.get('/vehicles/company', manage, listCompanyVehicles)
+router.post('/vehicles/attach', manage, attachVehicles)
 router.get('/vehicles/fleet', manage, listFleetCandidates)
 router.post('/vehicles/import-fleet', manage, importFromFleet)
 

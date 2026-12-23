@@ -6,6 +6,7 @@ import { prisma } from '../../../lib/prisma'
 import { BuxRequest } from '../middleware/buxAuth'
 import { BUX_ROLES } from '../lib/buxPermissions'
 import { normalizeLogin } from './auth'
+import { groupIds } from './companies'
 
 const SELECT = { id: true, email: true, fullName: true, role: true, isActive: true, createdAt: true }
 const hash = (p: string) => bcrypt.hash(p, parseInt(process.env.BCRYPT_ROUNDS || '12'))
@@ -20,13 +21,13 @@ export async function listUsers(req: BuxRequest, res: Response, next: NextFuncti
 
 export async function createUser(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
   try {
-    const { orgId } = req.buxUser!
+    const { orgId, homeOrgId } = req.buxUser!
     const { email, password, fullName, role } = req.body || {}
     if (!email || !password || !fullName) { res.status(400).json({ success: false, error: 'Login, parol va ism talab qilinadi' }); return }
     if (String(password).length < 6) { res.status(400).json({ success: false, error: "Parol kamida 6 belgi bo'lishi kerak" }); return }
     if (role && !validRole(role)) { res.status(400).json({ success: false, error: "Rol noto'g'ri" }); return }
     const login = normalizeLogin(email)
-    if (await (prisma as any).buxUser.findFirst({ where: { email: login, orgId } })) {
+    if (await (prisma as any).buxUser.findFirst({ where: { email: login, orgId: { in: await groupIds(homeOrgId) } } })) {
       res.status(409).json({ success: false, error: "Bu login allaqachon ro'yxatdan o'tgan" }); return
     }
     const user = await (prisma as any).buxUser.create({

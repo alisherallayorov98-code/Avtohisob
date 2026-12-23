@@ -7,6 +7,8 @@ import { fetchTasnifUnitCode } from '../lib/tasnifUnit'
 import { prisma } from '../../../lib/prisma'
 import { BuxRequest } from '../middleware/buxAuth'
 import { testSoliq, soliqConfigured, resolveSoliq } from '../lib/soliqApi'
+import { isForeignSeller } from '../lib/companies'
+import { tinOwner } from './companies'
 import { classifyInvoices } from '../lib/invoiceDedupe'
 import { digitsOnly, num, uzToday, DAY_RE } from '../lib/buxCommon'
 
@@ -72,8 +74,11 @@ export async function getSettings(req: BuxRequest, res: Response, next: NextFunc
 
 export async function saveSettings(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
   try {
-    const { orgId } = req.buxUser!
+    const { orgId, homeOrgId } = req.buxUser!
     const b = req.body || {}
+    const dup = await tinOwner(homeOrgId, digitsOnly(b.companyTin), orgId)
+    if (dup) { res.status(409).json({ success: false, error: `Bu STIR boshqa korxonangizda bor: ${dup}` }); return }
+    if (orgId !== homeOrgId && !digitsOnly(b.companyTin)) { res.status(422).json({ success: false, error: "Korxona STIR'i bo'sh bo'lmasin" }); return }
     const data: any = {
       companyName: clip(b.companyName, 200), companyTin: digitsOnly(b.companyTin) || null,
       loadingOblast: String(b.loadingOblast || '1726'), loadingRayon: String(b.loadingRayon || '1'),
@@ -133,6 +138,7 @@ export async function importDesktop(req: BuxRequest, res: Response, next: NextFu
     // Sozlamalar — faqat bo'sh maydonlar
     const ps = profile.settings || {}
     const cur = await loadSettings(orgId)
+    if (isForeignSeller(ps.senderTin, cur.companyTin)) { res.status(409).json({ success: false, error: `Fayl boshqa korxonaniki (STIR ${digitsOnly(ps.senderTin)}). Avval o'sha korxonaga o'ting` }); return }
     const setData: any = {}
     if (!cur.companyName && ps.senderName) setData.companyName = clip(ps.senderName, 200)
     if (!cur.companyTin && ps.senderTin) setData.companyTin = digitsOnly(ps.senderTin)

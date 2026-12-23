@@ -7,6 +7,8 @@ import buxApi, { errMsg } from '../lib/buxApi'
 import { tons, fmtDay, uzToday, CARGO_TYPE } from '../lib/format'
 import { Card, PageHeader, Button, Badge, Input, Select, Field, Modal, Empty, Spinner, Plate, Confirm, Toggle, Segmented, cx } from '../ui/kit'
 import { useBuxCan } from '../BuxApp'
+import { useCompanies } from '../ui/Companies'
+import AttachVehiclesModal from './AttachVehiclesModal'
 
 export interface Vehicle {
   id: string; plateNumber: string; vehicleModel: string | null; trailerPlate: string | null; trailerModel: string | null
@@ -14,6 +16,7 @@ export interface Vehicle {
   cargoType: string; ownerType: string; customerTin: string | null; carrierName: string | null; carrierTin: string | null
   isActive: boolean; pausedUntil: string | null; sourceVehicleId: string | null
   didoxBlocked?: string | null; didoxBlockedAt?: string | null
+  alsoIn?: string[]
 }
 
 const CARGO_BADGE: Record<string, string> = {
@@ -25,6 +28,9 @@ export default function VehiclesPage() {
   const manage = useBuxCan()('ettn.manage')
   const [edit, setEdit] = useState<Partial<Vehicle> | null>(null)
   const [importOpen, setImportOpen] = useState(false)
+  const [attachOpen, setAttachOpen] = useState(false)
+  const companies = useCompanies().data
+  const others = companies?.companies.filter(c => c.id !== companies.currentId) || []
   const [del, setDel] = useState<Vehicle | null>(null)
   const [q, setQ] = useState('')
   const today = uzToday()
@@ -59,6 +65,7 @@ export default function VehiclesPage() {
       <PageHeader title="Mashinalar" icon={<Truck className="w-5 h-5" />}
         subtitle={data.length ? <>Tayyor: <b className="text-slate-700">{ready.length}</b> / {data.length} · kunlik imkoniyat ≈ <b className="text-slate-700">{tons(totalCap, 0)} t</b></> : 'Yuk tashuvchi mashinalar va haydovchilar'}
         actions={manage && <>
+          {others.length > 0 && <Button icon={<Building2 className="w-4 h-4" />} onClick={() => setAttachOpen(true)}>Boshqa korxonadan biriktirish</Button>}
           <Button icon={<Download className="w-4 h-4" />} onClick={() => setImportOpen(true)}>AutoHisob'dan import</Button>
           <Button variant="primary" icon={<Plus className="w-4 h-4" />} onClick={() => setEdit({})}>Mashina qo'shish</Button>
         </>} />
@@ -96,6 +103,7 @@ export default function VehiclesPage() {
                     <Badge className={CARGO_BADGE[v.cargoType]}>{CARGO_TYPE[v.cargoType]}</Badge>
                     {v.ownerType === 'third_party' && <Badge className="bg-violet-50 text-violet-700 ring-violet-200"><Building2 className="w-3 h-3" /> Yollangan{v.carrierName ? `: ${v.carrierName}` : ''}</Badge>}
                     {v.customerTin && <Badge className="bg-fuchsia-50 text-fuchsia-700 ring-fuchsia-200">Mijoz mashinasi · {v.customerTin}</Badge>}
+                    {!!v.alsoIn?.length && <Badge className="bg-indigo-50 text-indigo-700 ring-indigo-200">Yana: {v.alsoIn.join(', ')}</Badge>}
                     {repair && <Badge className="bg-rose-50 text-rose-700 ring-rose-200"><Wrench className="w-3 h-3" /> Ta'mirda: {fmtDay(v.pausedUntil)} gacha</Badge>}
                     {!v.isActive && <Badge>Faol emas</Badge>}
                   </div>
@@ -120,9 +128,10 @@ export default function VehiclesPage() {
       )}
 
       {edit && <VehicleModal vehicle={edit} onClose={() => setEdit(null)} />}
+      {attachOpen && <AttachVehiclesModal sources={others} current={companies?.companies.find(c => c.id === companies.currentId)} onClose={() => setAttachOpen(false)} />}
       {importOpen && <FleetImportModal onClose={() => setImportOpen(false)} />}
       <Confirm open={!!del} danger title="Mashinani o'chirish" confirmText="O'chirish" onClose={() => setDel(null)} onConfirm={doDelete}
-        text={<><b>{del?.plateNumber}</b> ro'yxatdan o'chiriladi. Reyslar tarixi va hisobotlar saqlanib qoladi.</>} />
+        text={<><b>{del?.plateNumber}</b> {del?.alsoIn?.length ? 'faqat shu korxona' : ''} ro'yxatidan o'chiriladi. Reyslar tarixi va hisobotlar saqlanib qoladi.</>} />
     </div>
   )
 }
@@ -153,6 +162,7 @@ function VehicleModal({ vehicle, onClose }: { vehicle: Partial<Vehicle>; onClose
   return (
     <Modal open onClose={onClose} size="lg" title={vehicle.id ? `Mashina ${vehicle.plateNumber}` : "Yangi mashina"}
       footer={<><Button variant="ghost" onClick={onClose}>Bekor qilish</Button><Button variant="primary" loading={saving} onClick={save}>Saqlash</Button></>}>
+      {!!vehicle.alsoIn?.length && <p className="mb-4 rounded-xl bg-indigo-50 ring-1 ring-indigo-100 px-3 py-2 text-sm text-indigo-800">Bu mashina {vehicle.alsoIn.join(', ')} ro'yxatida ham bor. Raqam, model, tirkama, haydovchi, sig'im, yuk turi va ta'mir sanasi u yerda ham o'zgaradi. Egasi, reys limiti va faolligi — faqat shu korxonada.</p>}
       <div className="grid sm:grid-cols-2 gap-4">
         <H>Mashina</H>
         <Field label="Davlat raqami"><Input value={f.plateNumber} onChange={e => set('plateNumber', e.target.value.toUpperCase())} placeholder="01A123BC" /></Field>

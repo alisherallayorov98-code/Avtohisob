@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import buxApi from '../lib/buxApi'
+import { resetCompany } from '../lib/company'
 
 export interface BuxUser {
   id: string
@@ -32,6 +33,7 @@ export const useBuxAuthStore = create<BuxAuthState>()(
         try {
           const res = await buxApi.post('/auth/login', { email, password })
           const { user, token } = res.data.data
+          resetCompany()
           localStorage.setItem('bux_token', token)
           set({ user, isAuthenticated: true, isLoading: false })
         } catch (err) {
@@ -47,6 +49,7 @@ export const useBuxAuthStore = create<BuxAuthState>()(
       },
       logout: () => {
         localStorage.removeItem('bux_token')
+        resetCompany()
         set({ user: null, isAuthenticated: false })
       },
     }),

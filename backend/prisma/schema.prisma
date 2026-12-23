@@ -4161,6 +4161,18 @@ model BuxSettings {
   @@map("bux_settings")
 }
 
+// Bitta hisobdagi qo'shimcha korxona. id — shu korxonaning hamma bux_* jadvallaridagi orgId'si (hisoblar aralashmaydi).
+// Asosiy korxona — ownerOrgId'ning o'zi; nom va STIR bux_settings'da.
+model BuxCompany {
+  id            String   @id
+  ownerOrgId    String
+  createdByName String?
+  createdAt     DateTime @default(now())
+
+  @@index([ownerOrgId])
+  @@map("bux_companies")
+}
+
 model BuxVehicle {
   id              String   @id @default(uuid())
   orgId           String
@@ -4183,10 +4195,12 @@ model BuxVehicle {
   didoxBlocked    String? // Didox mashina ma'lumotini rad etgan (sabab) — tuzatilguncha taqsimotga kirmaydi
   didoxBlockedAt  DateTime?
   sourceVehicleId String? // AutoHisob vehicles.id dan olib kelingan bo'lsa
+  sharedId        String? // bir nechta korxonaga biriktirilgan mashina: nusxalarni bog'lovchi kalit
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
   @@index([orgId])
+  @@index([sharedId])
   @@map("bux_vehicles")
 }
 

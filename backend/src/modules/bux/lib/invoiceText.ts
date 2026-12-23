@@ -23,6 +23,8 @@ export interface ParsedInvoice {
   didoxId: string
   invoiceNumber: string
   invoiceDate: string
+  /** Sotuvchi STIR'i — faktura boshqa korxonaga yuklanib qolmasligi uchun; topilmasa '' */
+  sellerTin: string
   buyerTin: string
   buyerName: string
   /** Fakturadagi xaridor manzili (yuridik) — tushirish manzili taklifi uchun */
@@ -94,6 +96,7 @@ export function parseInvoiceText(raw: string): ParsedInvoice {
 
   // Jismoniy shaxs xaridorda STIR o'rniga 14 xonali JShShIR bo'ladi
   const buyerTin = text.match(/Сотиб олувчининг (?:СТИР|ЖШШИР)[\s\S]*?(\d{14}|\d{9})/i)?.[1] ?? ''
+  const sellerTin = text.match(/Етказиб берувчининг (?:СТИР|ЖШШИР)[^\d]{0,60}(\d{14}|\d{9})(?!\d)/i)?.[1] ?? ''
   const buyerName = findBuyerName(text.split('\n'))
   const contract = text.match(/(\d{2}\.\d{2}\.\d{4})\s*даги\s*(\S+)-сонли\s*шартномага/i)
 
@@ -145,6 +148,7 @@ export function parseInvoiceText(raw: string): ParsedInvoice {
     didoxId: (text.match(/Didox\.uz\)\s*:\s*([0-9a-f]{32})/i)?.[1] ?? '').toLowerCase(),
     invoiceNumber,
     invoiceDate,
+    sellerTin,
     buyerTin,
     buyerName,
     buyerAddress,

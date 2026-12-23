@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { UserCog, Plus, Pencil } from 'lucide-react'
+import { companyName, useCompanies } from '../ui/Companies'
 import buxApi, { errMsg } from '../lib/buxApi'
 import { ROLE_LABEL, fmtDateTime } from '../lib/format'
 import { Card, PageHeader, Button, Badge, Input, Select, Field, Modal, Empty, Spinner, Toggle } from '../ui/kit'
@@ -14,11 +15,13 @@ const ROLE_HINT: Record<string, string> = {
 }
 
 export default function UsersPage() {
+  const companies = useCompanies().data
+  const cur = companies?.companies.find(c => c.id === companies.currentId)
   const [edit, setEdit] = useState<Partial<U> | null>(null)
   const { data = [], isLoading } = useQuery<U[]>({ queryKey: ['bux', 'users'], queryFn: async () => (await buxApi.get('/users')).data.data })
   return (
     <div className="bux-rise">
-      <PageHeader title="Xodimlar" icon={<UserCog className="w-5 h-5" />} subtitle="Buxgalteriya bo'limiga alohida login bilan kiradiganlar"
+      <PageHeader title="Xodimlar" icon={<UserCog className="w-5 h-5" />} subtitle={cur && !cur.isMain ? `Bu yerda qo'shilgan xodim faqat ${companyName(cur)} hisobini ko'radi` : "Buxgalteriya bo'limiga alohida login bilan kiradiganlar — hamma korxonani ko'radi"}
         actions={<Button variant="primary" icon={<Plus className="w-4 h-4" />} onClick={() => setEdit({ role: 'accountant', isActive: true })}>Xodim qo'shish</Button>} />
       <Card>
         {isLoading ? <Spinner /> : data.length === 0 ? (

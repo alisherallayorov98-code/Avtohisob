@@ -12,7 +12,10 @@ export interface BuxUserPayload {
   email: string
   name: string
   role: string
+  /** Joriy korxona — hamma so'rov shu bilan cheklanadi */
   orgId: string
+  /** Kirish hisobi (asosiy korxona); qo'shimcha korxonalar shunga tegishli */
+  homeOrgId: string
   bux: true
 }
 
@@ -39,7 +42,7 @@ async function verifyMainToken(token: string): Promise<BuxUserPayload | null> {
     if (!user) return null
     // Filialsiz admin har biri o'z alohida maydoniga ega (bir-birining ma'lumotini ko'rmaydi)
     const orgId = (await resolveOrgId(user)) ?? `bux-user-${user.id}`
-    return { id: user.id, email: user.email, name: user.fullName || user.email, role: 'admin', orgId, bux: true }
+    return { id: user.id, email: user.email, name: user.fullName || user.email, role: 'admin', orgId, homeOrgId: orgId, bux: true }
   } catch { return null }
 }
 
@@ -48,10 +51,18 @@ export function requireBuxAuth(req: BuxRequest, res: Response, next: NextFunctio
   if (!h?.startsWith('Bearer ')) { res.status(401).json({ success: false, error: 'Token talab qilinadi' }); return }
   const token = h.split(' ')[1]
   const own = verifyBuxToken(token)
-  if (own) { req.buxUser = own; next(); return }
-  verifyMainToken(token).then(p => {
-    if (p) { req.buxUser = p; next(); return }
-    res.status(401).json({ success: false, error: "Token noto'g'ri yoki muddati o'tgan" })
+  const user = own ? Promise.resolve<BuxUserPayload | null>({ ...own, homeOrgId: own.orgId }) : verifyMainToken(token)
+  user.then(async p => {
+    if (!p) { res.status(401).json({ success: false, error: "Token noto'g'ri yoki muddati o'tgan" }); return }
+    // Tanlangan korxona: faqat shu hisobniki bo'lsa. Topilmasa asosiy korxonaga JIMGINA o'tilmaydi — yozuv boshqa korxonaga tushmasin
+    const company = String(req.headers['x-bux-company'] || '')
+    if (company && company !== p.homeOrgId) {
+      const c = await (prisma as any).buxCompany.findFirst({ where: { id: company, ownerOrgId: p.homeOrgId }, select: { id: true } })
+      if (!c) { res.status(403).json({ success: false, code: 'COMPANY_NOT_FOUND', error: 'Tanlangan korxona topilmadi — sahifani yangilang' }); return }
+      p.orgId = c.id
+    }
+    req.buxUser = p
+    next()
   }).catch(() => res.status(401).json({ success: false, error: 'Token tekshirishda xato' }))
 }
 
