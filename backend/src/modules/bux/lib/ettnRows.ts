@@ -4,7 +4,7 @@
 import soato from './soato.json'
 import { Packaging } from './cargoType'
 
-export interface EttnItem { productName?: string | null; productMxik?: string | null; unitName?: string | null; quantity: number; price?: number | null; packaging?: string | null; /** Soliq tasnifi o'lchov birligi kodi (ELEX fakturasidan) */ unitCode?: string | null }
+export interface EttnItem { productName?: string | null; productMxik?: string | null; unitName?: string | null; quantity: number; /** Tonnada o'lchanmaydigan tovar: fakturadagi asl miqdor (m³); quantity — tonna */ unitQty?: number | null; price?: number | null; packaging?: string | null; /** Soliq tasnifi o'lchov birligi kodi (ELEX fakturasidan) */ unitCode?: string | null }
 export interface EttnInvoice {
   id: string
   invoiceNumber: string

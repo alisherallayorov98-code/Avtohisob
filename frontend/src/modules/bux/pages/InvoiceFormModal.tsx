@@ -6,7 +6,7 @@ import buxApi, { errMsg } from '../lib/buxApi'
 import { uzToday, tons } from '../lib/format'
 import { Modal, Button, Field, Input, Select } from '../ui/kit'
 
-interface Item { productName: string; productMxik: string; unitName: string; quantity: string; price: string; packaging: string }
+interface Item { productName: string; productMxik: string; unitName: string; quantity: string; price: string; packaging: string; unitQty?: number; unitCode?: string }
 const blankItem = (): Item => ({ productName: 'Sement', productMxik: '02523002001236004', unitName: 'tonna', quantity: '', price: '', packaging: '' })
 
 /**
@@ -25,7 +25,7 @@ export default function InvoiceFormModal({ invoice: editing, prefill, onClose, o
   })
   const [items, setItems] = useState<Item[]>(
     invoice?.items?.length
-      ? invoice.items.map((it: any) => ({ productName: it.productName || '', productMxik: it.productMxik || '', unitName: it.unitName || 'tonna', quantity: String(it.quantity ?? ''), price: String(it.price ?? ''), packaging: it.packaging || '' }))
+      ? invoice.items.map((it: any) => ({ productName: it.productName || '', productMxik: it.productMxik || '', unitName: it.unitName || 'tonna', quantity: String(it.quantity ?? ''), price: String(it.price ?? ''), packaging: it.packaging || '', unitQty: it.unitQty || undefined, unitCode: it.unitCode || undefined }))
       : [blankItem()],
   )
   const [saving, setSaving] = useState(false)
@@ -82,8 +82,9 @@ export default function InvoiceFormModal({ invoice: editing, prefill, onClose, o
       <div className="mt-6">
         <div className="flex items-center justify-between mb-2">
           <p className="text-sm font-semibold text-slate-800">Tovarlar</p>
-          <span className="text-sm text-slate-500">Jami: <b className="text-slate-900 tabular-nums">{tons(total)}</b> t</span>
+          <span className="text-sm text-slate-500">Jami: <b className="text-slate-900 tabular-nums">{tons(total)}</b>{editing?.needsTons ? '' : ' t'}</span>
         </div>
+        {items.some(it => it.unitQty) && <p className="mb-2 text-xs text-slate-600">Miqdor ustunida — og'irligi (tonna). Fakturadagi asl miqdor: {items.filter(it => it.unitQty).map(it => `${tons(it.unitQty)} ${it.unitName}`).join('; ')}.</p>}
         <div className="space-y-2">
           {items.map((it, i) => (
             <div key={i} className="grid grid-cols-2 sm:grid-cols-[2fr_1.3fr_0.8fr_0.9fr_0.9fr_1fr_36px] gap-2 items-center p-2 sm:p-0 rounded-xl ring-1 ring-slate-200 sm:ring-0">

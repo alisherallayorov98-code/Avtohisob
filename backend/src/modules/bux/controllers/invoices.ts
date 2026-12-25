@@ -18,8 +18,8 @@ import { ensureUnitCodes } from './settings'
 import { ttyWhere, ACTIVE_DOC } from './invoiceTty'
 import { NO_TTY_STATUSES, ttyBlockReason } from '../lib/invoiceStatus'
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const { PDFParse } = require('pdf-parse')
+import { applyTons, invoiceNeedsTons, isUnweighable, nativeTotal, unitLabel } from '../lib/itemWeight'
+import { pdfText } from './pdfRead'
 
 const MAX_PDFS = 300
 
@@ -27,13 +27,16 @@ export function serializeInvoice(inv: any, trips?: number) {
   const out: any = { ...inv, quantity: num(inv.quantity), totalSum: num(inv.totalSum), ttyQty: inv.ttyQty == null ? null : num(inv.ttyQty) }
   out.groups = packagingGroups({ packaging: inv.packaging, items: inv.items || [], quantity: num(inv.quantity) })
   out.ttyBlock = ttyBlockReason(inv)
+  // Tonnada o'lchanmaydigan tovarlar: asl miqdor (m³) va og'irlik kiritilganmi
+  const native = (Array.isArray(inv.items) ? inv.items : []).filter(isUnweighable)
+  out.needsTons = invoiceNeedsTons(inv)
+  if (native.length) {
+    out.nativeQty = Math.round(native.reduce((s: number, it: any) => s + nativeTotal(it), 0) * 1000) / 1000
+    out.nativeUnit = [...new Set(native.map(unitLabel))].join(', ')
+    out.nativeTons = out.needsTons ? null : Math.round(native.reduce((s: number, it: any) => s + num(it.quantity), 0) * 1000) / 1000
+  }
   if (trips !== undefined) out.tripCount = trips
   return out
-}
-
-async function pdfText(buf: Buffer): Promise<string> {
-  const p = new PDFParse({ data: buf })
-  try { return (await p.getText()).text || '' } finally { await p.destroy().catch(() => {}) }
 }
 
 /** ZIP ichidagi PDF'lar (ichma-ich ZIP ham), chuqurlik 3 gacha */
@@ -131,7 +134,7 @@ async function refreshItemNames(orgId: string, id: string, fresh: any[], pending
   const inv = await (prisma as any).buxInvoice.findFirst({ where: { orgId, id, source: 'pdf' }, select: { items: true } })
   const old: any[] = Array.isArray(inv?.items) ? inv.items : []
   if (!old.length || old.length !== fresh.length) return false
-  const same = old.every((o, i) => String(o.productMxik || '') === String(fresh[i].productMxik || '') && Math.abs(Number(o.quantity) - Number(fresh[i].quantity)) < 0.0005)
+  const same = old.every((o, i) => String(o.productMxik || '') === String(fresh[i].productMxik || '') && Math.abs(nativeTotal(o) - Number(fresh[i].quantity)) < 0.0005)
   if (!same) return false
   let changed = false
   const items = old.map((o, i) => {
@@ -209,7 +212,7 @@ export async function uploadInvoices(req: BuxRequest, res: Response, next: NextF
     }
     res.json({
       success: true, data: result,
-      message: `${result.added.length} ta yangi faktura qo'shildi` + (result.pending.length + result.written.length ? `, ${result.pending.length + result.written.length} tasi avval yuklangan` : '') + (result.renamed ? `, ${result.renamed} ta fakturada tovar nomi tuzatildi` : '') + (failed.length ? `, ${failed.length} ta fayl o'qilmadi` : ''),
+      message: `${result.added.length + (result.didox?.invoices?.added || 0)} ta yangi faktura qo'shildi` + (result.pending.length + result.written.length ? `, ${result.pending.length + result.written.length} tasi avval yuklangan` : '') + (result.renamed ? `, ${result.renamed} ta fakturada tovar nomi tuzatildi` : '') + (failed.length ? `, ${failed.length} ta fayl o'qilmadi` : ''),
     })
   } catch (err) { if (!handleBuxError(err, res)) next(err) }
 }
@@ -223,7 +226,7 @@ async function isDidoxSource(name: string, buf: Buffer, depth = 0): Promise<bool
   try { zip = await JSZip.loadAsync(buf) } catch { return false }
   const entries = Object.values(zip.files).filter(e => !e.dir && !/(^|\/)__MACOSX\//.test(e.name))
   if (entries.some(e => /\.(json|xlsx|csv)$/i.test(e.name))) return true
-  for (const e of entries.filter(x => /\.zip$/i.test(x.name)).slice(0, 3)) if (await isDidoxSource(e.name, await e.async('nodebuffer'), depth + 1)) return true
+  for (const e of entries.filter(x => /\.zip$/i.test(x.name))) if (await isDidoxSource(e.name, await e.async('nodebuffer'), depth + 1)) return true
   return false
 }
 
@@ -294,9 +297,11 @@ function manualData(b: any) {
     productMxik: digitsOnly(it.productMxik).slice(0, 20) || null,
     unitName: String(it.unitName || 'tonna').slice(0, 20),
     quantity: Math.max(0, num(it.quantity)),
+    ...(num(it.unitQty) > 0 && isUnweighable(it) ? { unitQty: num(it.unitQty) } : {}),
+    ...(digitsOnly(it.unitCode) ? { unitCode: digitsOnly(it.unitCode).slice(0, 12) } : {}),
     price: Math.max(0, num(it.price)),
     vatRate: num(it.vatRate), vatSum: num(it.vatSum),
-    totalSum: num(it.totalSum) || Math.round(num(it.quantity) * num(it.price) * 100) / 100,
+    totalSum: num(it.totalSum) || Math.round((isUnweighable(it) ? nativeTotal(it) : num(it.quantity)) * num(it.price) * 100) / 100,
     packaging: ['bag', 'bulk'].includes(it.packaging) ? it.packaging : null,
   })).filter((it: any) => it.quantity > 0)
   const quantity = items.length ? items.reduce((s: number, it: any) => s + it.quantity, 0) : Math.max(0, num(b.quantity))
@@ -362,6 +367,30 @@ export async function setPackaging(req: BuxRequest, res: Response, next: NextFun
       data = { items }
     }
     const inv = await (prisma as any).buxInvoice.update({ where: { id: ex.id }, data })
+    res.json({ success: true, data: serializeInvoice(inv) })
+  } catch (err) { if (!handleBuxError(err, res)) next(err) }
+}
+
+/** Taxta (m³), dona kabi tovarning umumiy og'irligi: tovarlarga hajmi nisbatida bo'linadi; fakturadagi miqdor saqlanadi */
+export async function setTons(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { orgId } = req.buxUser!
+    const total = Math.round(num(String(req.body?.tons ?? '').replace(',', '.')) * 1000) / 1000
+    if (!(total > 0) || total > 100000) throw new BuxError("Og'irlikni tonnada kiriting (masalan, 24.5)")
+    const inv = await withOrgLock(orgId, async (tx: any) => {
+      const ex = await tx.buxInvoice.findFirst({ where: { id: req.params.id, orgId } })
+      if (!ex) throw new BuxError('Faktura topilmadi', 404)
+      const old: any[] = Array.isArray(ex.items) ? ex.items : []
+      if (!old.some(isUnweighable)) throw new BuxError('Bu faktura tonnada — og\'irlik kiritish shart emas')
+      const trips = await tx.buxTrip.findMany({ where: { orgId, invoiceId: ex.id }, select: { ttnNumber: true } })
+      if (trips.length) throw new BuxError(`Bu fakturaga TTY yozilgan (${trips.slice(0, 5).map((t: any) => t.ttnNumber).join(', ')}) — og'irlikni o'zgartirish uchun avval TTY'ni bekor qiling`, 409)
+      const items = applyTons(old, total)
+      if (items.some((it: any) => !(num(it.quantity) > 0))) throw new BuxError("Og'irlik juda kichik — tovarlarga bo'linmaydi")
+      const quantity = Math.round(items.reduce((s: number, it: any) => s + num(it.quantity), 0) * 1000) / 1000
+      // Didox'da yozilgan qism ham yangi og'irlikka mos tonnaga o'tadi
+      const ttyQty = ex.ttyQty == null || !(num(ex.quantity) > 0) ? undefined : Math.round(num(ex.ttyQty) * quantity / num(ex.quantity) * 1000) / 1000
+      return tx.buxInvoice.update({ where: { id: ex.id }, data: { items, quantity, ...(ttyQty === undefined ? {} : { ttyQty }) } })
+    })
     res.json({ success: true, data: serializeInvoice(inv) })
   } catch (err) { if (!handleBuxError(err, res)) next(err) }
 }

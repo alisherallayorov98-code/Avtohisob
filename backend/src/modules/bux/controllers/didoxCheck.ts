@@ -7,12 +7,13 @@ import ExcelJS from 'exceljs'
 import { prisma } from '../../../lib/prisma'
 import { BuxRequest } from '../middleware/buxAuth'
 import { BuxError, handleBuxError } from '../lib/buxCommon'
-import { DIDOX_SHEET, DIDOX_HEADER, DIDOX_MERGES, DIDOX_DATA_ROW, colIndex, itemsOf } from '../lib/didoxRows'
+import { DIDOX_SHEET, DIDOX_HEADER, DIDOX_MERGES, DIDOX_DATA_ROW, colIndex, itemsOf, amountsOf } from '../lib/didoxRows'
 import JSZip from 'jszip'
 import { reconcileDidox, looksLikeImportTemplate, ReconError, Cell, ReconResult, waybillRow, WAYBILL_HEADER, mergeRecon, normNo, normDate, TripState } from '../lib/didoxReconcile'
 import { ttyState, TtyState, lookedAtTargets, waybillMismatch } from '../lib/ttyControl'
 import { groupByTty, reportMessage, ReportRow } from '../lib/didoxFileCheck'
 import { parseWaybill, MWaybill } from '../lib/invoiceTtyMatch'
+import { storedItemQty } from '../lib/tripItems'
 import { loadSettings } from './settings'
 
 const DIDOX_COLS = DIDOX_HEADER[0].length
@@ -179,6 +180,17 @@ export const tripItemRows = (inv: any, packaging: string, items?: unknown) => Ar
   packaging: packaging === 'bag' || packaging === 'bulk' ? packaging : 'any',
 } as any).length : 1
 
+/** Reysning Didox'dagi miqdori: og'irligi kiritilgan taxtada — m³, qolganida tonnaning o'zi */
+export function tripAmount(inv: any, t: any): number {
+  const items = Array.isArray(inv?.items) ? inv.items : []
+  if (!items.some((it: any) => Number(it.unitQty) > 0)) return Number(t.quantity)
+  const parts = amountsOf({
+    invoice: { packaging: inv.packaging, quantity: Number(inv.quantity), items }, quantity: Number(t.quantity),
+    packaging: t.packaging === 'bag' || t.packaging === 'bulk' ? t.packaging : 'any', itemQty: storedItemQty(t.items, items, Number(t.quantity)),
+  } as any)
+  return Math.round(parts.reduce((s, p) => s + p.amount, 0) * 1000) / 1000
+}
+
 /** Fayl reyslari: asosiy fayl — batchId, qayta yuborish fayli — retryBatchId */
 export const batchTripWhere = (orgId: string, b: { id: string; kind?: string | null }) =>
   b.kind === 'retry' ? { orgId, retryBatchId: b.id } : { orgId, batchId: b.id }
@@ -251,7 +263,7 @@ export async function runDidoxCheck(orgId: string, scopeWhere: any, files: Expre
   for (const t of trips) {
     const docs = docsBy.get(`${normNo(t.ttnNumber)}|${t.date}|${String(t.buyerTin).replace(/\D/g, '')}`)
     if (!docs || t.didoxSource === 'manual') continue // qo'lda tekshirilgan — odam qarori ustun
-    const m = waybillMismatch(Number(t.quantity), tripItemRows(invById.get(t.invoiceId), t.packaging, t.items), docs)
+    const m = waybillMismatch(tripAmount(invById.get(t.invoiceId), t), tripItemRows(invById.get(t.invoiceId), t.packaging, t.items), docs)
     mismatch.set(m, [...(mismatch.get(m) || []), t.id])
   }
   await prisma.$transaction([

@@ -3,6 +3,7 @@
 // Rad etilgan va bekor qilingan fakturaga TTY yozilmaydi: "TTY yozilmagan" ro'yxatiga kirmaydi, ETTN yaratilmaydi.
 // Ustunlar sarlavha NOMIDAN (ru/uz) topiladi; STIR ustuni topilmasa — ma'lumotdan (9/14 raqamli, korxona STIR'i emas).
 
+import { invoiceNeedsTons } from './itemWeight'
 import { Cell, normDate, normNo } from './didoxReconcile'
 
 export type DocStatus = 'signed' | 'pending' | 'draft' | 'rejected' | 'cancelled' | 'unknown'
@@ -110,11 +111,13 @@ export const STATUS_FRESH_HOURS = 24
 /** Ro'yxatdagi eng yangi hujjatdan shuncha kun o'tgan bo'lsa — ro'yxat eski (yuklangan payt emas, shu sana olinadi) */
 const LIST_STALE_DAYS = 3
 
+export const TONS_NEEDED = "Tovar tonnada emas (m³ yoki dona) — og'irligini kiriting: \"Tonnani kiriting\""
+
 /**
  * Fakturaga TTY yozish mumkinmi (yangi fayl, qayta yuborish, mashina almashtirish — YAGONA qoida).
  * Noma'lum = mumkin emas: holati Didox ro'yxati bilan tasdiqlanmagan faktura ham to'xtatiladi. null — mumkin.
  */
-export function ttyBlockReason(inv: { didoxDocStatus?: string | null; didoxDocStatusText?: string | null; didoxDocStatusAt?: Date | string | null }, now = Date.now()): string | null {
+export function ttyBlockReason(inv: { didoxDocStatus?: string | null; didoxDocStatusText?: string | null; didoxDocStatusAt?: Date | string | null; items?: unknown }, now = Date.now()): string | null {
   const st = inv.didoxDocStatus as DocStatus | null | undefined
   if (!st) return "Didox holati tekshirilmagan — Didox fakturalar ro'yxatini (Excel) \"Hisob-fakturalar\" sahifasiga yuklang"
   if (st === 'rejected' || st === 'cancelled') return `Didox'da ${DOC_STATUS_LABEL[st].toLowerCase()} — bunday fakturaga TTY yozilmaydi`
@@ -122,6 +125,7 @@ export function ttyBlockReason(inv: { didoxDocStatus?: string | null; didoxDocSt
   if (st !== 'signed' && st !== 'pending') return `Didox holati tushunarsiz ("${inv.didoxDocStatusText || '?'}") — Didox'da tekshiring`
   const at = inv.didoxDocStatusAt ? new Date(inv.didoxDocStatusAt).getTime() : 0
   if (!(now - at <= STATUS_FRESH_HOURS * 3600_000)) return "Didox holati eskirgan (24 soatdan oshgan) — yangi fakturalar ro'yxatini (Excel) yuklang"
+  if (invoiceNeedsTons(inv)) return TONS_NEEDED
   return null
 }
 

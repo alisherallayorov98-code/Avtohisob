@@ -9,7 +9,7 @@ import { listUsers, createUser, updateUser } from '../controllers/users'
 import { getSettings, saveSettings, testSoliqHandler, importDesktop } from '../controllers/settings'
 import { listVehicles, createVehicle, updateVehicle, deleteVehicle, listFleetCandidates, importFromFleet } from '../controllers/vehicles'
 import { listCustomers, saveCustomer, deleteCustomer, lookupCustomer, confirmCustomerAddress, autoFixCustomers } from '../controllers/customers'
-import { listInvoices, listInvoiceIds, uploadInvoices, createInvoice, updateInvoice, setPackaging, setWritten, deleteInvoices } from '../controllers/invoices'
+import { listInvoices, listInvoiceIds, uploadInvoices, createInvoice, updateInvoice, setPackaging, setTons, setWritten, deleteInvoices } from '../controllers/invoices'
 import {
   planEttn, generateEttn, listBatches, getBatch, downloadBatch, cancelBatch, getReport, exportReportXlsx, getDashboard,
 } from '../controllers/ettn'
@@ -56,6 +56,7 @@ router.post('/invoices/upload', manage, pdfUpload.array('files', 100), uploadInv
 router.post('/invoices', manage, createInvoice)
 router.put('/invoices/:id', manage, updateInvoice)
 router.patch('/invoices/:id/packaging', manage, setPackaging)
+router.patch('/invoices/:id/tons', manage, setTons)
 router.post('/invoices/written', manage, setWritten)
 router.post('/invoices/delete', manage, deleteInvoices)
 

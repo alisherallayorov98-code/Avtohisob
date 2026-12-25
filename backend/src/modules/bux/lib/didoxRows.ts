@@ -14,6 +14,7 @@ import { resolveStreetHouse, formatStreetHouse } from './streetHouse'
 import { effectivePackaging } from './cargoType'
 import { EttnAllocation, EttnItem, DEFAULT_MXIK, normalizePlate, oblastDistance, regionName, districtName } from './ettnRows'
 import { cleanText, latinPlate, splitQty, weightTons } from './ttyAnomaly'
+import { nativeOf, isUnweighable } from './itemWeight'
 import { nextTtyNumber, ttyNoKey } from './invoiceTtyMatch'
 
 export const DIDOX_SHEET = template.sheet as string
@@ -82,6 +83,14 @@ export function itemsOf(a: EttnAllocation): EttnItem[] {
   return filtered.length ? filtered : all
 }
 
+/** Reys tovarlari: tons — og'irlik, amount — Didox'ga yoziladigan miqdor (fakturadagi birlikda: tonna yoki m³) */
+export function amountsOf(a: EttnAllocation): { it: EttnItem; tons: number; amount: number }[] {
+  const items = itemsOf(a)
+  // Yaxlitlash qoldig'i oxirgi tovarga — yig'indi reys miqdoriga aniq teng
+  const tons = a.itemQty?.length ? a.itemQty.map(x => x.qty) : splitQty(a.quantity, items.map(it => Number(it.quantity) || 0))
+  return items.map((it, k) => ({ it, tons: tons[k], amount: nativeOf(a.itemQty?.length ? a.invoice.items[a.itemQty[k].i] : it, tons[k]) }))
+}
+
 /** Didox talab qiladigan maydonlar — Excel yaratishdan oldin (takrorsiz) */
 export function validateDidox(list: EttnAllocation[], s: DidoxSettings): string[] {
   const errors: string[] = []
@@ -123,7 +132,7 @@ export function didoxWarnings(list: EttnAllocation[]): string[] {
     out.push(`${tag}: ${items.length} xil tovar — Didox'ga yuklagach BITTA TTY va ${items.length} qator, jami ${a.quantity} bo'lganini tekshiring`)
     const groupQty = items.reduce((t, it) => t + (Number(it.quantity) || 0), 0)
     if (units.size > 1 && Math.abs(groupQty - a.quantity) > 0.001) out.push(`${tag}: tovarlar har xil o'lchov birligida (${[...units].join(', ')}) va faktura bir necha mashinaga bo'lingan — har tovar miqdorini faylda tekshiring`)
-    const odd = items.filter(it => weightTons(it.unitName, 1) === null).map(it => cleanText(it.unitName))
+    const odd = items.filter(it => weightTons(it.unitName, 1) === null && !(isUnweighable(it) && Number(it.unitQty) > 0)).map(it => cleanText(it.unitName))
     if (odd.length) out.push(`${tag}: o'lchov birligi "${[...new Set(odd)].join(', ')}" — brutto/netto og'irligi miqdorga teng yoziladi, Didox'da tekshiring`)
   }
   return [...new Set(out)]
@@ -156,18 +165,15 @@ export function buildDidoxRows(list: EttnAllocation[], s: DidoxSettings): DidoxR
     if (!used.has(inv.id)) used.set(inv.id, new Set((inv.usedTtyNumbers || []).map(ttyNoKey)))
     const ttnNumber = a.ttnNumber || nextTtyNumber(String(inv.invoiceNumber), used.get(inv.id)!, counters[inv.id] ||= { n: 0 })
     ttnNumbers.push(ttnNumber)
-    const items = itemsOf(a)
-    // Yaxlitlash qoldig'i oxirgi tovarga — yig'indi reys miqdoriga aniq teng
-    const qtys = a.itemQty?.length ? a.itemQty.map(x => x.qty) : splitQty(a.quantity, items.map(it => Number(it.quantity) || 0))
+    const items = amountsOf(a)
     const unloadOblast = String(a.address.oblastCode || '1726')
     const distance = oblastDistance(loadOblast, unloadOblast)
     const perKm = (a.vehicle.ownerType || 'own') === 'third_party' && !digits(a.vehicle.customerTin) ? costPerKm : 1
     const buyer = numOrEmpty(inv.buyerTin)
     const driver = numOrEmpty(a.vehicle.driverPinfl)
 
-    items.forEach((it, k) => {
-      const qty = qtys[k]
-      const weight = weightTons(it.unitName, qty) ?? qty
+    items.forEach(({ it, tons, amount: qty }, k) => {
+      const weight = weightTons(it.unitName, tons) ?? tons
       const price = Math.round((Number(it.price) || 0) * 1e5) / 1e5 // Didox: verguldan keyin 5 xonagacha
       const row: (string | number)[] = new Array(COLS).fill('')
       const set = (col: string, v: string | number) => { if (k === 0 || (colIndex(col) >= ITEM_FROM && colIndex(col) <= ITEM_TO)) row[colIndex(col)] = v }

@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import {
   FileText, UploadCloud, Plus, Search, Sparkles, CheckCircle2, Clock, MoreHorizontal, Pencil, Trash2, RotateCcw, Check,
-  FileWarning, Copy, X, Loader2, ExternalLink, PenLine, AlertTriangle, ShieldCheck, Download, FileX,
+  FileWarning, Copy, X, Loader2, ExternalLink, PenLine, AlertTriangle, ShieldCheck, Download, FileX, Scale,
 } from 'lucide-react'
 import buxApi, { errMsg, downloadFile, errorText } from '../lib/buxApi'
 import { fmtDay, tons, money, PACKAGING } from '../lib/format'
@@ -21,6 +21,8 @@ interface Invoice {
   didox?: 'problem' | 'waiting' | 'sent' | null
   ttyStatus?: 'full' | 'partial' | 'none' | null; ttyQty?: number | null; ttyNumbers?: string[] | null; ttyMatch?: string | null
   didoxDocStatus?: string | null; didoxDocStatusText?: string | null; ttyBlock?: string | null
+  /** Tonnada o'lchanmaydigan tovar (taxta — m³): asl miqdor va kiritilgan og'irlik */
+  needsTons?: boolean; nativeQty?: number; nativeUnit?: string; nativeTons?: number | null
 }
 const VOID_LABEL: Record<string, string> = { rejected: 'Didox: rad etilgan', cancelled: 'Didox: bekor qilingan' }
 type Status = 'pending' | 'written' | 'problem' | 'notty' | 'partial' | 'void' | 'all'
@@ -88,7 +90,10 @@ export default function InvoicesPage() {
   }, [data, highlight])
   const sel = useMemo(() => rows.filter(r => selected.has(r.id)), [rows, selected])
   const ready = useMemo(() => rows.filter(r => !r.written && !r.ttyBlock), [rows])
-  const selTons = sel.reduce((s, r) => s + r.quantity, 0)
+  const selTons = sel.reduce((s, r) => s + (r.needsTons ? 0 : r.quantity), 0)
+  const [weigh, setWeigh] = useState<Invoice | null>(null)
+  const noTons = rows.filter(r => !r.written && r.needsTons).length
+  const noStatus = rows.length - ready.length - rows.filter(r => !r.written && r.ttyBlock && r.needsTons).length
   const allChecked = rows.length > 0 && rows.every(r => selected.has(r.id))
 
   async function upload(files: FileList | File[]) {
@@ -105,7 +110,7 @@ export default function InvoicesPage() {
       const pdfPart = d.added.length + d.pending.length + d.written.length + d.duplicates + d.failed.length + (d.routed?.length || 0) > 0
       if (pdfPart || !d.didox) setResult(d); else setDidoxResult(d.didox)
       qc.invalidateQueries({ queryKey: ['bux'] })
-      if (res.data.data.added.length) setStatus('pending')
+      if (d.added.length || d.didox?.invoices?.added) setStatus('pending')
     } catch (err) { toast.error(errMsg(err, 'Yuklashda xato')) } finally { setUploading(null); if (fileRef.current) fileRef.current.value = '' }
   }
 
@@ -197,7 +202,8 @@ export default function InvoicesPage() {
             {ready.length > 0
               ? <Button size="sm" variant="primary" icon={<Sparkles className="w-3.5 h-3.5" />} onClick={() => setDispatchIds(ready.slice(0, 500).map(r => r.id))}>Tayyor {ready.length} tasiga ETTN yaratish</Button>
               : <span className="text-slate-600">Hozircha TTY yozishga tayyor faktura yo'q.</span>}
-            {rows.length > ready.length && <span className="text-slate-600">{rows.length - ready.length} tasining Didox holati tasdiqlanmagan yoki eskirgan — Didox'dan fakturalar ro'yxatini (Excel) shu sahifaga tashlang.</span>}
+            {noTons > 0 && <span className="text-rose-700">{noTons} tasida tovar tonnada emas — “Tonnani kiriting”ni bosing.</span>}
+            {noStatus > 0 && <span className="text-slate-600">{noStatus} tasining Didox holati tasdiqlanmagan yoki eskirgan — Didox'dan fakturalar ro'yxatini (Excel) shu sahifaga tashlang.</span>}
           </div>
         )}
         {uploaded && <p className="px-4 py-2 text-xs text-indigo-700 bg-indigo-50/60 border-b border-indigo-100">Faqat {fmtDay(uploaded)} kuni saytga yuklangan fakturalar</p>}
@@ -243,7 +249,13 @@ export default function InvoicesPage() {
                     </td>
                     <td><div className="flex flex-wrap gap-1">{r.groups.map(g => <Badge key={g.packaging} className={PACKAGING[g.packaging]?.cls}>{PACKAGING[g.packaging]?.short}</Badge>)}</div></td>
                     <td className="text-right">
-                      <p className="font-semibold text-slate-900 tabular-nums">{tons(r.quantity)} t</p>
+                      {r.needsTons
+                        ? <p className="font-semibold text-slate-900 tabular-nums">{tons(r.nativeQty)} {r.nativeUnit}</p>
+                        : <p className="font-semibold text-slate-900 tabular-nums">{tons(r.quantity)} t</p>}
+                      {!r.needsTons && !!r.nativeQty && <p className="text-xs text-slate-500 tabular-nums">{tons(r.nativeQty)} {r.nativeUnit}</p>}
+                      {r.needsTons && (manage && !r.tripCount
+                        ? <button onClick={e => { e.stopPropagation(); setWeigh(r) }} className="mt-1 text-xs font-medium text-rose-700 underline underline-offset-2 hover:text-rose-800">Tonnani kiriting</button>
+                        : <p className="text-xs text-rose-700">tonna kiritilmagan</p>)}
                       {r.totalSum > 0 && <p className="text-xs text-slate-500 tabular-nums">{money(r.totalSum)} so'm</p>}
                     </td>
                     <td>
@@ -271,6 +283,7 @@ export default function InvoicesPage() {
                         <div className="absolute right-3 top-10 z-20 w-56 bg-white rounded-xl shadow-xl ring-1 ring-slate-200 py-1.5 bux-pop" onClick={e => e.stopPropagation()}>
                           <MenuItem icon={<Sparkles className="w-4 h-4" />} onClick={() => { setMenu(null); setDispatchIds([r.id]) }}>ETTN yaratish</MenuItem>
                           <MenuItem icon={<Pencil className="w-4 h-4" />} onClick={() => { setMenu(null); setForm({ invoice: r }) }}>Tahrirlash</MenuItem>
+                          {!!r.nativeQty && !r.tripCount && <MenuItem icon={<Scale className="w-4 h-4" />} onClick={() => { setMenu(null); setWeigh(r) }}>Tonnani kiritish</MenuItem>}
                           {r.written
                             ? <MenuItem icon={<RotateCcw className="w-4 h-4" />} onClick={() => { setMenu(null); markWritten([r.id], false) }}>Qayta yozishga qaytarish</MenuItem>
                             : <MenuItem icon={<Check className="w-4 h-4" />} onClick={() => { setMenu(null); markWritten([r.id], true) }}>Yozilgan deb belgilash</MenuItem>}
@@ -321,6 +334,7 @@ export default function InvoicesPage() {
       )}
       {result && <UploadResult r={result} files={lastFiles.current} onClose={() => { const d = result.didox; setResult(null); if (d) setDidoxResult(d) }} onUndo={ids => { setResult(null); setDel(ids) }} onManualSaved={showSaved} />}
       {dispatchIds && <DispatchModal invoiceIds={dispatchIds} onClose={() => { setDispatchIds(null); setSelected(new Set()) }} />}
+      {weigh && <TonsModal inv={weigh} onClose={() => setWeigh(null)} />}
       {didoxCheck && <DidoxCheckModal onClose={() => setDidoxCheck(false)} />}
       {didoxResult && <DidoxCheckModal initial={didoxResult} onClose={() => setDidoxResult(null)} />}
       {form && <InvoiceFormModal invoice={form.invoice} onClose={() => setForm(null)} onSaved={inv => { if (!form.invoice) showSaved(inv) }} />}
@@ -355,6 +369,33 @@ export default function InvoicesPage() {
         </div>
       </Modal>
     </div>
+  )
+}
+
+/** Tonnada o'lchanmaydigan tovar (taxta — m³) og'irligi: mashina sig'imi va TTY'dagi vazn shundan */
+function TonsModal({ inv, onClose }: { inv: Invoice; onClose: () => void }) {
+  const qc = useQueryClient()
+  const [v, setV] = useState(inv.nativeTons ? String(inv.nativeTons) : '')
+  const [saving, setSaving] = useState(false)
+  const n = Number(v.replace(',', '.'))
+  async function save() {
+    if (!(n > 0)) { toast.error("Og'irlikni tonnada kiriting"); return }
+    setSaving(true)
+    try {
+      await buxApi.patch(`/invoices/${inv.id}/tons`, { tons: n })
+      toast.success(`Faktura № ${inv.invoiceNumber}: ${tons(n)} t`)
+      qc.invalidateQueries({ queryKey: ['bux'] }); onClose()
+    } catch (err) { toast.error(errMsg(err)) } finally { setSaving(false) }
+  }
+  return (
+    <Modal open onClose={onClose} size="sm" title="Tonnani kiriting" subtitle={`Faktura № ${inv.invoiceNumber}`}
+      footer={<><Button variant="ghost" onClick={onClose}>Bekor qilish</Button><Button variant="primary" loading={saving} onClick={save}>Saqlash</Button></>}>
+      <form className="space-y-3 text-sm text-slate-600" onSubmit={e => { e.preventDefault(); save() }}>
+        <p>Fakturada <b className="text-slate-900">{tons(inv.nativeQty)} {inv.nativeUnit}</b> yozilgan. Shu tovarning hammasi necha tonna?</p>
+        <Input value={v} onChange={e => setV(e.target.value)} inputMode="decimal" placeholder="masalan, 24.5" autoFocus />
+        <p className="text-xs text-slate-500">Tovar bir necha qator bo'lsa, og'irlik miqdoriga qarab bo'linadi. TTY'da miqdor {inv.nativeUnit} bo'lib qoladi, vazni tonnada yoziladi.</p>
+      </form>
+    </Modal>
   )
 }
 

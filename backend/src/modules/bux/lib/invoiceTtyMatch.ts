@@ -16,6 +16,8 @@ export interface MInvoice {
   quantity: number
   items: { mxik: string; qty: number }[]
   waybillLocalIds?: string[]
+  /** "To'liq" uchun ruxsat etilgan farq (m³ ↔ tonna yaxlitlashi) */
+  tolerance?: number
 }
 
 export interface MWaybill {
@@ -199,7 +201,7 @@ export function matchInvoiceTty(invoices: MInvoice[], waybillsRaw: MWaybill[], c
     const needTotal = [...n.values()].reduce((s, x) => s + x, 0)
     const covered = [...n.entries()].reduce((s, [k, q]) => s + Math.min(q, g.get(k) || 0), 0)
     const qty = r3([...g.values()].reduce((s, x) => s + x, 0))
-    const status: TtyCover = covered <= 0.0005 ? 'none' : covered >= needTotal - 0.001 ? 'full' : 'partial'
+    const status: TtyCover = covered <= 0.0005 ? 'none' : covered >= needTotal - (inv.tolerance ?? 0.001) ? 'full' : 'partial'
     perInvoice[inv.id] = { status, qty, numbers: nums.get(inv.id) || [], match: how.get(inv.id) || null }
   }
   return { perInvoice, orphans, foreign, period }

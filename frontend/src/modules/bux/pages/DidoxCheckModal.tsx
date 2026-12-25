@@ -22,7 +22,10 @@ export interface Result {
   invoices?: InvoiceTtyResult | null
 }
 interface InvRow { id: string; invoiceNumber: string; invoiceDate: string; buyerName: string; buyerTin: string; quantity: number; ttyQty: number; numbers: string[]; days: number }
+/** Yuklash hisoboti: har faktura bitta qator */
+export interface DocResult { file: string; invoiceNumber?: string; invoiceDate?: string; buyerName?: string; reason: string; outcome: 'added' | 'exists' | 'rejected'; place?: 'pending' | 'written' | 'void'; needsTons?: boolean }
 export interface InvoiceTtyResult {
+  results?: DocResult[]
   facturas: number; added: number; notOurs: number; waybills: number; foreign: number; autoWritten?: number
   period: { from: string; to: string } | null
   counts: { full: number; partial: number; none: number }
@@ -187,6 +190,38 @@ function Trips({ list }: { list: TripView[] }) {
   )
 }
 
+const OUTCOME = {
+  added: { label: "Qo'shildi", cls: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },
+  exists: { label: 'Allaqachon bor', cls: 'bg-slate-100 text-slate-600 ring-slate-200' },
+  rejected: { label: 'Qabul qilinmadi', cls: 'bg-rose-50 text-rose-700 ring-rose-200' },
+}
+const PLACE = { pending: 'Kutilmoqda', written: 'Yozilgan', void: 'Rad / bekor' }
+
+/** Fayldagi har faktura nima bo'ldi: qo'shildi / allaqachon bor / qabul qilinmadi — jami fayldagi songa teng */
+function DocResults({ list }: { list: DocResult[] }) {
+  const n = (o: DocResult['outcome']) => list.filter(r => r.outcome === o).length
+  const order = { rejected: 0, added: 1, exists: 2 }
+  const sorted = [...list].sort((a, b) => order[a.outcome] - order[b.outcome])
+  return (
+    <div className="space-y-2">
+      <p className="text-sm text-slate-700">Faylda <b>{list.length}</b> ta faktura: <b className="text-emerald-700">{n('added')}</b> qo'shildi, <b>{n('exists')}</b> allaqachon bor, <b className={n('rejected') ? 'text-rose-700' : ''}>{n('rejected')}</b> qabul qilinmadi.</p>
+      <div className="overflow-x-auto max-h-[300px] rounded-xl ring-1 ring-slate-200">
+        <table className="bux-table w-full text-sm min-w-[600px]">
+          <thead><tr><th>Faktura</th><th>Mijoz</th><th>Natija</th><th>Izoh</th></tr></thead>
+          <tbody>{sorted.map((r, i) => (
+            <tr key={i}>
+              <td className="max-w-[200px]">{r.invoiceNumber ? <><p className="font-medium text-slate-900 whitespace-nowrap">№ {r.invoiceNumber}</p><p className="text-xs text-slate-500">{fmtDay(r.invoiceDate)}</p></> : <p className="text-xs text-slate-500 break-all">{r.file}</p>}</td>
+              <td className="max-w-[220px] truncate text-slate-700">{r.buyerName || '—'}</td>
+              <td className="whitespace-nowrap"><Badge className={OUTCOME[r.outcome].cls}>{OUTCOME[r.outcome].label}</Badge></td>
+              <td className="text-slate-600">{[r.reason, r.place && `“${PLACE[r.place]}” bo'limida`].filter(Boolean).join(' · ')}{r.needsTons && <p className="text-rose-700">Tonnani kiriting — tovar tonnada emas</p>}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
 /** Faktura ↔ Didox TTY qamrovi: qaysi fakturaga TTY yozilmagan / qisman */
 function InvoiceSummary({ r }: { r: InvoiceTtyResult }) {
   const [tab, setTab] = useState<'none' | 'partial' | 'orphans'>(r.counts.none ? 'none' : r.counts.partial ? 'partial' : 'orphans')
@@ -196,11 +231,15 @@ function InvoiceSummary({ r }: { r: InvoiceTtyResult }) {
     <div className="space-y-3">
       <p className="text-sm font-semibold text-slate-800">Fakturalar holati yangilandi</p>
       <DocStatusBlock d={r.docStatus} />
+      {!!r.results?.length && <DocResults list={r.results} />}
       <p className="text-sm text-slate-600">Bu faylda TTY'lar yo'q, shuning uchun ular tekshirilmadi. Tekshirish uchun Didox arxivini (zip) ham yuklang.</p>
     </div>
   )
+  // Birorta ham faktura/TTY olinmadi — faqat sabablari
+  if (!r.facturas && !r.waybills && r.results?.length) return <DocResults list={r.results} />
   return (
     <div className="space-y-3">
+      {!!r.results?.length && <DocResults list={r.results} />}
       <p className="text-sm font-semibold text-slate-800">Fakturalar va TTY'lar{r.period ? <span className="font-normal text-slate-500"> · {fmtDay(r.period.from)} — {fmtDay(r.period.to)}</span> : null}</p>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <Box tone="emerald" label="TTY to'liq yozilgan" value={r.counts.full} hint={r.autoWritten ? `${r.autoWritten} tasi Didox'da yozilgan — "yozildi" qilindi` : undefined} />
