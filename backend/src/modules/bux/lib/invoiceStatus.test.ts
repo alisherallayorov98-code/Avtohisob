@@ -1,4 +1,4 @@
-import { docStatus, parseInvoiceList, matchListRow, ttyBlockReason, resolveStatuses, listAsOf, ListRow } from './invoiceStatus'
+import { docStatus, parseInvoiceList, matchListRow, ttyBlockReason, ttyStatusWarning, resolveStatuses, listAsOf, ListRow } from './invoiceStatus'
 
 const CO = '300000001'
 
@@ -56,15 +56,15 @@ describe('Didox fakturalar ro\'yxati', () => {
   })
 })
 
-describe('TTY yozish qoidasi: noma\'lum = mumkin emas', () => {
+describe('TTY yozish qoidasi', () => {
   const now = Date.parse('2026-12-23T10:00:00Z')
   const at = new Date(now - 3600_000)
-  it('faqat yangi tasdiqlangan imzolangan/kutilayotgan faktura o\'tadi', () => {
-    expect(ttyBlockReason({ didoxDocStatus: 'signed', didoxDocStatusAt: at }, now)).toBeNull()
-    expect(ttyBlockReason({ didoxDocStatus: 'pending', didoxDocStatusAt: at }, now)).toBeNull()
-    for (const st of [null, 'rejected', 'cancelled', 'draft', 'unknown', 'xyz']) expect(ttyBlockReason({ didoxDocStatus: st, didoxDocStatusAt: at }, now)).toBeTruthy()
-    expect(ttyBlockReason({ didoxDocStatus: 'signed', didoxDocStatusAt: new Date(now - 25 * 3600_000) }, now)).toContain('eskirgan')
-    expect(ttyBlockReason({ didoxDocStatus: 'signed' }, now)).toContain('eskirgan')
+  it('rad / bekor / qoralama / tushunarsiz holat to\'xtatadi; tekshirilmagan yoki eskirgani — faqat ogohlantirish', () => {
+    for (const st of ['rejected', 'cancelled', 'draft', 'unknown', 'xyz']) expect(ttyBlockReason({ didoxDocStatus: st })).toBeTruthy()
+    for (const st of ['signed', 'pending', null]) expect(ttyBlockReason({ didoxDocStatus: st })).toBeNull()
+    expect(ttyStatusWarning({ didoxDocStatus: 'signed', didoxDocStatusAt: at }, now)).toBeNull()
+    expect(ttyStatusWarning({ didoxDocStatus: 'signed', didoxDocStatusAt: new Date(now - 25 * 3600_000) }, now)).toContain('eski')
+    expect(ttyStatusWarning({ didoxDocStatus: null }, now)).toContain('tekshirilmagan')
   })
   it('Отменен / Недействителен / Возвращен — bekor', () => {
     for (const s of ['Отменен', 'Отменён', 'Недействителен', 'Возвращен', 'Qaytarilgan', 'Қайтарилган']) expect(docStatus(s)).toBe('cancelled')

@@ -11,7 +11,9 @@ import { buildDidoxRows, validateDidox, didoxWarnings, DidoxSettings, FILE_LAYOU
 import { checkDidoxRows } from '../lib/didoxFileCheck'
 import { preflightFor } from './ttyAnalysis'
 import { ACTIVE_DOC } from './invoiceTty'
-import { ttyBlockReason } from '../lib/invoiceStatus'
+import { ttyBlockReason, ttyStatusWarning } from '../lib/invoiceStatus'
+import { duplicateReason, twinInvoices } from '../lib/ttyDuplicate'
+import { voidDeletedTrips } from './ttyVoid'
 import { writeDidoxWorkbook, storedRows, batchTripWhere } from './didoxCheck'
 import { ttyState, tripGroup, waitingDays } from '../lib/ttyControl'
 import { planTtnDate, checkTtnDate, DEFAULT_BACKDATE_DAYS } from '../lib/ttnDate'
@@ -79,11 +81,11 @@ type CoverMap = Awaited<ReturnType<typeof loadCoverage>>
 const coveredErrors = (invoices: any[], cover: CoverMap) => invoices.filter(i => cover.get(i.id)!.cov.target <= 0).map(i => {
   const c = cover.get(i.id)!
   const nums = [...c.trips.map(t => t.ttnNumber), ...c.cov.didoxNumbers]
-  return `Faktura № ${i.invoiceNumber}: TTY to'liq yozilgan (${nums.slice(0, 6).join(', ')}${nums.length > 6 ? '…' : ''}) — qayta yozilmaydi. Muammoli TTY'ni "TTY nazorati"da qayta yuboring`
+  return `Faktura № ${i.invoiceNumber}: TTY to'liq yozilgan (${nums.slice(0, 6).join(', ')}${nums.length > 6 ? '…' : ''}) — qayta yozilmaydi. Muammoli TTY'ni "TTY nazorati"da qayta yuboring` + (c.cov.didoxNumbers.length ? `. Didox'da bekor qilingan bo'lsa — faktura menyusida "Didox'dagi TTY bekor qilingan"` : '')
 })
 /** Holatni solishtirish uchun iz: boshqa oynada o'zgargan bo'lsa fayl yaratilmaydi */
 const stateKey = (invoices: any[], trips: any[]) => JSON.stringify([
-  invoices.map(i => [i.id, i.written, i.didoxDocStatus, num(i.quantity), num(i.ttyQty)]).sort(), trips.map(t => [t.id, t.didoxStatus, t.attempts]).sort(),
+  invoices.map(i => [i.id, i.written, i.didoxDocStatus, num(i.quantity), num(i.ttyQty), i.ttyNumbers]).sort(), trips.map(t => [t.id, t.didoxStatus, t.attempts]).sort(),
 ])
 
 /** Shu mashinalarning BOSHQA korxonalardagi reyslari (faqat ogohlantirish va navbat uchun — hisobga qo'shilmaydi) */
@@ -224,9 +226,9 @@ export async function planEttn(req: BuxRequest, res: Response, next: NextFunctio
 interface GenAlloc { invoiceId: string; vehicleId: string; quantity: number; packaging?: string; address?: { oblastCode?: string; rayonCode?: string; addressText?: string } }
 
 /**
- * POST /ettn/generate — ELEX/Didox import Excel. Tekshiruvlar: majburiy maydonlar, ortiqcha taqsimot,
- * to'liq taqsimlanmagan faktura (confirmPartial), avval TTN yozilgan faktura (confirmRewrite),
- * TTY sanasi N kundan orqa (confirmBackdate — mijoz rozi bo'lgan eski faktura).
+ * POST /ettn/generate — ELEX/Didox import Excel. Xatolar (majburiy maydon, ortiqcha taqsimot) — 422, tasdiq bilan ham o'tmaydi.
+ * Ogohlantirishlar BITTA javobda: 409 CONFIRM, sections: [{ code, title, details, danger }]; tasdiq — body.confirmed: [code].
+ * danger (DUPLICATE) — Didox'da ikki marta bo'lishi mumkin, foydalanuvchi alohida belgi qo'yadi.
  * Muvaffaqiyatda: fayl saqlanadi, reyslar jurnali yangilanadi, fakturalar "yozildi" bo'ladi.
  */
 export async function generateEttn(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
@@ -262,7 +264,8 @@ export async function generateEttn(req: BuxRequest, res: Response, next: NextFun
         invoice: {
           id: inv.id, invoiceNumber: inv.invoiceNumber, invoiceDate: inv.invoiceDate, contractNumber: inv.contractNumber, contractDate: inv.contractDate,
           buyerTin: inv.buyerTin, quantity: num(inv.quantity), packaging: inv.packaging, items: inv.items || [],
-          usedTtyNumbers: [...(Array.isArray(inv.ttyNumbers) ? inv.ttyNumbers : []), ...(isTopUp(inv.id) ? cover.get(inv.id)!.trips.map(t => t.ttnNumber) : [])],
+          usedTtyNumbers: [...(Array.isArray(inv.ttyNumbers) ? inv.ttyNumbers : []), ...(Array.isArray(inv.ttyVoidNumbers) ? inv.ttyVoidNumbers : []),
+            ...cover.get(inv.id)!.trips.filter(t => isTopUp(inv.id) || t.didoxStatus === 'rejected').map(t => t.ttnNumber)],
         },
         vehicle: {
           plateNumber: v.plateNumber, trailerPlate: v.trailerPlate, driverPinfl: v.driverPinfl, ownerType: v.ownerType,
@@ -309,37 +312,40 @@ export async function generateEttn(req: BuxRequest, res: Response, next: NextFun
       else if (s < q - 0.001) partial.push(`№ ${inv.invoiceNumber}: ${s} / ${q} t`)
     }
     if (errors.length) { res.status(422).json({ success: false, error: 'Excel yaratib bo\'lmaydi — kamchiliklarni tuzating', errors: [...new Set(errors)] }); return }
-    if (partial.length && !req.body?.confirmPartial) {
-      res.status(409).json({ success: false, code: 'PARTIAL', error: "Ba'zi fakturalar to'liq taqsimlanmagan", details: partial }); return
+    const confirmed = new Set<string>(Array.isArray(req.body?.confirmed) ? req.body.confirmed.map(String) : [])
+    const sections: { code: string; title: string; details: string[]; danger?: boolean }[] = []
+    const ask = (code: string, title: string, details: string[], danger = false) => { if (details.length && !confirmed.has(code)) sections.push({ code, title, details: details.slice(0, 60), ...(danger ? { danger } : {}) }) }
+
+    // Didox'da ikki marta bo'lishi mumkin: eski TTY'lari Didox'da bo'lishi mumkin bo'lgan yoki ikki nusxada saqlangan faktura
+    const dup: string[] = [], rewrite: string[] = []
+    for (const i of invoices.filter((x: any) => x.written && !isTopUp(x.id))) {
+      const trips = cover.get(i.id)!.trips
+      const risky = trips.map(t => [t.ttnNumber, duplicateReason(t, i.ttyNumbers)]).filter(x => x[1])
+      if (risky.length) dup.push(`№ ${i.invoiceNumber}: ${risky.length} ta eski TTY (${risky.slice(0, 4).map(x => x[0]).join(', ')}${risky.length > 4 ? '…' : ''}) — ${risky[0][1]}`)
+      else if (!trips.length && !cover.get(i.id)!.cov.didoxOnly) dup.push(`№ ${i.invoiceNumber}: "TTN yozilgan" deb belgilangan, lekin saytda TTY'si yo'q — boshqa joyda yozilgan bo'lishi mumkin`)
+      else if (trips.length) rewrite.push(`№ ${i.invoiceNumber}: Didox'dan o'tmagan ${trips.length} ta TTY o'rniga yangisi yoziladi`)
     }
+    const same = await (prisma as any).buxInvoice.findMany({ where: { orgId, buyerTin: { in: [...new Set(invoices.map((i: any) => i.buyerTin))] as string[] }, invoiceDate: { in: [...new Set(invoices.map((i: any) => i.invoiceDate))] as string[] } }, select: { id: true, invoiceNumber: true, invoiceDate: true, buyerTin: true, written: true, ttyStatus: true } })
+    for (const i of twinInvoices(invoices as any[], same)) dup.push(`№ ${i.invoiceNumber}: shu raqam, sana va xaridor bilan saytda yana bir nusxasi bor — ortiqchasini o'chiring`)
+    ask('DUPLICATE', "Didox'da ikki marta bo'lishi mumkin", dup, true)
+    ask('REWRITE', 'Eski TTY almashtiriladi', rewrite)
+    ask('STATUS', 'Fakturaning Didox holati tasdiqlanmagan', invoices.map((i: any) => [i.invoiceNumber, ttyStatusWarning(i)]).filter((x: any) => x[1]).map(([n, w]: any) => `№ ${n}: ${w}`))
+    ask('PARTIAL', "To'liq taqsimlanmagan", partial)
     // Qisman TTY Didox'ning o'zida yozilgan: miqdor avtomatik ayirilgan; ko'p tovarli bo'lsa qaysi tovar qolganini odam tasdiqlaydi
-    const partInDidox = invoices.filter((i: any) => cover.get(i.id)!.cov.didoxOnly > 0 && (i.items || []).length > 1)
-    if (partInDidox.length && !req.body?.confirmDidoxTty) {
-      res.status(409).json({ success: false, code: 'DIDOX_HAS_TTY', error: "Bu fakturalarga Didox'da qisman TTY bor, tovari esa bir necha xil — qolgan miqdor nisbat bo'yicha bo'lindi, faylda tekshiring", details: partInDidox.map((i: any) => { const c = cover.get(i.id)!.cov; return `№ ${i.invoiceNumber}: Didox'da ${c.didoxOnly} / ${num(i.quantity)} (${c.didoxNumbers.join(', ')}), yoziladi ${c.target}` }) }); return
-    }
-    const already = invoices.filter((i: any) => i.written && !isTopUp(i.id)).map((i: any) => {
-      // Didox'da bo'lishi mumkin bo'lgan TTY'lar: tekshirilmagan yoki qoralama — qayta yozilsa ikki marta bo'ladi
-      const risky = cover.get(i.id)!.trips.filter(t => ['waiting', 'draft'].includes(ttyState(t)))
-      return `№ ${i.invoiceNumber}${risky.length ? ` — ${risky.length} ta TTY (${risky.slice(0, 4).map(t => t.ttnNumber).join(', ')}) Didox'da bo'lishi mumkin: eski faylni yuklagan bo'lsangiz, TTY ikki marta bo'ladi. Avval Didox ro'yxatini yuklab tekshiring` : ''}`
-    })
-    if (already.length && !req.body?.confirmRewrite) {
-      res.status(409).json({ success: false, code: 'ALREADY_WRITTEN', error: 'Bu fakturalarga TTN avval yozilgan — qayta yozilsa eski reyslar almashtiriladi', details: already }); return
-    }
-    const backdated = invoices.filter((i: any) => ttnDates[i.id].backdated)
-      .map((i: any) => `№ ${i.invoiceNumber}: TTY ${ttnDates[i.id].date.split('-').reverse().join('.')}`)
-    if (backdated.length && !req.body?.confirmBackdate) {
-      res.status(409).json({ success: false, code: 'BACKDATE', error: `TTY sanasi bugundan ${backdateDays} kundan ko'p orqada — faqat mijoz rozi bo'lsa yozing`, details: backdated }); return
-    }
+    ask('DIDOX_HAS_TTY', "Didox'da qisman TTY bor — qolgan miqdor tovarlarga nisbat bo'yicha bo'lindi", invoices.filter((i: any) => cover.get(i.id)!.cov.didoxOnly > 0 && (i.items || []).length > 1)
+      .map((i: any) => { const c = cover.get(i.id)!.cov; return `№ ${i.invoiceNumber}: Didox'da ${c.didoxOnly} / ${num(i.quantity)} (${c.didoxNumbers.join(', ')}), yoziladi ${c.target}` }))
+    ask('BACKDATE', `Sana ${backdateDays} kundan ko'p orqada — faqat mijoz rozi bo'lsa`, invoices.filter((i: any) => ttnDates[i.id].backdated)
+      .map((i: any) => `№ ${i.invoiceNumber}: TTY ${ttnDates[i.id].date.split('-').reverse().join('.')}`))
     // Farq tahlili: avval Didox'dan o'tmagan mashina/tashuvchi/mijoz, o'rganilgan Didox xatolari, ko'p tovarli TTY
-    if (!req.body?.confirmRisk) {
+    if (!confirmed.has('RISK')) {
       const days = [...new Set(invoices.map((i: any) => ttnDates[i.id].date))] as string[]
       const onDay: Record<string, Record<string, number>> = {}
       for (const d of days) onDay[d] = await tripsOnDay(orgId, d, ids.filter(id => !isTopUp(id)))
       const loads = loadWarnings(list.map((a, i) => { const v: any = vMap.get(String(raw[i].vehicleId)); return { vehicleId: v.id, plate: v.plateNumber, date: a.ttnDate!, quantity: a.quantity, maxCapacity: num(v.maxCapacity), maxDailyTrips: v.maxDailyTrips || 2 } }), onDay, await otherCompanyTrips(homeOrgId, orgId, vehicles, days))
-      const risks = [...loads, ...await preflightFor(orgId, list.map((a, i) => ({ a, vehicleId: String(raw[i].vehicleId) })), didoxSettings).catch(() => [] as string[]), ...didoxWarnings(list)]
-      if (risks.length) {
-        res.status(409).json({ success: false, code: 'DIDOX_RISK', error: "Fayl yaratishdan oldin shularni tekshiring", details: risks.slice(0, 60) }); return
-      }
+      ask('RISK', 'Mashina va Didox tekshiruvi', [...loads, ...await preflightFor(orgId, list.map((a, i) => ({ a, vehicleId: String(raw[i].vehicleId) })), didoxSettings).catch(() => [] as string[]), ...didoxWarnings(list)])
+    }
+    if (sections.length) {
+      res.status(409).json({ success: false, code: 'CONFIRM', error: 'Fayl yaratishdan oldin tekshiring', sections }); return
     }
     const built = buildDidoxRows(list, didoxSettings)
     // Tayyor fayl qatorlarining o'zi tekshiriladi — bitta xato bo'lsa ham fayl berilmaydi
@@ -359,6 +365,7 @@ export async function generateEttn(req: BuxRequest, res: Response, next: NextFun
       const b = await tx.buxEttnBatch.create({
         data: { orgId, fileName, file: buffer, invoiceCount: invoices.length, tripCount: list.length, totalTons, createdById: userId, createdByName: userName },
       })
+      await voidDeletedTrips(tx, orgId, nowTrips.filter((t: any) => !isTopUp(t.invoiceId)))
       await tx.buxTrip.deleteMany({ where: { orgId, invoiceId: { in: ids.filter(id => !isTopUp(id)) } } })
       await tx.buxTrip.createMany({
         data: list.map((a, i) => {
@@ -474,8 +481,9 @@ export async function cancelBatch(req: BuxRequest, res: Response, next: NextFunc
     await withOrgLock(orgId, async (tx: any) => {
     const sentCount = await tx.buxTrip.count({ where: { orgId, batchId: b.id, didoxStatus: 'sent' } })
     if (sentCount) throw new BuxError(`Bu fayldagi ${sentCount} ta TTY Didox'da yuborilgan — faylni butunlay bekor qilib bo'lmaydi. Kerakli TTY'larni "TTY nazorati"da alohida bekor qiling`, 409)
-      const trips = await tx.buxTrip.findMany({ where: { orgId, batchId: b.id }, select: { invoiceId: true } })
+      const trips = await tx.buxTrip.findMany({ where: { orgId, batchId: b.id } })
       const invIds = [...new Set(trips.map((t: any) => t.invoiceId))] as string[]
+      await voidDeletedTrips(tx, orgId, trips)
       await tx.buxTrip.deleteMany({ where: { orgId, batchId: b.id } })
       const still = await tx.buxTrip.findMany({ where: { orgId, invoiceId: { in: invIds } }, select: { invoiceId: true }, distinct: ['invoiceId'] })
       const keep = new Set(still.map((t: any) => t.invoiceId))

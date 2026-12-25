@@ -16,7 +16,8 @@ import { packagingGroups } from '../lib/cargoType'
 import { upsertCustomer } from './customers'
 import { ensureUnitCodes } from './settings'
 import { ttyWhere, ACTIVE_DOC } from './invoiceTty'
-import { NO_TTY_STATUSES, ttyBlockReason } from '../lib/invoiceStatus'
+import { ttyNoKey } from '../lib/invoiceTtyMatch'
+import { NO_TTY_STATUSES, ttyBlockReason, ttyStatusWarning } from '../lib/invoiceStatus'
 
 import { applyTons, invoiceNeedsTons, isUnweighable, nativeTotal, unitLabel } from '../lib/itemWeight'
 import { pdfText } from './pdfRead'
@@ -27,6 +28,7 @@ export function serializeInvoice(inv: any, trips?: number) {
   const out: any = { ...inv, quantity: num(inv.quantity), totalSum: num(inv.totalSum), ttyQty: inv.ttyQty == null ? null : num(inv.ttyQty) }
   out.groups = packagingGroups({ packaging: inv.packaging, items: inv.items || [], quantity: num(inv.quantity) })
   out.ttyBlock = ttyBlockReason(inv)
+  out.ttyWarn = out.ttyBlock ? null : ttyStatusWarning(inv)
   // Tonnada o'lchanmaydigan tovarlar: asl miqdor (m³) va og'irlik kiritilganmi
   const native = (Array.isArray(inv.items) ? inv.items : []).filter(isUnweighable)
   out.needsTons = invoiceNeedsTons(inv)
@@ -108,19 +110,22 @@ export async function listInvoices(req: BuxRequest, res: Response, next: NextFun
     ])
     const voidCount = await (prisma as any).buxInvoice.count({ where: { orgId, didoxDocStatus: { in: NO_TTY_STATUSES } } })
     const ids = rows.map((r: any) => r.id)
-    const tripRows = ids.length ? await (prisma as any).buxTrip.findMany({ where: { orgId, invoiceId: { in: ids } }, select: { invoiceId: true, didoxStatus: true, didoxLookedAt: true, didoxMismatch: true } }) : []
+    const tripRows = ids.length ? await (prisma as any).buxTrip.findMany({ where: { orgId, invoiceId: { in: ids } }, select: { invoiceId: true, ttnNumber: true, didoxStatus: true, didoxLookedAt: true, didoxMismatch: true } }) : []
     const tripMap = new Map<string, number>()
     const groupMap = new Map<string, string[]>()
     for (const t of tripRows) {
       tripMap.set(t.invoiceId, (tripMap.get(t.invoiceId) || 0) + 1)
       groupMap.set(t.invoiceId, [...(groupMap.get(t.invoiceId) || []), tripGroup(t)])
     }
+    // Didox'da bor, saytda reysi yo'q TTY raqamlari — "Didox'da bekor qilingan" deb belgilash uchun
+    const ownNos = new Set(tripRows.map((t: any) => `${t.invoiceId}|${ttyNoKey(t.ttnNumber)}`))
+    const didoxOnly = (r: any) => (Array.isArray(r.ttyNumbers) ? r.ttyNumbers : []).map(String).filter((n: string) => !ownNos.has(`${r.id}|${ttyNoKey(n)}`))
     const summary = { pending: 0, written: 0, pendingTons: 0, writtenTons: 0, void: voidCount }
     for (const c of counts) {
       if (c.written) { summary.written = c._count._all; summary.writtenTons = num(c._sum.quantity) }
       else { summary.pending = c._count._all; summary.pendingTons = num(c._sum.quantity) }
     }
-    res.json({ success: true, data: rows.map((r: any) => ({ ...serializeInvoice(r, tripMap.get(r.id) || 0), didox: invoiceDidox(groupMap.get(r.id) || []) })), total, summary })
+    res.json({ success: true, data: rows.map((r: any) => ({ ...serializeInvoice(r, tripMap.get(r.id) || 0), didox: invoiceDidox(groupMap.get(r.id) || []), didoxOnly: didoxOnly(r) })), total, summary })
   } catch (err) { next(err) }
 }
 

@@ -41,14 +41,7 @@ const r3 = (n: number) => Math.round(n * 1000) / 1000
 const addDaysIso = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400_000).toISOString().slice(0, 10)
 const isoDay = (d: string) => (/^\d{2}\.\d{2}\.\d{4}$/.test(d) ? d.split('.').reverse().join('-') : d.slice(0, 10))
 const worksOn = (v: PlanVehicle, day: string) => v.isActive !== false && !(v.pausedUntil && v.pausedUntil >= day)
-const CONFIRM: Record<string, { title: string; flag: 'confirmPartial' | 'confirmRewrite' | 'confirmBackdate' | 'confirmRisk' | 'confirmDidoxTty' }> = {
-  PARTIAL: { title: "To'liq taqsimlanmagan", flag: 'confirmPartial' },
-  ALREADY_WRITTEN: { title: 'TTN avval yozilgan', flag: 'confirmRewrite' },
-  BACKDATE: { title: 'Sana chegaradan orqada', flag: 'confirmBackdate' },
-  DIDOX_RISK: { title: 'Tekshirib oling', flag: 'confirmRisk' },
-  DIDOX_HAS_TTY: { title: "Didox'da qisman TTY bor", flag: 'confirmDidoxTty' },
-}
-type Flags = { confirmPartial?: boolean; confirmRewrite?: boolean; confirmBackdate?: boolean; confirmRisk?: boolean; confirmDidoxTty?: boolean }
+interface Section { code: string; title: string; details: string[]; danger?: boolean }
 
 export default function DispatchModal({ invoiceIds, onClose }: { invoiceIds: string[]; onClose: () => void }) {
   const qc = useQueryClient()
@@ -60,7 +53,8 @@ export default function DispatchModal({ invoiceIds, onClose }: { invoiceIds: str
   const [loading, setLoading] = useState(false)
   const [generating, setGenerating] = useState(false)
   const [errors, setErrors] = useState<string[]>([])
-  const [confirm, setConfirm] = useState<{ code: string; error: string; details: string[] } | null>(null)
+  const [confirm, setConfirm] = useState<{ sections: Section[]; confirmed: string[] } | null>(null)
+  const [noDup, setNoDup] = useState(false) // "Didox'da yo'qligini tekshirdim"
 
   async function runPlan(nextOverrides = overrides, nextDates = dates) {
     setLoading(true); setErrors([])
@@ -104,7 +98,7 @@ export default function DispatchModal({ invoiceIds, onClose }: { invoiceIds: str
     setRows(rs => [...rs, { key: newKey(), invoiceId: inv.id, vehicleId: firstFree?.id || '', quantity: String(Math.max(0, Math.min(left, firstFree?.maxCapacity || left))), packaging: inv.groups[0]?.packaging || 'any' }])
   }
 
-  async function generate(flags: Flags = {}) {
+  async function generate(confirmed: string[] = []) {
     const local: string[] = []
     for (const inv of plan!.invoices) {
       const a = addr[inv.id]
@@ -124,7 +118,7 @@ export default function DispatchModal({ invoiceIds, onClose }: { invoiceIds: str
       const res = await buxApi.post('/ettn/generate', {
         dates: Object.fromEntries(plan!.invoices.map(inv => [inv.id, plan!.ttnDates[inv.id]?.date])),
         allocations: rows.map(r => ({ invoiceId: r.invoiceId, vehicleId: r.vehicleId, quantity: Number(r.quantity) || 0, packaging: r.packaging, address: addr[r.invoiceId] })),
-        ...flags,
+        confirmed,
       }, { responseType: 'blob' })
       const name = decodeURIComponent(res.headers['x-file-name'] || `ETTN_${fmtDay(plan!.today)}.xlsx`)
       saveBlob(res.data, name)
@@ -134,18 +128,18 @@ export default function DispatchModal({ invoiceIds, onClose }: { invoiceIds: str
     } catch (err: any) {
       let body: any = null
       try { body = JSON.parse(await (err?.response?.data as Blob).text()) } catch { /* */ }
-      if (err?.response?.status === 409 && body?.code) setConfirm({ code: body.code, error: body.error, details: body.details || [] })
+      if (body?.code === 'CONFIRM') { setNoDup(false); setConfirm({ sections: body.sections, confirmed }) }
       else if (body?.errors) setErrors(body.errors)
       else toast.error(body?.error || "Faylni yaratib bo'lmadi")
     } finally { setGenerating(false) }
   }
 
-  const [flagsDone, setFlagsDone] = useState<Flags>({})
+  // Tasdiq faqat shu urinishga: orqaga qaytib tuzatilsa, hammasi qaytadan tekshiriladi
   function acceptConfirm() {
-    const flag = CONFIRM[confirm?.code || '']?.flag || 'confirmRewrite'
-    const f = { ...flagsDone, [flag]: true }
-    setFlagsDone(f); setConfirm(null); generate(f)
+    const codes = [...confirm!.confirmed, ...confirm!.sections.map(s => s.code)]
+    setConfirm(null); generate(codes)
   }
+  const danger = confirm?.sections.some(s => s.danger)
 
   const footer = plan && (
     <div className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -156,7 +150,7 @@ export default function DispatchModal({ invoiceIds, onClose }: { invoiceIds: str
       </div>
       <div className="flex gap-2">
         <Button variant="ghost" onClick={onClose}>Bekor qilish</Button>
-        <Button variant="success" size="lg" loading={generating} icon={<FileSpreadsheet className="w-4 h-4" />} onClick={() => generate(flagsDone)}>Excel yaratish</Button>
+        <Button variant="success" size="lg" loading={generating} icon={<FileSpreadsheet className="w-4 h-4" />} onClick={() => generate()}>Excel yaratish</Button>
       </div>
     </div>
   )
@@ -315,10 +309,22 @@ export default function DispatchModal({ invoiceIds, onClose }: { invoiceIds: str
         </div>
       )}
 
-      <Modal open={!!confirm} onClose={() => setConfirm(null)} size="sm" title={CONFIRM[confirm?.code || '']?.title || 'Tasdiqlang'}
-        footer={<><Button variant="ghost" onClick={() => setConfirm(null)}>Orqaga</Button><Button variant="primary" onClick={acceptConfirm}>Baribir yaratish</Button></>}>
-        <p className="text-sm text-slate-600 mb-3">{confirm?.error}</p>
-        <ul className="text-sm text-slate-700 space-y-1 max-h-48 overflow-y-auto">{confirm?.details.map(d => <li key={d} className="px-3 py-1.5 rounded-lg bg-slate-50">{d}</li>)}</ul>
+      <Modal open={!!confirm} onClose={() => setConfirm(null)} size="md" title={danger ? "Ikki marta ketishi mumkin" : 'Tekshirib oling'}
+        footer={<><Button variant="ghost" onClick={() => setConfirm(null)}>Orqaga</Button><Button variant={danger ? 'danger' : 'primary'} disabled={danger && !noDup} onClick={acceptConfirm}>Baribir yaratish</Button></>}>
+        <div className="space-y-4">
+          {confirm?.sections.map(s => (
+            <section key={s.code} className={cx('text-sm', s.danger && 'rounded-xl bg-rose-50 ring-1 ring-rose-200 p-3')}>
+              <p className={cx('font-medium mb-1.5', s.danger ? 'text-rose-800' : 'text-slate-900')}>{s.title}</p>
+              <ul className={cx('space-y-1 max-h-40 overflow-y-auto list-disc pl-5', s.danger ? 'text-rose-800' : 'text-slate-600')}>{s.details.map(d => <li key={d}>{d}</li>)}</ul>
+              {s.danger && (
+                <label className="mt-3 flex items-start gap-2 font-medium text-rose-900 cursor-pointer">
+                  <input type="checkbox" className="mt-0.5 accent-rose-600" checked={noDup} onChange={e => setNoDup(e.target.checked)} />
+                  Bu TTY'lar Didox'da yo'qligini o'zim tekshirdim
+                </label>
+              )}
+            </section>
+          ))}
+        </div>
       </Modal>
     </Modal>
   )

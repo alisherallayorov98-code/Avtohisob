@@ -9,6 +9,7 @@ import { listUsers, createUser, updateUser } from '../controllers/users'
 import { getSettings, saveSettings, testSoliqHandler, importDesktop } from '../controllers/settings'
 import { listVehicles, createVehicle, updateVehicle, deleteVehicle, listFleetCandidates, importFromFleet } from '../controllers/vehicles'
 import { listCustomers, saveCustomer, deleteCustomer, lookupCustomer, confirmCustomerAddress, autoFixCustomers } from '../controllers/customers'
+import { voidDidoxTty } from '../controllers/ttyVoid'
 import { listInvoices, listInvoiceIds, uploadInvoices, createInvoice, updateInvoice, setPackaging, setTons, setWritten, deleteInvoices } from '../controllers/invoices'
 import {
   planEttn, generateEttn, listBatches, getBatch, downloadBatch, cancelBatch, getReport, exportReportXlsx, getDashboard,
@@ -59,6 +60,7 @@ router.patch('/invoices/:id/packaging', manage, setPackaging)
 router.patch('/invoices/:id/tons', manage, setTons)
 router.post('/invoices/written', manage, setWritten)
 router.post('/invoices/delete', manage, deleteInvoices)
+router.post('/invoices/:id/tty-void', manage, voidDidoxTty)
 
 // ── ETTN ──
 router.post('/ettn/plan', manage, planEttn)

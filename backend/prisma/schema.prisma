@@ -4274,6 +4274,7 @@ model BuxInvoice {
   ttyStatus      String?
   ttyQty         Decimal?  @db.Decimal(14, 3)
   ttyNumbers     Json?
+  ttyVoidNumbers Json? // Didox'da bekor qilingan TTY raqamlari — qamrovga sanalmaydi, qayta berilmaydi
   ttyMatch       String? // exact | probable
   ttyCheckedAt   DateTime?
   // Didox fakturalar ro'yxatidan: signed | pending | draft | rejected | cancelled (oxirgi ro'yxat bo'yicha)

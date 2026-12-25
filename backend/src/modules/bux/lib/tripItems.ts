@@ -4,6 +4,7 @@
 
 import { InvoiceLike, Packaging, effectivePackaging } from './cargoType'
 import { splitQty } from './ttyAnomaly'
+import { ttyNoKey } from './invoiceTtyMatch'
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000
 const digits = (v: unknown) => String(v ?? '').replace(/\D/g, '')
@@ -25,10 +26,13 @@ export interface Coverage {
 
 /** Fakturaning qancha qismi hali TTY'siz */
 export function coverageOf(inv: { quantity: number; ttyStatus?: string | null; ttyQty?: number | null; ttyNumbers?: unknown }, trips: CoverTrip[]): Coverage {
-  const own = new Set(trips.map(t => String(t.ttnNumber)))
-  const didoxNumbers = (Array.isArray(inv.ttyNumbers) ? inv.ttyNumbers : []).map(String).filter(n => !own.has(n))
+  const own = new Set(trips.map(t => ttyNoKey(String(t.ttnNumber))))
+  const known = (Array.isArray(inv.ttyNumbers) ? inv.ttyNumbers : []).map(String)
+  const inDidox = new Set(known.map(ttyNoKey))
+  const didoxNumbers = known.filter(n => !own.has(ttyNoKey(n)))
   const sum = (l: CoverTrip[]) => r3(l.reduce((s, t) => s + (Number(t.quantity) || 0), 0))
-  const sent = trips.filter(t => t.didoxStatus === 'sent')
+  // Arxivda raqami ko'ringan reys belgisi hali "kutilmoqda" bo'lsa ham Didox'da bor — qayta yozilmaydi
+  const sent = trips.filter(t => t.didoxStatus === 'sent' || (t.didoxStatus !== 'rejected' && inDidox.has(ttyNoKey(String(t.ttnNumber)))))
   const topUp = sent.length > 0
   const kept = topUp ? sum(trips) : 0
   let didoxOnly = 0

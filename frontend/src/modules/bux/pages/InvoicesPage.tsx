@@ -12,6 +12,7 @@ import { Card, PageHeader, Button, Badge, Input, Segmented, Empty, Spinner, Moda
 import { useBuxCan } from '../BuxApp'
 import DispatchModal from './DispatchModal'
 import InvoiceFormModal from './InvoiceFormModal'
+import VoidTtyModal from './VoidTtyModal'
 import DidoxCheckModal, { Result as DidoxResult } from './DidoxCheckModal'
 
 interface Invoice {
@@ -20,7 +21,9 @@ interface Invoice {
   fileName: string | null; tripCount: number; groups: { packaging: string; quantity: number }[]; items: any[]; packaging: string | null
   didox?: 'problem' | 'waiting' | 'sent' | null
   ttyStatus?: 'full' | 'partial' | 'none' | null; ttyQty?: number | null; ttyNumbers?: string[] | null; ttyMatch?: string | null
-  didoxDocStatus?: string | null; didoxDocStatusText?: string | null; ttyBlock?: string | null
+  didoxDocStatus?: string | null; didoxDocStatusText?: string | null; ttyBlock?: string | null; ttyWarn?: string | null
+  /** Didox'da bor, saytda reysi yo'q TTY raqamlari */
+  didoxOnly?: string[]
   /** Tonnada o'lchanmaydigan tovar (taxta — m³): asl miqdor va kiritilgan og'irlik */
   needsTons?: boolean; nativeQty?: number; nativeUnit?: string; nativeTons?: number | null
 }
@@ -93,7 +96,8 @@ export default function InvoicesPage() {
   const selTons = sel.reduce((s, r) => s + (r.needsTons ? 0 : r.quantity), 0)
   const [weigh, setWeigh] = useState<Invoice | null>(null)
   const noTons = rows.filter(r => !r.written && r.needsTons).length
-  const noStatus = rows.length - ready.length - rows.filter(r => !r.written && r.ttyBlock && r.needsTons).length
+  const noStatus = ready.filter(r => r.ttyWarn).length
+  const [voidTty, setVoidTty] = useState<Invoice | null>(null)
   const allChecked = rows.length > 0 && rows.every(r => selected.has(r.id))
 
   async function upload(files: FileList | File[]) {
@@ -203,7 +207,7 @@ export default function InvoicesPage() {
               ? <Button size="sm" variant="primary" icon={<Sparkles className="w-3.5 h-3.5" />} onClick={() => setDispatchIds(ready.slice(0, 500).map(r => r.id))}>Tayyor {ready.length} tasiga ETTN yaratish</Button>
               : <span className="text-slate-600">Hozircha TTY yozishga tayyor faktura yo'q.</span>}
             {noTons > 0 && <span className="text-rose-700">{noTons} tasida tovar tonnada emas — “Tonnani kiriting”ni bosing.</span>}
-            {noStatus > 0 && <span className="text-slate-600">{noStatus} tasining Didox holati tasdiqlanmagan yoki eskirgan — Didox'dan fakturalar ro'yxatini (Excel) shu sahifaga tashlang.</span>}
+            {noStatus > 0 && <span className="text-slate-600">{noStatus} tasining Didox holati tekshirilmagan yoki eskirgan. TTY yozish mumkin, lekin bekor qilinganini bilish uchun Didox'dan fakturalar ro'yxatini (Excel) shu sahifaga tashlang.</span>}
           </div>
         )}
         {uploaded && <p className="px-4 py-2 text-xs text-indigo-700 bg-indigo-50/60 border-b border-indigo-100">Faqat {fmtDay(uploaded)} kuni saytga yuklangan fakturalar</p>}
@@ -271,6 +275,7 @@ export default function InvoicesPage() {
                         : <div className="space-y-1">
                             <Badge className="bg-amber-50 text-amber-700 ring-amber-200"><Clock className="w-3 h-3" /> Kutilmoqda</Badge>
                             {r.ttyBlock && <p className="text-[11px] text-rose-700 max-w-[220px]">{r.ttyBlock}</p>}
+                            {r.ttyWarn && <p className="text-[11px] text-slate-500 max-w-[220px]">{r.ttyWarn.split(' — ')[0]}</p>}
                             {r.ttyStatus === 'none' && <div><Badge className={cx(daysAgo(r.invoiceDate) >= 3 ? 'bg-rose-50 text-rose-700 ring-rose-200' : 'bg-slate-100 text-slate-600 ring-slate-200')}>Didox: TTY yo'q · {daysAgo(r.invoiceDate)} kun</Badge></div>}
                             {r.ttyStatus === 'partial' && <div title={(r.ttyNumbers || []).join(', ')}><Badge className="bg-amber-50 text-amber-700 ring-amber-200">Didox'da qisman: {tons(r.ttyQty || 0)} / {tons(r.quantity)}</Badge></div>}
                           </div>}
@@ -287,6 +292,7 @@ export default function InvoicesPage() {
                           {r.written
                             ? <MenuItem icon={<RotateCcw className="w-4 h-4" />} onClick={() => { setMenu(null); markWritten([r.id], false) }}>Qayta yozishga qaytarish</MenuItem>
                             : <MenuItem icon={<Check className="w-4 h-4" />} onClick={() => { setMenu(null); markWritten([r.id], true) }}>Yozilgan deb belgilash</MenuItem>}
+                          {!!r.didoxOnly?.length && <MenuItem icon={<FileX className="w-4 h-4" />} onClick={() => { setMenu(null); setVoidTty(r) }}>Didox'dagi TTY bekor qilingan</MenuItem>}
                           {!r.tripCount && <MenuItem danger icon={<Trash2 className="w-4 h-4" />} onClick={() => { setMenu(null); setDel([r.id]) }}>O'chirish</MenuItem>}
                         </div>
                       )}
@@ -335,6 +341,7 @@ export default function InvoicesPage() {
       {result && <UploadResult r={result} files={lastFiles.current} onClose={() => { const d = result.didox; setResult(null); if (d) setDidoxResult(d) }} onUndo={ids => { setResult(null); setDel(ids) }} onManualSaved={showSaved} />}
       {dispatchIds && <DispatchModal invoiceIds={dispatchIds} onClose={() => { setDispatchIds(null); setSelected(new Set()) }} />}
       {weigh && <TonsModal inv={weigh} onClose={() => setWeigh(null)} />}
+      {voidTty && <VoidTtyModal inv={{ ...voidTty, didoxOnly: voidTty.didoxOnly || [] }} onClose={() => setVoidTty(null)} />}
       {didoxCheck && <DidoxCheckModal onClose={() => setDidoxCheck(false)} />}
       {didoxResult && <DidoxCheckModal initial={didoxResult} onClose={() => setDidoxResult(null)} />}
       {form && <InvoiceFormModal invoice={form.invoice} onClose={() => setForm(null)} onSaved={inv => { if (!form.invoice) showSaved(inv) }} />}

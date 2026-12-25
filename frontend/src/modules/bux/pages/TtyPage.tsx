@@ -243,7 +243,7 @@ export default function TtyPage() {
       {mark && <MarkDialog ids={mark} onClose={() => setMark(null)} onDone={() => { setMark(null); setSelected(new Set()); refresh() }} />}
       {voidIds && <MarkDialog cancelled ids={voidIds} onClose={() => setVoidIds(null)} onDone={() => { setVoidIds(null); setSelected(new Set()); refresh() }} />}
       <Confirm open={!!cancel} danger loading={busy} title="TTY'larni bekor qilish" confirmText="Bekor qilish" onClose={() => setCancel(null)} onConfirm={doCancel}
-        text={<>Tanlangan <b>{cancel?.length}</b> ta TTY o'chiriladi va boshqa TTY'si qolmagan fakturalar <b>“Kutilmoqda”</b>ga qaytadi — boshqa mashina yoki manzil bilan qayta taqsimlashingiz mumkin. Didox'da yuborilgan TTY'lar tegilmaydi.</>} />
+        text={<>Tanlangan <b>{cancel?.length}</b> ta TTY o'chiriladi va boshqa TTY'si qolmagan fakturalar <b>“Kutilmoqda”</b>ga qaytadi — boshqa mashina yoki manzil bilan qayta taqsimlashingiz mumkin. Didox'da yuborilgan TTY'lar tegilmaydi. <b className="text-rose-700">Excel fayli Didox'ga yuklangan bo'lsa, avval Didox'da tekshiring</b> — aks holda yangi TTY ikkinchi marta ketadi.</>} />
     </div>
   )
 }
@@ -266,11 +266,10 @@ export function RetryDialog({ ids, onClose, onDone }: { ids: string[]; onClose: 
   const nav = useNavigate()
   const [includeDraft, setIncludeDraft] = useState(false)
   const [busy, setBusy] = useState(false)
-  const { data, isLoading, refetch } = useQuery<{ ready: DryRow[]; blocked: DryRow[]; settingsErrors: Reason[] }>({
+  const { data, isLoading, refetch } = useQuery<{ ready: DryRow[]; blocked: DryRow[]; settingsErrors: Reason[]; needCheck: number; warnings: string[] }>({
     queryKey: ['bux', 'tty-retry-dry', ids, includeDraft],
     queryFn: async () => (await buxApi.post('/tty/retry', { ids, dryRun: true, includeDraft })).data.data,
   })
-  const hasDraft = data?.blocked.some(b => b.state === 'draft' || b.state === 'waiting')
 
   async function build() {
     setBusy(true)
@@ -306,11 +305,14 @@ export function RetryDialog({ ids, onClose, onDone }: { ids: string[]; onClose: 
               <Button size="sm" className="mt-2" onClick={() => nav('/bux/sozlamalar')}>Sozlamalarni ochish</Button>
             </div>
           )}
-          {hasDraft && (
-            <label className="flex items-start gap-2 text-sm text-amber-800 bg-amber-50 ring-1 ring-amber-200 rounded-xl p-3">
-              <input type="checkbox" className="mt-0.5 accent-amber-600" checked={includeDraft} onChange={e => setIncludeDraft(e.target.checked)} />
-              <span><b>Qoralama</b> va <b>tasdiq kutilayotgan</b> TTY'larni ham qo'shish — Didox'da shu raqamli TTY yo'qligini o'zim tekshirdim (aks holda ikki marta bo'ladi)</span>
+          {data.needCheck > 0 && (
+            <label className="flex items-start gap-2 text-sm text-rose-800 bg-rose-50 ring-1 ring-rose-200 rounded-xl p-3 cursor-pointer">
+              <input type="checkbox" className="mt-0.5 accent-rose-600" checked={includeDraft} onChange={e => setIncludeDraft(e.target.checked)} />
+              <span><b>{data.needCheck} ta TTY Didox'da bo'lishi mumkin.</b> Raqamlarini Didox'da qidirdim, yo'q ekan — faylga qo'shilsin (bor bo'lsa, ikki marta ketadi)</span>
             </label>
+          )}
+          {!!data.warnings?.length && (
+            <ul className="max-h-32 overflow-y-auto text-sm text-amber-800 bg-amber-50 ring-1 ring-amber-200 rounded-xl p-3 space-y-1">{data.warnings.map(w => <li key={w}>{w}</li>)}</ul>
           )}
           {data.blocked.length > 0 && (
             <div>

@@ -106,7 +106,7 @@ export function matchListRow<T extends { id: string; invoiceNumber: string; invo
   return c.length === 1 ? c[0] : null
 }
 
-/** Holat shuncha soatdan eski bo'lsa — fakturaga TTY yozishdan oldin ro'yxat qayta yuklanadi */
+/** Holat shuncha soatdan eski bo'lsa — TTY yozishdan oldin ogohlantiriladi (to'xtatilmaydi) */
 export const STATUS_FRESH_HOURS = 24
 /** Ro'yxatdagi eng yangi hujjatdan shuncha kun o'tgan bo'lsa — ro'yxat eski (yuklangan payt emas, shu sana olinadi) */
 const LIST_STALE_DAYS = 3
@@ -115,18 +115,23 @@ export const TONS_NEEDED = "Tovar tonnada emas (m³ yoki dona) — og'irligini k
 
 /**
  * Fakturaga TTY yozish mumkinmi (yangi fayl, qayta yuborish, mashina almashtirish — YAGONA qoida).
- * Noma'lum = mumkin emas: holati Didox ro'yxati bilan tasdiqlanmagan faktura ham to'xtatiladi. null — mumkin.
+ * Faqat aniq sabab to'xtatadi: rad / bekor / qoralama / tushunarsiz holat, tonnasi kiritilmagan. null — mumkin.
+ * Holati tekshirilmagan yoki eskirgani — `ttyStatusWarning` (ogohlantirish, tasdiq bilan o'tadi).
  */
-export function ttyBlockReason(inv: { didoxDocStatus?: string | null; didoxDocStatusText?: string | null; didoxDocStatusAt?: Date | string | null; items?: unknown }, now = Date.now()): string | null {
+export function ttyBlockReason(inv: { didoxDocStatus?: string | null; didoxDocStatusText?: string | null; didoxDocStatusAt?: Date | string | null; items?: unknown }): string | null {
   const st = inv.didoxDocStatus as DocStatus | null | undefined
-  if (!st) return "Didox holati tekshirilmagan — Didox fakturalar ro'yxatini (Excel) \"Hisob-fakturalar\" sahifasiga yuklang"
   if (st === 'rejected' || st === 'cancelled') return `Didox'da ${DOC_STATUS_LABEL[st].toLowerCase()} — bunday fakturaga TTY yozilmaydi`
   if (st === 'draft') return "Didox'da qoralama — faktura hali yuborilmagan"
-  if (st !== 'signed' && st !== 'pending') return `Didox holati tushunarsiz ("${inv.didoxDocStatusText || '?'}") — Didox'da tekshiring`
-  const at = inv.didoxDocStatusAt ? new Date(inv.didoxDocStatusAt).getTime() : 0
-  if (!(now - at <= STATUS_FRESH_HOURS * 3600_000)) return "Didox holati eskirgan (24 soatdan oshgan) — yangi fakturalar ro'yxatini (Excel) yuklang"
+  if (st && st !== 'signed' && st !== 'pending') return `Didox holati tushunarsiz ("${inv.didoxDocStatusText || '?'}") — Didox'da tekshiring`
   if (invoiceNeedsTons(inv)) return TONS_NEEDED
   return null
+}
+
+/** Faktura Didox'da keyinroq rad/bekor qilingan bo'lishi mumkinligi — ogohlantirish matni yoki null */
+export function ttyStatusWarning(inv: { didoxDocStatus?: string | null; didoxDocStatusAt?: Date | string | null }, now = Date.now()): string | null {
+  if (!inv.didoxDocStatus) return "Didox holati tekshirilmagan — rad yoki bekor qilinmaganiga ishonch hosil qiling"
+  const at = inv.didoxDocStatusAt ? new Date(inv.didoxDocStatusAt).getTime() : 0
+  return now - at <= STATUS_FRESH_HOURS * 3600_000 ? null : "Didox holati eski ro'yxatdan olingan — keyin bekor qilinmaganiga ishonch hosil qiling"
 }
 
 /** Ro'yxat qaysi paytdagi holatni ko'rsatadi: eski fayl qayta yuklansa, holat "yangi" bo'lib qolmasin */

@@ -245,8 +245,8 @@ export async function runDidoxCheck(orgId: string, scopeWhere: any, files: Expre
     // Ro'yxat aniq aytgan holat arxivdan ustun: Didox'da keyin bekor/rad qilingan TTY "yuborilgan" bo'lib qolmasin
     const st = result.trips[t.id] = listed[t.id] || result.trips[t.id]
     if (st === 'rejected' && t.didoxStatus !== 'rejected') { groups.rejected.push(t.id); continue }
-    // Qo'lda "Didox'da bekor qilindi" — arxiv (holatsiz) uni qaytarib "yuborilgan" qilmaydi
-    if (!listed[t.id] && t.didoxStatus === 'rejected' && t.didoxSource === 'manual') continue
+    // Rad/bekor deb belgilangan (qo'lda yoki ro'yxatdan) — arxiv (holatsiz) uni qaytarib "yuborilgan" qilmaydi
+    if (!listed[t.id] && t.didoxStatus === 'rejected') continue
     if (st !== 'missing' && (RANK[st] || 0) > (RANK[t.didoxStatus] || 0)) groups[st].push(t.id)
   }
   const looked = lookedAtTargets(trips, result.trips, result.coverage)

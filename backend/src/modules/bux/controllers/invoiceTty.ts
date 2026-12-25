@@ -9,7 +9,7 @@ import { prisma } from '../../../lib/prisma'
 import { BuxRequest } from '../middleware/buxAuth'
 import { handleBuxError, num, uzToday } from '../lib/buxCommon'
 import { parseRoamingFactura, RoamingInvoice } from '../lib/roamingFactura'
-import { parseWaybill, facturaWaybillIds, matchInvoiceTty, MWaybill, MInvoice, TtyCover } from '../lib/invoiceTtyMatch'
+import { ttyNoKey, parseWaybill, facturaWaybillIds, matchInvoiceTty, MWaybill, MInvoice, TtyCover } from '../lib/invoiceTtyMatch'
 import { upsertCustomer } from './customers'
 import { loadSettings, ensureUnitCodes } from './settings'
 import { sheetRows } from './didoxCheck'
@@ -211,7 +211,7 @@ export async function runInvoiceTtyCheck(orgId: string, files: Express.Multer.Fi
 
   const rows = await (prisma as any).buxInvoice.findMany({
     where: { orgId, invoiceDate: { gte: shiftDay(period.from, -MAX_DAYS), lte: period.to } },
-    select: { id: true, invoiceNumber: true, invoiceDate: true, buyerTin: true, buyerName: true, contractNumber: true, quantity: true, items: true, written: true, ttyStatus: true, ttyQty: true, ttyNumbers: true, didoxDocStatus: true },
+    select: { id: true, invoiceNumber: true, invoiceDate: true, buyerTin: true, buyerName: true, contractNumber: true, quantity: true, items: true, written: true, ttyStatus: true, ttyQty: true, ttyNumbers: true, ttyVoidNumbers: true, didoxDocStatus: true },
   })
   // Rad etilgan / bekor qilingan faktura TTY talab qilmaydi va unga TTY bog'lanmaydi
   const mInv: MInvoice[] = rows.filter((r: any) => !NO_TTY_STATUSES.includes(r.didoxDocStatus)).map((r: any) => ({
@@ -221,7 +221,11 @@ export async function runInvoiceTtyCheck(orgId: string, files: Express.Multer.Fi
     ...(isWeighed(r) ? { tolerance: 0.05 } : {}),
     waybillLocalIds: localIds.get(r.id),
   }))
-  const m = matchInvoiceTty(mInv, docs.waybills, companyTin, { maxDays: MAX_DAYS, period })
+  // Odam "Didox'da bekor qilingan" degan TTY'lar arxivda turaveradi (holatsiz) — qamrovga sanalmaydi
+  const voided = new Map<string, string>()
+  for (const r of rows) for (const n of Array.isArray(r.ttyVoidNumbers) ? r.ttyVoidNumbers : []) voided.set(`${ttyNoKey(String(n))}|${r.buyerTin}`, r.invoiceDate)
+  const live = docs.waybills.filter(w => { const from = voided.get(`${ttyNoKey(w.no)}|${w.buyerTin}`); return !from || w.date < from })
+  const m = matchInvoiceTty(mInv, live, companyTin, { maxDays: MAX_DAYS, period })
 
   // Saytda TTY yozilgan fakturalar (reyslar bor) — avtomatik "yozilgan" qilinmaydi, ular o'z holatida
   const ids = Object.keys(m.perInvoice)

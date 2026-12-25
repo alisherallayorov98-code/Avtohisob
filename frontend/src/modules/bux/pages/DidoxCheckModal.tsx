@@ -109,7 +109,7 @@ export default function DidoxCheckModal({ batch, initial, onClose }: { batch?: {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <Box tone="slate" label="Tekshirilgan TTY" value={res.total} hint={res.coverage ? `${fmtDay(res.coverage.from)} — ${fmtDay(res.coverage.to)}` : batch ? 'shu faylda' : ''} />
             <Box tone="emerald" label="Didox'da bor" value={c!.sent} hint={res.newlySent ? `+${res.newlySent} shu yuklashda` : undefined} />
-            <Box tone={c!.missing ? 'rose' : 'emerald'} label="O'tmay qolgan" value={c!.missing} hint={c!.missing ? 'qayta yuborish kerak' : 'hammasi o\'tgan'} />
+            <Box tone={c!.missing ? 'rose' : 'emerald'} label="O'tmay qolgan" value={c!.missing} hint={c!.missing ? "Didox'da qidirib ko'ring" : 'hammasi o\'tgan'} />
             <Box tone="amber" label="Qoralama / rad" value={c!.draft + c!.rejected} hint={c!.waiting ? `+ ${c!.waiting} ta arxiv davridan tashqarida` : "Didox'da tekshiring"} />
           </div>
           <p className={cx('text-sm rounded-xl px-3 py-2 ring-1', c!.sent + c!.missing + c!.draft + c!.rejected + c!.waiting === res.total ? 'bg-slate-50 ring-slate-200 text-slate-600' : 'bg-rose-50 ring-rose-200 text-rose-700')}>
@@ -123,7 +123,7 @@ export default function DidoxCheckModal({ batch, initial, onClose }: { batch?: {
               <ul className="mt-1 space-y-1 max-h-56 overflow-y-auto">{res.reportErrors.map(e => <li key={e.ttnNumber}><b>{e.ttnNumber}</b> — {e.text}</li>)}</ul>
             </div>
           )}
-          {!!c!.missing && !!res.archiveDocs && <p className="text-sm text-amber-800 bg-amber-50 ring-1 ring-amber-200 rounded-xl px-3 py-2">Arxivda {res.archiveDocs} ta TTY bor. Didox'dagi TTY soni bundan ko'p bo'lsa, arxiv to'liq emas: qayta yubormang, aks holda ikki marta bo'ladi. Avval to'liq arxivni yuklang.</p>}
+          {!!c!.missing && <p className="text-sm text-amber-800 bg-amber-50 ring-1 ring-amber-200 rounded-xl px-3 py-2">{res.archiveDocs ? `Arxivda ${res.archiveDocs} ta TTY bor. ` : ''}Topilmagani yuborilmagan degani emas: yuklangan fayl to'liq bo'lmasligi mumkin. Qayta yuborishdan oldin raqamni Didox'da qidiring, aks holda ikki marta ketadi.</p>}
           {[...res.warnings].map(w => <p key={w} className="text-sm text-amber-700 bg-amber-50 ring-1 ring-amber-200 rounded-xl px-3 py-2 flex gap-2"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />{w}</p>)}
           {!!res.duplicates.length && <p className="text-xs text-amber-700">Takror uchragan: {res.duplicates.join(', ')}</p>}
 
@@ -295,7 +295,7 @@ function DocStatusBlock({ d }: { d: NonNullable<InvoiceTtyResult['docStatus']> }
         Fakturalar ro'yxati: <b>{d.rows}</b> ta — {Object.entries(d.byStatus).map(([k, n]) => `${n} ${DOC_LABEL[k] || k}`).join(', ')}.
         {' '}Saytdagi {d.matched} ta fakturaga holat yozildi{d.unknown ? `, ${d.unknown} tasi saytda yo'q (arxivni ham yuklang)` : ''}.
       </p>
-      {d.stale && <p className="text-rose-700 font-medium">Bu ro'yxat eski (eng yangi fakturasi bir necha kun oldingi) — TTY yozish uchun Didox'dan bugungi ro'yxatni yuklang.</p>}
+      {d.stale && <p className="text-amber-800">Ro'yxatdagi eng yangi faktura bir necha kun oldingi. Keyinroq bekor qilingan faktura bo'lsa, unda ko'rinmaydi.</p>}
       {!voidCount && <p className="text-amber-800">Ro'yxatda rad etilgan yoki bekor qilingan faktura yo'q. Didox'da filtr qo'yilmaganini va bekor qilinganlar ham ro'yxatga kirganini tekshiring.</p>}
       {(d.byStatus.unknown || 0) > 0 && <p className="text-rose-700">{d.byStatus.unknown} ta fakturaning holati tushunarsiz — ularga TTY yozilmaydi.</p>}
       {voidCount > 0 && <p className="text-slate-600"><b>{voidCount}</b> ta rad etilgan / bekor qilingan faktura “TTY yozilmagan” va “Kutilmoqda” ro'yxatlaridan chiqarildi.</p>}

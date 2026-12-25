@@ -68,7 +68,7 @@ export default function BatchesPage() {
       <Confirm open={!!cancel} danger loading={busy} title="Faylni bekor qilish" confirmText="Bekor qilish" onClose={() => setCancel(null)} onConfirm={doCancel}
         text={cancel?.kind === 'retry'
           ? <>Qayta yuborish fayli o'chiriladi. TTY'lar o'chmaydi — ular “TTY nazorati”da qoladi.</>
-          : <>Bu fayl reyslari jurnaldan o'chiriladi va fakturalar <b>qayta yozish</b> uchun “Kutilmoqda” holatiga qaytadi. Fayldagi biror TTY Didox'da yuborilgan bo'lsa, bekor qilinmaydi — kerakli TTY'larni “TTY nazorati”da alohida bekor qiling.</>} />
+          : <>Bu fayl reyslari jurnaldan o'chiriladi va fakturalar <b>qayta yozish</b> uchun “Kutilmoqda” holatiga qaytadi. Fayldagi biror TTY Didox'da yuborilgan bo'lsa, bekor qilinmaydi — kerakli TTY'larni “TTY nazorati”da alohida bekor qiling. <b className="text-rose-700">Bu fayl Didox'ga yuklangan bo'lsa, bekor qilmang</b> — aks holda TTY'lar ikkinchi marta ketadi.</>} />
     </div>
   )
 }

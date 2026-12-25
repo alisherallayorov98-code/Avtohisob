@@ -12,12 +12,14 @@ import { buildDidoxRows, validateDidox, DidoxSettings, colIndex, FILE_LAYOUT } f
 import { checkDidoxRows } from '../lib/didoxFileCheck'
 import { resolveStreetHouse } from '../lib/streetHouse'
 import { ttyState, ttyGroup, tripIssues, waitingDays, fixTarget, reverseDidoxAddress, TtyState, FixTarget } from '../lib/ttyControl'
-import { ttyBlockReason } from '../lib/invoiceStatus'
+import { ttyBlockReason, ttyStatusWarning } from '../lib/invoiceStatus'
 import { loadSettings, ensureUnitCodes } from './settings'
 import { runDidoxCheck, tripItemRows, storedRows, writeDidoxWorkbook } from './didoxCheck'
 import { runInvoiceTtyCheck } from './invoiceTty'
 import { storedItemQty } from '../lib/tripItems'
 import { withOrgLock } from './orgLock'
+import { voidDeletedTrips } from './ttyVoid'
+import { duplicateReason } from '../lib/ttyDuplicate'
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000
 const STATE_LABEL: Record<TtyState, string> = { sent: 'Yuborilgan', draft: 'Qoralama', rejected: 'Rad etilgan', missing: "O'tmay qolgan", waiting: 'Tasdiq kutilmoqda' }
@@ -69,6 +71,7 @@ export async function freshAllocations(orgId: string, trips: any[]) {
 
   const ok: { trip: any; alloc: EttnAllocation }[] = []
   const blocked: { trip: any; reasons: Reason[] }[] = []
+  const warnings = new Set<string>()
   for (const t of trips) {
     const inv = invMap.get(t.invoiceId), v = t.vehicleId ? vMap.get(t.vehicleId) : null
     const reason = (text: string): Reason => ({ text, fix: fixTarget(text), vehicleId: t.vehicleId, buyerTin: t.buyerTin, invoiceId: t.invoiceId, invoiceNumber: t.invoiceNumber })
@@ -96,10 +99,12 @@ export async function freshAllocations(orgId: string, trips: any[]) {
     if (!address.street) errs.push(`Faktura № ${inv.invoiceNumber}: tushirish manzilida ko'cha kiritilmagan`)
     else if (!address.house) errs.push(`Faktura № ${inv.invoiceNumber}: tushirish manzilida uy raqami kiritilmagan`)
     if (!errs.length) errs.push(...checkDidoxRows(buildDidoxRows([alloc], ds).rows))
-    if (errs.length) blocked.push({ trip: t, reasons: [...new Set(errs)].map(reason) })
-    else ok.push({ trip: t, alloc })
+    if (errs.length) { blocked.push({ trip: t, reasons: [...new Set(errs)].map(reason) }); continue }
+    ok.push({ trip: t, alloc })
+    const w = ttyStatusWarning(inv)
+    if (w) warnings.add(`Faktura № ${inv.invoiceNumber}: ${w}`)
   }
-  return { ok, blocked, settingsErrors: settingsErrors.map(text => ({ text, fix: fixTarget(text) } as Reason)), ds }
+  return { ok, blocked, warnings: [...warnings], settingsErrors: settingsErrors.map(text => ({ text, fix: fixTarget(text) } as Reason)), ds }
 }
 
 function parseFilters(req: BuxRequest) {
@@ -193,8 +198,8 @@ async function pickTrips(orgId: string, raw: unknown) {
 
 /**
  * Qayta yuborish fayli: tanlangan (yuborilmagan) TTY'lar — o'sha raqam va sana, HOZIRGI ma'lumot bilan.
- * dryRun — faqat tekshiruv (qaysilari tayyor, qaysilari nima sababdan to'xtaydi). Qoralama Didox'da bor —
- * faqat includeDraft bilan (aks holda ikki marta bo'ladi).
+ * dryRun — faqat tekshiruv (qaysilari tayyor, qaysilari nima sababdan to'xtaydi). Didox'da bo'lishi mumkin bo'lgani
+ * (lib/ttyDuplicate) — faqat includeDraft ("Didox'da yo'qligini tekshirdim") bilan, aks holda ikki marta bo'ladi.
  */
 export async function retryTty(req: BuxRequest, res: Response, next: NextFunction): Promise<void> {
   try {
@@ -203,14 +208,18 @@ export async function retryTty(req: BuxRequest, res: Response, next: NextFunctio
     const includeDraft = !!req.body?.includeDraft
     const skipped: { trip: any; reasons: Reason[] }[] = []
     const candidates: any[] = []
+    const invNos = new Map<string, unknown>((await (prisma as any).buxInvoice.findMany({ where: { orgId, id: { in: [...new Set(trips.map((t: any) => t.invoiceId))] as string[] } }, select: { id: true, ttyNumbers: true } })).map((i: any) => [i.id, i.ttyNumbers]))
+    let needCheck = 0
     for (const t of trips) {
-      const st = ttyState(t)
-      if (st === 'sent') skipped.push({ trip: t, reasons: [{ text: "Didox'da yuborilgan — qayta yuborilmaydi", fix: 'invoice' }] })
-      else if (st === 'draft' && !includeDraft) skipped.push({ trip: t, reasons: [{ text: "Didox'da qoralama turibdi — Didox'ning o'zida yuboring (qayta yuklansa ikki marta bo'ladi)", fix: 'invoice' }] })
-      else if (st === 'waiting' && !includeDraft) skipped.push({ trip: t, reasons: [{ text: "Didox'da bor-yo'qligi tekshirilmagan — avval Didox arxivini yuklang (aks holda ikki marta yuborilishi mumkin)", fix: 'invoice' }] })
-      else candidates.push(t)
+      const why = duplicateReason(t, invNos.get(t.invoiceId))
+      if (ttyState(t) === 'sent') skipped.push({ trip: t, reasons: [{ text: "Didox'da yuborilgan — qayta yuborilmaydi", fix: 'invoice' }] })
+      else {
+        if (why) needCheck++
+        if (why && !includeDraft) skipped.push({ trip: t, reasons: [{ text: `Ikki marta ketishi mumkin: ${why}`, fix: 'invoice' }] })
+        else candidates.push(t)
+      }
     }
-    const fa = candidates.length ? await freshAllocations(orgId, candidates) : { ok: [], blocked: [], settingsErrors: [] as Reason[], ds: {} as DidoxSettings }
+    const fa = candidates.length ? await freshAllocations(orgId, candidates) : { ok: [], blocked: [], warnings: [] as string[], settingsErrors: [] as Reason[], ds: {} as DidoxSettings }
     const blocked = [...skipped, ...fa.blocked]
     const view = (t: any) => ({ id: t.id, ttnNumber: t.ttnNumber, invoiceNumber: t.invoiceNumber, date: t.date, buyerName: t.buyerName, plateNumber: t.plateNumber, quantity: num(t.quantity), state: ttyState(t), attempts: t.attempts ?? 1 })
 
@@ -218,7 +227,7 @@ export async function retryTty(req: BuxRequest, res: Response, next: NextFunctio
       res.json({ success: true, data: {
         ready: fa.settingsErrors.length ? [] : fa.ok.map(o => view(o.trip)),
         blocked: [...blocked.map(b => ({ ...view(b.trip), reasons: b.reasons })), ...(fa.settingsErrors.length ? fa.ok.map(o => ({ ...view(o.trip), reasons: fa.settingsErrors })) : [])],
-        settingsErrors: fa.settingsErrors,
+        settingsErrors: fa.settingsErrors, needCheck, warnings: fa.warnings,
       } })
       return
     }
@@ -308,7 +317,9 @@ export async function cancelTty(req: BuxRequest, res: Response, next: NextFuncti
     if (!del.length) throw new BuxError("Tanlangan TTY'lar Didox'da yuborilgan — ularni bekor qilib bo'lmaydi")
     const invIds = [...new Set(del.map((t: any) => t.invoiceId))] as string[]
     const reset = await withOrgLock(orgId, async (tx: any) => {
-      await tx.buxTrip.deleteMany({ where: { orgId, id: { in: del.map((t: any) => t.id) }, OR: [{ didoxStatus: null }, { didoxStatus: { not: 'sent' } }] } })
+      const now = await tx.buxTrip.findMany({ where: { orgId, id: { in: del.map((t: any) => t.id) }, OR: [{ didoxStatus: null }, { didoxStatus: { not: 'sent' } }] } })
+      await voidDeletedTrips(tx, orgId, now)
+      await tx.buxTrip.deleteMany({ where: { orgId, id: { in: now.map((t: any) => t.id) } } })
       const still = await tx.buxTrip.findMany({ where: { orgId, invoiceId: { in: invIds } }, select: { invoiceId: true }, distinct: ['invoiceId'] })
       const keep = new Set(still.map((t: any) => t.invoiceId))
       const back = invIds.filter(id => !keep.has(id))
